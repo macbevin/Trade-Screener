@@ -73,6 +73,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   if (isCollapsed && !mobileOpen) {
     return (
       <div
+        className="tv-sidebar-collapsed"
         style={{
           width: 38,
           backgroundColor: 'var(--tv-bg-secondary)',

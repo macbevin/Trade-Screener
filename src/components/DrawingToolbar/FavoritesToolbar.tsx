@@ -142,6 +142,7 @@ export const FavoritesToolbar: React.FC<FavoritesToolbarProps> = ({
 
   return (
     <div
+      className="tv-favorites-toolbar"
       style={{
         position: 'absolute',
         left: pos.x,

@@ -1643,6 +1643,7 @@ body {
   .tv-brand-title,
   .tv-tabs-bar,
   .tv-favorites-toolbar,
+  .tv-sidebar-collapsed,
   .tv-bottom-panel {
     display: none !important;
   }
