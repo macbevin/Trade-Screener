@@ -7,5 +7,7 @@ android/.gradle/
 android/app/build/
 android/build/
 android/local.properties
+.jdk17/
+.jdk21/
 *.apk
 !TradeScreener.apk
