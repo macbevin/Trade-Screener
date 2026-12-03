@@ -1,0 +1,845 @@
+import React, { useState, useEffect } from 'react';
+import {
+  BarChart2,
+  CandlestickChart,
+  LineChart,
+  AreaChart,
+  Activity,
+  Camera,
+  Maximize2,
+  Sun,
+  Moon,
+  ChevronDown,
+  Undo2,
+  Redo2,
+  Layers,
+  Save,
+  GitCompare,
+  Bell,
+  Settings,
+  Keyboard,
+  RotateCcw,
+  Play,
+  Pause,
+  FastForward,
+  LayoutGrid,
+  Columns2,
+  Rows2,
+  Grid2X2,
+  Star,
+  MonitorDown,
+} from 'lucide-react';
+import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
+import { SymbolSearchModal } from './SymbolSearchModal';
+import { IndicatorsModal } from './IndicatorsModal';
+import { CompareSymbolModal } from './CompareSymbolModal';
+import { AlertsModal } from './AlertsModal';
+import { ChartSettingsModal } from './ChartSettingsModal';
+import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
+
+interface HeaderProps {
+  currentSymbol: MarketSymbol;
+  onSelectSymbol: (symbol: MarketSymbol) => void;
+  timeframe: Timeframe;
+  onSelectTimeframe: (tf: Timeframe) => void;
+  chartType: ChartType;
+  onSelectChartType: (type: ChartType) => void;
+  activeIndicators: IndicatorConfig[];
+  onToggleIndicator: (indicator: IndicatorConfig) => void;
+  isDarkMode: boolean;
+  onToggleTheme: () => void;
+  onTakeSnapshot: () => void;
+  onCompareSymbol: (symbol: MarketSymbol, color: string) => void;
+  comparedSymbol: string | null;
+  onRemoveCompare: () => void;
+  alerts: any[];
+  onAddAlert: (alert: any) => void;
+  onDeleteAlert: (id: string) => void;
+  chartSettings: ChartSettings;
+  onUpdateChartSettings: (settings: ChartSettings) => void;
+  replayState: BarReplayState;
+  onToggleReplay: () => void;
+  onStepReplay: () => void;
+  onPlayReplay: () => void;
+  isSettingsOpen?: boolean;
+  onOpenSettings?: () => void;
+  onCloseSettings?: () => void;
+  isIndicatorsOpen?: boolean;
+  onOpenIndicators?: () => void;
+  onCloseIndicators?: () => void;
+  isAlertsOpen?: boolean;
+  onOpenAlerts?: () => void;
+  onCloseAlerts?: () => void;
+  alertPrefilledPrice?: number;
+  settingsInitialTab?: 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading';
+  chartLayout?: '1x1' | '2x1' | '1x2' | '2x2';
+  onSelectChartLayout?: (layout: '1x1' | '2x1' | '1x2' | '2x2') => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onSaveLocalState?: () => void;
+}
+
+const TIMEFRAMES: Timeframe[] = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'];
+
+export const Header: React.FC<HeaderProps> = ({
+  currentSymbol,
+  onSelectSymbol,
+  timeframe,
+  onSelectTimeframe,
+  chartType,
+  onSelectChartType,
+  activeIndicators,
+  onToggleIndicator,
+  isDarkMode,
+  onToggleTheme,
+  onTakeSnapshot,
+  onCompareSymbol,
+  comparedSymbol,
+  onRemoveCompare,
+  alerts,
+  onAddAlert,
+  onDeleteAlert,
+  chartSettings,
+  onUpdateChartSettings,
+  replayState,
+  onToggleReplay,
+  onStepReplay,
+  onPlayReplay,
+  isSettingsOpen,
+  onOpenSettings,
+  onCloseSettings,
+  isIndicatorsOpen,
+  onOpenIndicators,
+  onCloseIndicators,
+  isAlertsOpen,
+  onOpenAlerts,
+  onCloseAlerts,
+  alertPrefilledPrice,
+  settingsInitialTab,
+  chartLayout = '1x1',
+  onSelectChartLayout,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  onSaveLocalState,
+}) => {
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [internalIndicatorsOpen, setInternalIndicatorsOpen] = useState(false);
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [internalAlertsOpen, setInternalAlertsOpen] = useState(false);
+  const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
+  const [isLayoutOpen, setIsLayoutOpen] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true
+    );
+  });
+  const [installHintOpen, setInstallHintOpen] = useState(false);
+
+  useEffect(() => {
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const handleAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+      setIsStandaloneApp(true);
+      setInstallHintOpen(false);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallWindowsApp = async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === 'accepted') {
+          setDeferredInstallPrompt(null);
+        }
+      } catch {
+        setInstallHintOpen((prev) => !prev);
+      }
+    } else {
+      setInstallHintOpen((prev) => !prev);
+    }
+  };
+  const [isChartTypeDropdownOpen, setIsChartTypeDropdownOpen] = useState(false);
+  const [isTimeframeDropdownOpen, setIsTimeframeDropdownOpen] = useState(false);
+
+  // Favorite timeframes stored in localStorage
+  const [favoriteTimeframes, setFavoriteTimeframes] = useState<Timeframe[]>(() => {
+    try {
+      const saved = localStorage.getItem('tv_favorite_timeframes_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return ['1m', '5m', '15m', '1h', '4h', '1D'];
+  });
+
+  const toggleFavoriteTimeframe = (tf: Timeframe) => {
+    setFavoriteTimeframes((prev) => {
+      const exists = prev.includes(tf);
+      const next = exists ? prev.filter((t) => t !== tf) : [...prev, tf];
+      try {
+        localStorage.setItem('tv_favorite_timeframes_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const TIMEFRAME_GROUPS: { group: string; items: { tf: Timeframe; label: string }[] }[] = [
+    {
+      group: 'SECONDS',
+      items: [{ tf: '1s', label: '1 second' }],
+    },
+    {
+      group: 'MINUTES',
+      items: [
+        { tf: '1m', label: '1 minute' },
+        { tf: '3m', label: '3 minutes' },
+        { tf: '5m', label: '5 minutes' },
+        { tf: '15m', label: '15 minutes' },
+        { tf: '30m', label: '30 minutes' },
+      ],
+    },
+    {
+      group: 'HOURS',
+      items: [
+        { tf: '1h', label: '1 hour' },
+        { tf: '2h', label: '2 hours' },
+        { tf: '4h', label: '4 hours' },
+      ],
+    },
+    {
+      group: 'DAYS',
+      items: [
+        { tf: '1D', label: '1 day' },
+        { tf: '1W', label: '1 week' },
+        { tf: '1M', label: '1 month' },
+      ],
+    },
+  ];
+
+  const indicatorsOpen = isIndicatorsOpen !== undefined ? isIndicatorsOpen : internalIndicatorsOpen;
+  const setIndicatorsOpen = (open: boolean) => {
+    setInternalIndicatorsOpen(open);
+    if (open) onOpenIndicators?.();
+    else onCloseIndicators?.();
+  };
+
+  const alertsOpen = isAlertsOpen !== undefined ? isAlertsOpen : internalAlertsOpen;
+  const setAlertsOpen = (open: boolean) => {
+    setInternalAlertsOpen(open);
+    if (open) onOpenAlerts?.();
+    else onCloseAlerts?.();
+  };
+
+  const settingsOpen = isSettingsOpen !== undefined ? isSettingsOpen : internalSettingsOpen;
+  const setSettingsOpen = (open: boolean) => {
+    setInternalSettingsOpen(open);
+    if (open) onOpenSettings?.();
+    else onCloseSettings?.();
+  };
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  const isUp = currentSymbol.change24h >= 0;
+
+  return (
+    <>
+      <header className="tv-header">
+        {/* Left Section */}
+        <div className="tv-header-left">
+          {/* Brand Logo */}
+          <div className="tv-brand" title="Trade Screener Platform">
+            <div className="tv-brand-logo">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {/* Candlestick 1 */}
+                <line x1="5.5" y1="9" x2="5.5" y2="19" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="4" y="11" width="3" height="6" rx="0.75" fill="#ffffff" />
+                {/* Candlestick 2 */}
+                <line x1="12" y1="4" x2="12" y2="20" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="10.5" y="7" width="3" height="9" rx="0.75" fill="#ffffff" />
+                {/* Candlestick 3 */}
+                <line x1="18.5" y1="3" x2="18.5" y2="16" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="17" y="5" width="3" height="8" rx="0.75" fill="#ffffff" />
+                {/* Screener scan ray */}
+                <path d="M2.5 15.5L9.5 10.5L14.5 13.5L21.5 4.5" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="21.5" cy="4.5" r="1.5" fill="#ffffff" />
+              </svg>
+            </div>
+            <span className="tv-brand-title">
+              Trade <span style={{ color: 'var(--tv-accent)' }}>Screener</span>
+            </span>
+          </div>
+
+          <div className="tv-divider-v" />
+
+          {/* Symbol Selector Chip */}
+          <div
+            className="tv-symbol-chip"
+            onClick={() => setIsSearchOpen(true)}
+            title="Click to search across All Symbols (Crypto, Stocks, Forex, Indices, Bonds)"
+          >
+            <span style={{ color: 'var(--tv-accent)' }}>•</span>
+            <span>{currentSymbol.symbol}</span>
+            <span style={{ color: 'var(--tv-text-secondary)', fontSize: 11 }}>
+              {currentSymbol.exchange}
+            </span>
+            <div
+              className={isUp ? 'up' : 'down'}
+              style={{ fontSize: 11, marginLeft: 4, fontWeight: 600 }}
+            >
+              {isUp ? '+' : ''}
+              {currentSymbol.change24h}%
+            </div>
+            <ChevronDown size={14} color="var(--tv-text-secondary)" />
+          </div>
+
+          {/* Compare / Overlay Symbol Button */}
+          <button
+            className={`tv-btn ${comparedSymbol ? 'active' : ''}`}
+            onClick={() => setIsCompareOpen(true)}
+            title="Compare or Add Symbol Benchmark Overlay"
+          >
+            <GitCompare size={15} color={comparedSymbol ? 'var(--tv-accent)' : undefined} />
+            <span>{comparedSymbol ? `vs ${comparedSymbol}` : 'Compare'}</span>
+          </button>
+
+          <div className="tv-divider-v" />
+
+          {/* Timeframe Chips with Favorites & Dropdown */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 2, position: 'relative' }}>
+            <div className="tv-timeframe-group">
+              {favoriteTimeframes.map((tf) => (
+                <button
+                  key={tf}
+                  className={`tv-timeframe-btn ${timeframe === tf ? 'active' : ''}`}
+                  onClick={() => onSelectTimeframe(tf)}
+                  title={`${tf} timeframe`}
+                >
+                  {tf}
+                </button>
+              ))}
+              {!favoriteTimeframes.includes(timeframe) && (
+                <button
+                  className="tv-timeframe-btn active"
+                  onClick={() => onSelectTimeframe(timeframe)}
+                  title={`${timeframe} timeframe (current)`}
+                >
+                  {timeframe}
+                </button>
+              )}
+            </div>
+
+            {/* Timeframe Dropdown Toggle */}
+            <button
+              className={`tv-btn ${isTimeframeDropdownOpen ? 'active' : ''}`}
+              style={{ padding: '0 4px', height: 26 }}
+              onClick={() => setIsTimeframeDropdownOpen(!isTimeframeDropdownOpen)}
+              title="All Timeframes"
+            >
+              <ChevronDown size={12} />
+            </button>
+
+            {/* Timeframe Dropdown Menu */}
+            {isTimeframeDropdownOpen && (
+              <div
+                className="tv-dropdown-menu"
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: 4,
+                  width: 200,
+                  maxHeight: 360,
+                  overflowY: 'auto',
+                  backgroundColor: 'var(--tv-bg-secondary)',
+                  border: '1px solid var(--tv-border)',
+                  borderRadius: 6,
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                  zIndex: 100,
+                  padding: '4px 0',
+                }}
+              >
+                {TIMEFRAME_GROUPS.map((grp) => (
+                  <div key={grp.group} style={{ marginBottom: 4 }}>
+                    <div
+                      style={{
+                        padding: '4px 12px',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: 'var(--tv-text-secondary)',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      {grp.group}
+                    </div>
+                    {grp.items.map((item) => {
+                      const isFav = favoriteTimeframes.includes(item.tf);
+                      const isSelected = timeframe === item.tf;
+                      return (
+                        <div
+                          key={item.tf}
+                          className={`tv-menu-item ${isSelected ? 'active' : ''}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '6px 12px',
+                            cursor: 'pointer',
+                          }}
+                          onClick={() => {
+                            onSelectTimeframe(item.tf);
+                            setIsTimeframeDropdownOpen(false);
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <span style={{ fontWeight: 600, width: 32 }}>{item.tf}</span>
+                            <span style={{ fontSize: 11, color: 'var(--tv-text-secondary)' }}>
+                              {item.label}
+                            </span>
+                          </div>
+                          <button
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              cursor: 'pointer',
+                              padding: 2,
+                              display: 'flex',
+                              alignItems: 'center',
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavoriteTimeframe(item.tf);
+                            }}
+                            title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                          >
+                            <Star
+                              size={13}
+                              fill={isFav ? '#ffb703' : 'none'}
+                              color={isFav ? '#ffb703' : 'var(--tv-text-secondary)'}
+                            />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="tv-divider-v" />
+
+          {/* Chart Style Selector Dropdown */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className="tv-btn"
+              onClick={() => setIsChartTypeDropdownOpen(!isChartTypeDropdownOpen)}
+              title="Select Chart Style (Candles, Hollow, Heikin Ashi, Line, Area, Bars)"
+            >
+              {chartType === 'candlestick' && <CandlestickChart size={16} />}
+              {chartType === 'heikinAshi' && <CandlestickChart size={16} color="#00e676" />}
+              {chartType === 'hollowCandles' && <CandlestickChart size={16} color="#00bcd4" />}
+              {chartType === 'line' && <LineChart size={16} />}
+              {chartType === 'area' && <AreaChart size={16} />}
+              {chartType === 'bar' && <BarChart2 size={16} />}
+              {chartType === 'baseline' && <Activity size={16} />}
+              {chartType === 'columns' && <BarChart2 size={16} />}
+              <span style={{ textTransform: 'capitalize' }}>{chartType}</span>
+              <ChevronDown size={12} />
+            </button>
+
+            {isChartTypeDropdownOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: 4,
+                  backgroundColor: 'var(--tv-bg-secondary)',
+                  border: '1px solid var(--tv-border)',
+                  borderRadius: 6,
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                  zIndex: 100,
+                  width: 170,
+                  padding: 4,
+                }}
+              >
+                {(
+                  [
+                    ['candlestick', 'Candles', <CandlestickChart size={15} />],
+                    ['heikinAshi', 'Heikin Ashi', <CandlestickChart size={15} color="#00e676" />],
+                    ['hollowCandles', 'Hollow Candles', <CandlestickChart size={15} color="#00bcd4" />],
+                    ['line', 'Line', <LineChart size={15} />],
+                    ['area', 'Area', <AreaChart size={15} />],
+                    ['bar', 'Bars', <BarChart2 size={15} />],
+                    ['baseline', 'Baseline', <Activity size={15} />],
+                    ['columns', 'Columns', <BarChart2 size={15} />],
+                  ] as const
+                ).map(([type, label, icon]) => (
+                  <div
+                    key={type}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 10px',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 12,
+                      backgroundColor: chartType === type ? 'var(--tv-bg-tertiary)' : undefined,
+                      color: chartType === type ? 'var(--tv-accent)' : 'var(--tv-text-primary)',
+                    }}
+                    onClick={() => {
+                      onSelectChartType(type as ChartType);
+                      setIsChartTypeDropdownOpen(false);
+                    }}
+                  >
+                    {icon}
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="tv-divider-v" />
+
+          {/* Indicators Button */}
+          <button
+            className={`tv-btn ${activeIndicators.length > 0 ? 'active' : ''}`}
+            onClick={() => setIndicatorsOpen(true)}
+            title="Technical Indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Supertrend...)"
+          >
+            <Activity size={16} color="var(--tv-accent)" />
+            <span>Indicators</span>
+            {activeIndicators.length > 0 && (
+              <span
+                style={{
+                  backgroundColor: 'var(--tv-accent)',
+                  color: 'white',
+                  borderRadius: 10,
+                  padding: '1px 6px',
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
+              >
+                {activeIndicators.length}
+              </span>
+            )}
+          </button>
+
+          {/* Bar Replay Mode Toggle */}
+          <button
+            className={`tv-btn ${replayState.isActive ? 'active' : ''}`}
+            style={{
+              backgroundColor: replayState.isActive ? 'var(--tv-blue-subtle)' : undefined,
+              color: replayState.isActive ? 'var(--tv-accent)' : undefined,
+            }}
+            onClick={onToggleReplay}
+            title="Bar Replay Mode (Jump back in time and step candle by candle)"
+          >
+            <RotateCcw size={15} />
+            <span>Replay</span>
+          </button>
+
+          {replayState.isActive && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button
+                className="tv-btn tv-btn-icon"
+                onClick={onPlayReplay}
+                title={replayState.isPlaying ? 'Pause Replay' : 'Play Replay'}
+              >
+                {replayState.isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <button
+                className="tv-btn tv-btn-icon"
+                onClick={onStepReplay}
+                title="Forward 1 Bar"
+              >
+                <FastForward size={14} />
+              </button>
+            </div>
+          )}
+
+          {/* Alerts Button */}
+          <button
+            className="tv-btn"
+            onClick={() => setAlertsOpen(true)}
+            title="Create and Manage Price Alerts"
+          >
+            <Bell size={15} />
+            <span>Alert</span>
+          </button>
+        </div>
+
+        {/* Right Section */}
+        <div className="tv-header-right">
+          {/* Undo / Redo */}
+          <button
+            className={`tv-btn tv-btn-icon ${!canUndo ? 'disabled' : ''}`}
+            onClick={onUndo}
+            disabled={!canUndo}
+            title={canUndo ? 'Undo (Ctrl+Z)' : 'Nothing to undo (Ctrl+Z)'}
+            style={{ opacity: canUndo ? 1 : 0.4, cursor: canUndo ? 'pointer' : 'default' }}
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            className={`tv-btn tv-btn-icon ${!canRedo ? 'disabled' : ''}`}
+            onClick={onRedo}
+            disabled={!canRedo}
+            title={canRedo ? 'Redo (Ctrl+Y / Ctrl+Shift+Z)' : 'Nothing to redo (Ctrl+Y)'}
+            style={{ opacity: canRedo ? 1 : 0.4, cursor: canRedo ? 'pointer' : 'default' }}
+          >
+            <Redo2 size={15} />
+          </button>
+
+          {/* Multi-Chart Layout Selector */}
+          <div style={{ position: 'relative' }}>
+            <button
+              className={`tv-btn ${chartLayout !== '1x1' ? 'active' : ''}`}
+              onClick={() => setIsLayoutOpen(!isLayoutOpen)}
+              title="Select Chart Layout (1x1, 2x1, 1x2, 2x2)"
+              style={{ padding: '0 6px', gap: 3 }}
+            >
+              {chartLayout === '2x1' ? (
+                <Columns2 size={15} />
+              ) : chartLayout === '1x2' ? (
+                <Rows2 size={15} />
+              ) : chartLayout === '2x2' ? (
+                <Grid2X2 size={15} />
+              ) : (
+                <LayoutGrid size={15} />
+              )}
+              <ChevronDown size={11} />
+            </button>
+            {isLayoutOpen && (
+              <div
+                className="tv-dropdown"
+                style={{ minWidth: 160, right: 0, left: 'auto', zIndex: 100 }}
+              >
+                <button
+                  className={`tv-dropdown-item ${chartLayout === '1x1' ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectChartLayout?.('1x1');
+                    setIsLayoutOpen(false);
+                  }}
+                >
+                  <LayoutGrid size={14} />
+                  <span>Single Chart (1x1)</span>
+                </button>
+                <button
+                  className={`tv-dropdown-item ${chartLayout === '2x1' ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectChartLayout?.('2x1');
+                    setIsLayoutOpen(false);
+                  }}
+                >
+                  <Columns2 size={14} />
+                  <span>2 Charts (Horizontal)</span>
+                </button>
+                <button
+                  className={`tv-dropdown-item ${chartLayout === '1x2' ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectChartLayout?.('1x2');
+                    setIsLayoutOpen(false);
+                  }}
+                >
+                  <Rows2 size={14} />
+                  <span>2 Charts (Vertical)</span>
+                </button>
+                <button
+                  className={`tv-dropdown-item ${chartLayout === '2x2' ? 'active' : ''}`}
+                  onClick={() => {
+                    onSelectChartLayout?.('2x2');
+                    setIsLayoutOpen(false);
+                  }}
+                >
+                  <Grid2X2 size={14} />
+                  <span>4 Charts (2x2)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="tv-divider-v" />
+
+          {/* Chart Settings Cog */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={() => setSettingsOpen(true)}
+            title="Chart Settings (Colors, Grid, Scales, Watermark)"
+          >
+            <Settings size={15} />
+          </button>
+
+          {/* Keyboard Shortcuts */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={() => setIsShortcutsOpen(true)}
+            title="Trade Screener Keyboard Shortcuts (?)"
+          >
+            <Keyboard size={15} />
+          </button>
+
+          {/* Snapshot Camera */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={onTakeSnapshot}
+            title="Take a quick chart snapshot (Download PNG)"
+          >
+            <Camera size={16} />
+          </button>
+
+          {/* Install Windows App */}
+          {!isStandaloneApp && (
+            <div style={{ position: 'relative' }}>
+              <button
+                className="tv-btn"
+                style={{
+                  height: 28,
+                  padding: '0 8px',
+                  fontSize: 11,
+                  gap: 5,
+                  color: deferredInstallPrompt ? '#ffffff' : 'var(--tv-accent)',
+                  backgroundColor: deferredInstallPrompt ? 'var(--tv-accent)' : 'rgba(41, 98, 255, 0.12)',
+                  borderColor: 'var(--tv-accent)',
+                }}
+                onClick={handleInstallWindowsApp}
+                title="Install Trade Screener as a Windows Desktop App"
+              >
+                <MonitorDown size={14} />
+                <span>Install App</span>
+              </button>
+
+              {installHintOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '100%',
+                    right: 0,
+                    marginTop: 6,
+                    width: 280,
+                    padding: '10px 12px',
+                    backgroundColor: 'var(--tv-bg-secondary)',
+                    border: '1px solid var(--tv-accent)',
+                    borderRadius: 6,
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
+                    zIndex: 1000,
+                    fontSize: 11.5,
+                    lineHeight: 1.45,
+                    color: 'var(--tv-text-primary)',
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--tv-accent)' }}>
+                    Install on Windows
+                  </div>
+                  <div style={{ color: 'var(--tv-text-secondary)', marginBottom: 6 }}>
+                    1. Click the <strong style={{ color: 'var(--tv-text-primary)' }}>Install</strong> icon in your Edge/Chrome address bar (or Menu → Apps → Install Trade Screener).
+                  </div>
+                  <div style={{ color: 'var(--tv-text-secondary)' }}>
+                    2. Or double-click <code style={{ color: 'var(--tv-text-primary)' }}>Launch-TradeScreener-App.bat</code> in <code style={{ color: 'var(--tv-text-primary)' }}>E:\tradingview</code>.
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Save to Local PC / GitHub */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={onSaveLocalState}
+            title="Save all settings & drawings to local PC for GitHub (Ctrl+S)"
+          >
+            <Save size={15} />
+          </button>
+
+          {/* Theme Toggle */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={onToggleTheme}
+            title={isDarkMode ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          >
+            {isDarkMode ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          {/* Fullscreen */}
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={toggleFullscreen}
+            title="Toggle Fullscreen Mode (F)"
+          >
+            <Maximize2 size={16} />
+          </button>
+        </div>
+      </header>
+
+      {/* Modals */}
+      <SymbolSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectSymbol={onSelectSymbol}
+        currentSymbol={currentSymbol}
+      />
+
+      <IndicatorsModal
+        isOpen={indicatorsOpen}
+        onClose={() => setIndicatorsOpen(false)}
+        activeIndicators={activeIndicators}
+        onToggleIndicator={onToggleIndicator}
+      />
+
+      <CompareSymbolModal
+        isOpen={isCompareOpen}
+        onClose={() => setIsCompareOpen(false)}
+        onSelectCompare={onCompareSymbol}
+        comparedSymbol={comparedSymbol}
+        onRemoveCompare={onRemoveCompare}
+      />
+
+      <AlertsModal
+        isOpen={alertsOpen}
+        onClose={() => setAlertsOpen(false)}
+        currentSymbol={currentSymbol}
+        alerts={alerts}
+        onAddAlert={onAddAlert}
+        onDeleteAlert={onDeleteAlert}
+        prefilledPrice={alertPrefilledPrice}
+      />
+
+      <ChartSettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        settings={chartSettings}
+        onUpdateSettings={onUpdateChartSettings}
+        initialTab={settingsInitialTab}
+      />
+
+      <KeyboardShortcutsModal
+        isOpen={isShortcutsOpen}
+        onClose={() => setIsShortcutsOpen(false)}
+      />
+    </>
+  );
+};

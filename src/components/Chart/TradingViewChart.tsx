@@ -1,0 +1,2792 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  createChart,
+  IChartApi,
+  ISeriesApi,
+  IPriceLine,
+  createSeriesMarkers,
+  CandlestickSeries,
+  LineSeries,
+  AreaSeries,
+  BarSeries,
+  BaselineSeries,
+  HistogramSeries,
+  ColorType,
+  CrosshairMode,
+  LineStyle,
+  PriceScaleMode,
+  UTCTimestamp,
+} from 'lightweight-charts';
+import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap, Activity } from 'lucide-react';
+import {
+  Candle,
+  ChartSettings,
+  ChartType,
+  DEFAULT_MULTI_MA_LINES,
+  DrawingElement,
+  DrawingTool,
+  IndicatorConfig,
+  MarketSymbol,
+  PaperOrder,
+  Point,
+  Timeframe,
+} from '../../types';
+import {
+  calculateATR,
+  calculateBollingerBands,
+  calculateCCI,
+  calculateDEMA,
+  calculateDonchianChannels,
+  calculateEMA,
+  calculateHMA,
+  calculateIchimokuCloud,
+  calculateKeltnerChannels,
+  calculateLSMA,
+  calculateMACD,
+  calculateOBV,
+  calculateParabolicSAR,
+  calculatePivotPoints,
+  calculateRSI,
+  calculateRsiMa,
+  calculateSMA,
+  calculateSupertrend,
+  calculateTEMA,
+  calculateVWAP,
+  calculateWilliamsR,
+  calculateWMA,
+  calculateZigZag,
+  convertToHeikinAshi,
+  IndicatorPoint,
+} from '../../services/indicators';
+import { DrawingOverlay, timeToScreenCoordinate, safeLogicalToCoordinate } from './DrawingOverlay';
+import { ChartContextMenu } from './ChartContextMenu';
+import { SubIndicatorPane } from './SubIndicatorPane';
+import {
+  getCleanIanaTimezone,
+  formatChartTickMark,
+  formatChartCrosshairTime,
+} from '../../services/timezone';
+import { getMarketSessionStatus } from '../../services/marketHours';
+
+interface TradingViewChartProps {
+  currentSymbol: MarketSymbol;
+  timeframe: Timeframe;
+  candles: Candle[];
+  chartType: ChartType;
+  activeIndicators: IndicatorConfig[];
+  activeDrawingTool: DrawingTool;
+  drawings: DrawingElement[];
+  onAddDrawing: (drawing: DrawingElement) => void;
+  onUpdateDrawing: (drawing: DrawingElement) => void;
+  onDeleteDrawing?: (id: string) => void;
+  drawingsHidden: boolean;
+  drawingsLocked: boolean;
+  isDarkMode: boolean;
+  chartSettings: ChartSettings;
+  onUpdateChartSettings: (settings: ChartSettings) => void;
+  compareCandles?: Candle[];
+  compareSymbolName?: string | null;
+  compareColor?: string;
+  onChartReady?: (api: IChartApi) => void;
+  onResetTool?: () => void;
+  onToggleTheme?: () => void;
+  onOpenSettings?: (tab?: 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading') => void;
+  onOpenAlertModal?: (price?: number) => void;
+  onOpenIndicatorsModal?: () => void;
+  onPlaceTrade?: (side: 'buy' | 'sell', price: number, type: 'limit' | 'stop') => void;
+  onToggleHideDrawings?: () => void;
+  onToggleLockDrawings?: () => void;
+  onClearAllDrawings?: () => void;
+  onClearAllIndicators?: () => void;
+  onBringToFront?: (id: string) => void;
+  onSendToBack?: (id: string) => void;
+  onConfigureIndicator?: (indicator: IndicatorConfig) => void;
+  onToggleIndicatorVisibility?: (id: string) => void;
+  onRemoveIndicator?: (id: string) => void;
+  onOpenSymbolSearch?: () => void;
+  magnetMode?: boolean;
+  bidPrice?: number;
+  askPrice?: number;
+  onExecutePaperOrder?: (order: PaperOrder) => void;
+  onOpenDrawingSettings?: (drawing: DrawingElement) => void;
+}
+
+export function getBarCloseCountdown(timeframe: Timeframe): string {
+  const now = Math.floor(Date.now() / 1000);
+
+  let intervalSeconds = 60;
+  if (timeframe === '1s') intervalSeconds = 1;
+  else if (timeframe === '1m') intervalSeconds = 60;
+  else if (timeframe === '3m') intervalSeconds = 180;
+  else if (timeframe === '5m') intervalSeconds = 300;
+  else if (timeframe === '15m') intervalSeconds = 900;
+  else if (timeframe === '30m') intervalSeconds = 1800;
+  else if (timeframe === '1h') intervalSeconds = 3600;
+  else if (timeframe === '2h') intervalSeconds = 7200;
+  else if (timeframe === '4h') intervalSeconds = 14400;
+  else if (timeframe === '1D') intervalSeconds = 86400;
+  else if (timeframe === '1W') intervalSeconds = 604800;
+  else if (timeframe === '1M') intervalSeconds = 2592000;
+
+  let remaining = 0;
+
+  if (timeframe === '1D') {
+    const nextUtcMidnight = (Math.floor(now / 86400) + 1) * 86400;
+    remaining = Math.max(0, nextUtcMidnight - now);
+  } else if (timeframe === '1W') {
+    const dayOfWeek = (Math.floor(now / 86400) + 4) % 7;
+    const daysUntilMonday = (8 - dayOfWeek) % 7 || 7;
+    const nextMonday = (Math.floor(now / 86400) + daysUntilMonday) * 86400;
+    remaining = Math.max(0, nextMonday - now);
+  } else if (timeframe === '1M') {
+    const d = new Date(now * 1000);
+    const nextMonth = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 0, 0, 0));
+    remaining = Math.max(0, Math.floor(nextMonth.getTime() / 1000) - now);
+  } else {
+    const nextBoundary = (Math.floor(now / intervalSeconds) + 1) * intervalSeconds;
+    remaining = Math.max(0, nextBoundary - now);
+  }
+
+  if (remaining >= 86400) {
+    const days = Math.floor(remaining / 86400);
+    const hours = Math.floor((remaining % 86400) / 3600);
+    const mins = Math.floor((remaining % 3600) / 60);
+    const secs = remaining % 60;
+    return `${days}D ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  } else if (remaining >= 3600) {
+    const hours = Math.floor(remaining / 3600);
+    const mins = Math.floor((remaining % 3600) / 60);
+    const secs = remaining % 60;
+    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  } else {
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+}
+
+export const getEffectivePrecision = (
+  symbol: MarketSymbol,
+  precisionSetting?: any,
+  samplePrice?: number,
+  sampleCandles?: Candle[]
+): number => {
+  if (precisionSetting !== undefined && precisionSetting !== 'auto' && typeof precisionSetting === 'number') {
+    return precisionSetting;
+  }
+  let digits = symbol.digits ?? 2;
+  const price = samplePrice ?? symbol.price;
+  if (price < 0.00001) digits = Math.max(digits, 8);
+  else if (price < 0.001) digits = Math.max(digits, 6);
+  else if (price < 0.05) digits = Math.max(digits, 5);
+  else if (price < 1.0) digits = Math.max(digits, 4);
+  else if (price < 10.0) digits = Math.max(digits, 3);
+  else if (symbol.category === 'forex') digits = Math.max(digits, 5);
+
+  if (sampleCandles && sampleCandles.length > 0) {
+    const last = sampleCandles[sampleCandles.length - 1];
+    [last.close, last.high, last.low].forEach((val) => {
+      if (val !== undefined && isFinite(val)) {
+        const s = val.toString();
+        if (s.includes('.')) {
+          const decs = s.split('.')[1].replace(/0+$/, '').length;
+          if (decs > digits) digits = decs;
+        }
+      }
+    });
+  }
+
+  return Math.min(Math.max(digits, 2), 8);
+};
+
+const getLineStyle = (style?: 'solid' | 'dashed' | 'dotted') => {
+  if (style === 'dashed') return LineStyle.Dashed;
+  if (style === 'dotted') return LineStyle.Dotted;
+  return LineStyle.Solid;
+};
+
+const hexToRgba = (hex?: string, alpha: number = 0.12): string => {
+  if (!hex) return `rgba(126, 87, 194, ${alpha})`;
+  if (hex.startsWith('rgba')) return hex;
+  if (hex.startsWith('rgb')) {
+    return hex.replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+  }
+  let c = hex.replace('#', '');
+  if (c.length === 3) {
+    c = c.split('').map((char) => char + char).join('');
+  }
+  const num = parseInt(c, 16);
+  if (isNaN(num)) return `rgba(126, 87, 194, ${alpha})`;
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+const formatIndValue = (val: number | undefined, precision?: string) => {
+  if (val === undefined || isNaN(val)) return '—';
+  if (precision === '0') return val.toFixed(0);
+  if (precision === '1') return val.toFixed(1);
+  if (precision === '2') return val.toFixed(2);
+  if (precision === '3') return val.toFixed(3);
+  if (precision === '4') return val.toFixed(4);
+  return val.toFixed(2);
+};
+
+export const TradingViewChart: React.FC<TradingViewChartProps> = ({
+  currentSymbol,
+  timeframe,
+  candles,
+  chartType,
+  activeIndicators,
+  activeDrawingTool,
+  drawings,
+  onAddDrawing,
+  onUpdateDrawing,
+  onDeleteDrawing,
+  drawingsHidden,
+  drawingsLocked,
+  isDarkMode,
+  chartSettings,
+  onUpdateChartSettings,
+  compareCandles,
+  compareSymbolName,
+  compareColor = '#ff9800',
+  onChartReady,
+  onResetTool,
+  onToggleTheme,
+  onOpenSettings,
+  onOpenAlertModal,
+  onOpenIndicatorsModal,
+  onPlaceTrade,
+  onToggleHideDrawings,
+  onToggleLockDrawings,
+  onClearAllDrawings,
+  onClearAllIndicators,
+  onBringToFront,
+  onSendToBack,
+  onConfigureIndicator,
+  onToggleIndicatorVisibility,
+  onRemoveIndicator,
+  onOpenSymbolSearch,
+  magnetMode = false,
+  bidPrice,
+  askPrice,
+  onExecutePaperOrder,
+  onOpenDrawingSettings,
+}) => {
+  const chartContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const chartRef = useRef<IChartApi | null>(null);
+  const mainSeriesRef = useRef<ISeriesApi<any> | null>(null);
+  const compareSeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const indicatorSeriesMap = useRef<Map<string, ISeriesApi<any>[]>>(new Map());
+
+  const currentChartTypeRef = useRef<ChartType | null>(null);
+  const prevTimeframeRef = useRef<Timeframe>(timeframe);
+  const prevSymbolRef = useRef<string>(currentSymbol.symbol);
+
+  const markersPluginRef = useRef<any>(null);
+  const highPriceLineRef = useRef<IPriceLine | null>(null);
+  const lowPriceLineRef = useRef<IPriceLine | null>(null);
+  const bidPriceLineRef = useRef<IPriceLine | null>(null);
+  const askPriceLineRef = useRef<IPriceLine | null>(null);
+  const lastFullDatasetKeyRef = useRef<string>('');
+  const prevCandlesLengthRef = useRef<number>(0);
+  const [sessionHighLow, setSessionHighLow] = useState<{ high: number; low: number } | null>(null);
+  const [isIndicatorsCollapsed, setIsIndicatorsCollapsed] = useState(false);
+
+  // Sub-indicator panes state (supports multiple sub-panes: RSI, MACD, CCI, etc.)
+  const subIndicators = activeIndicators.filter((ind) => ind.pane === 'sub');
+
+  // Sub-indicator heights map (persisted in localStorage)
+  const [subPaneHeights, setSubPaneHeights] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_subpane_heights_map');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+
+  // Per-indicator collapsed state (persisted in localStorage)
+  const [collapsedPanes, setCollapsedPanes] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_collapsed_subpanes');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+
+  // Global toggle hiding all subpanes (persisted across all timeframes & reloads)
+  const [areSubPanesHidden, setAreSubPanesHidden] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('tv_subpanes_hidden') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const containerWrapperRef = useRef<HTMLDivElement | null>(null);
+
+  const handleResizeSubPaneHeight = (id: string, newHeight: number) => {
+    setSubPaneHeights((prev) => {
+      const updated = { ...prev, [id]: newHeight };
+      try {
+        localStorage.setItem('tv_subpane_heights_map', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
+
+  const handleToggleSubPaneCollapse = (id: string) => {
+    setCollapsedPanes((prev) => {
+      const updated = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('tv_collapsed_subpanes', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+  };
+
+  const handleToggleSubPanesHidden = () => {
+    setAreSubPanesHidden((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('tv_subpanes_hidden', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const effectiveDigits = getEffectivePrecision(currentSymbol, chartSettings.precision, currentSymbol.price, candles);
+
+  // Quick Trade Floating Widget State
+  const [isQuickTradeOpen, setIsQuickTradeOpen] = useState(true);
+  const [quickTradeQty, setQuickTradeQty] = useState<number>(() =>
+    currentSymbol.category === 'crypto' || currentSymbol.category === 'perps' ? 0.1 : 1
+  );
+  const [tradeFlashMsg, setTradeFlashMsg] = useState<string | null>(null);
+
+  const handleQuickTrade = (side: 'buy' | 'sell') => {
+    const orderPrice = currentSymbol.price;
+    if (onExecutePaperOrder) {
+      onExecutePaperOrder({
+        id: Math.random().toString(36).substring(7),
+        symbol: currentSymbol.symbol,
+        side,
+        type: 'market',
+        amount: quickTradeQty,
+        price: orderPrice,
+        status: 'filled',
+        time: Date.now(),
+      });
+    } else if (onPlaceTrade) {
+      onPlaceTrade(side, orderPrice, 'limit');
+    }
+    setTradeFlashMsg(`${side.toUpperCase()} ${quickTradeQty} @ ${orderPrice.toFixed(effectiveDigits)} filled`);
+    setTimeout(() => setTradeFlashMsg(null), 3000);
+  };
+
+  // Price scale hover (+) button state
+  const [scaleAddBtn, setScaleAddBtn] = useState<{
+    visible: boolean;
+    y: number;
+    price: number;
+  }>({
+    visible: false,
+    y: 0,
+    price: 0,
+  });
+
+  const handleViewportMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = chartContainerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 68;
+    const distFromRight = rect.width - x;
+
+    // Trigger when cursor is to the left of the price scale boundary on the canvas (between scaleWidth-5 and scaleWidth+120)
+    if (distFromRight >= scaleWidth - 5 && distFromRight <= scaleWidth + 120 && y >= 15 && y <= rect.height - 25) {
+      const price = mainSeriesRef.current?.coordinateToPrice(y);
+      if (price !== null && price !== undefined && !isNaN(price)) {
+        setScaleAddBtn({
+          visible: true,
+          y,
+          price,
+        });
+        return;
+      }
+    }
+    if (scaleAddBtn.visible) {
+      setScaleAddBtn((prev) => ({ ...prev, visible: false }));
+    }
+  };
+
+  const handleAddHorizontalLineAtPrice = (price: number) => {
+    const y = mainSeriesRef.current ? mainSeriesRef.current.priceToCoordinate(price) ?? 200 : 200;
+    const newDrawing: DrawingElement = {
+      id: `dw_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      tool: 'horizontal',
+      points: [
+        { x: 0, y, price, logical: 0 },
+        { x: 2000, y, price, logical: 100 },
+      ],
+      color: '#ffffff',
+      lineWidth: 2,
+      lineStyle: 'solid',
+      locked: false,
+    };
+    onAddDrawing(newDrawing);
+    setScaleAddBtn((prev) => ({ ...prev, visible: false }));
+  };
+
+  // Right click Context Menu state
+  const [contextMenu, setContextMenu] = useState<{
+    isOpen: boolean;
+    x: number;
+    y: number;
+    price: number;
+    targetDrawing: DrawingElement | null;
+  }>({
+    isOpen: false,
+    x: 0,
+    y: 0,
+    price: 0,
+    targetDrawing: null,
+  });
+
+  const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
+  const [selectedIndicatorId, setSelectedIndicatorId] = useState<string | null>(null);
+
+  const handleViewportContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = chartContainerRef.current?.getBoundingClientRect();
+    const y = rect ? e.clientY - rect.top : 0;
+    const price =
+      (mainSeriesRef.current && mainSeriesRef.current.coordinateToPrice(y)) ||
+      (candles.length > 0 ? candles[candles.length - 1].close : currentSymbol.price);
+
+    setContextMenu({
+      isOpen: true,
+      x: e.clientX,
+      y: e.clientY,
+      price: price || currentSymbol.price,
+      targetDrawing: null,
+    });
+  };
+
+  const handleDrawingContextMenu = (e: React.MouseEvent, drawing: DrawingElement) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedDrawingId(drawing.id);
+    const rect = chartContainerRef.current?.getBoundingClientRect();
+    const y = rect ? e.clientY - rect.top : 0;
+    const price =
+      (mainSeriesRef.current && mainSeriesRef.current.coordinateToPrice(y)) ||
+      (candles.length > 0 ? candles[candles.length - 1].close : currentSymbol.price);
+
+    setContextMenu({
+      isOpen: true,
+      x: e.clientX,
+      y: e.clientY,
+      price: price || currentSymbol.price,
+      targetDrawing: drawing,
+    });
+  };
+
+  const handleCloneDrawing = (id: string) => {
+    const source = drawings.find((d) => d.id === id);
+    if (!source) return;
+    const cloned: DrawingElement = {
+      ...source,
+      id: Math.random().toString(36).substring(7),
+      points: source.points.map((p) => ({
+        ...p,
+        logical: p.logical !== undefined ? p.logical + 2 : undefined,
+        price: p.price !== undefined ? p.price * 1.002 : undefined,
+        x: p.x + 15,
+        y: p.y + 15,
+      })),
+    };
+    onAddDrawing(cloned);
+    setSelectedDrawingId(cloned.id);
+  };
+
+  const handleResetChart = () => {
+    chartRef.current?.timeScale().fitContent();
+    chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+  };
+
+  // Crosshair legend OHLC state
+  const [legendOHLC, setLegendOHLC] = useState<{
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    change: number;
+    changePct: number;
+    volume: number;
+  } | null>(null);
+
+  const [rangeRevision, setRangeRevision] = useState(0);
+
+  // Real-time candle closing countdown
+  const [countdown, setCountdown] = useState<string>('');
+  const [countdownY, setCountdownY] = useState<number | null>(null);
+  const candlesRef = useRef<Candle[]>(candles);
+  candlesRef.current = candles;
+
+  const updateCountdownY = useCallback(() => {
+    if (mainSeriesRef.current && candlesRef.current.length > 0) {
+      const last = candlesRef.current[candlesRef.current.length - 1];
+      try {
+        const y = mainSeriesRef.current.priceToCoordinate(last.close);
+        if (y !== null && !isNaN(y)) {
+          setCountdownY(y);
+        }
+      } catch {}
+    }
+  }, []);
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      setCountdown(getBarCloseCountdown(timeframe));
+      updateCountdownY();
+    };
+
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+    return () => clearInterval(interval);
+  }, [timeframe, updateCountdownY]);
+
+  useEffect(() => {
+    updateCountdownY();
+  }, [rangeRevision, currentSymbol.price, candles, updateCountdownY]);
+
+  // Initialize main chart
+  useEffect(() => {
+    if (!chartContainerRef.current) return;
+
+    const text = isDarkMode ? '#787b86' : '#131722';
+    const border = isDarkMode ? '#2a2e39' : '#e0e3eb';
+
+    const bgOptions =
+      chartSettings.backgroundType === 'gradient'
+        ? {
+            type: ColorType.VerticalGradient,
+            topColor: chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+            bottomColor: chartSettings.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa'),
+          }
+        : {
+            type: ColorType.Solid,
+            color: chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+          };
+
+    const vertLineStyle =
+      chartSettings.gridLineStyle === 'solid'
+        ? LineStyle.Solid
+        : chartSettings.gridLineStyle === 'dotted'
+        ? LineStyle.Dotted
+        : LineStyle.Dashed;
+
+    const crossStyle =
+      chartSettings.crosshairStyle === 'solid'
+        ? LineStyle.Solid
+        : chartSettings.crosshairStyle === 'dotted'
+        ? LineStyle.Dotted
+        : LineStyle.Dashed;
+
+    let priceMode = PriceScaleMode.Normal;
+    if (chartSettings.priceScaleMode === 'logarithmic') priceMode = PriceScaleMode.Logarithmic;
+    if (chartSettings.priceScaleMode === 'percentage') priceMode = PriceScaleMode.Percentage;
+
+    const ianaTz = getCleanIanaTimezone(chartSettings.timezone);
+
+    const chart = createChart(chartContainerRef.current, {
+      layout: {
+        background: { type: ColorType.Solid, color: 'transparent' },
+        textColor: text,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif",
+        attributionLogo: false,
+      },
+      localization: {
+        locale: 'en-US',
+        dateFormat: "dd MMM 'yy",
+        timeFormatter: (time: any) => formatChartCrosshairTime(time, ianaTz, timeframe),
+      },
+      grid: {
+        vertLines: {
+          color: chartSettings.showGridLines
+            ? chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            : 'transparent',
+          style: vertLineStyle,
+        },
+        horzLines: {
+          color: chartSettings.showGridLines
+            ? chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            : 'transparent',
+          style: vertLineStyle,
+        },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          width: 1,
+          color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
+          style: crossStyle,
+        },
+        horzLine: {
+          width: 1,
+          color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
+          style: crossStyle,
+        },
+      },
+      rightPriceScale: {
+        borderColor: border,
+        mode: priceMode,
+        invertScale: !!chartSettings.invertScale,
+        scaleMargins: {
+          top: (chartSettings.topMarginPercent || 10) / 100,
+          bottom: (chartSettings.bottomMarginPercent || 20) / 100,
+        },
+      },
+      timeScale: {
+        borderColor: border,
+        timeVisible: true,
+        secondsVisible: false,
+        tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
+      },
+    });
+
+    chartRef.current = chart;
+    onChartReady?.(chart);
+
+    let rangeRafId: number | null = null;
+    const onRangeChanged = () => {
+      if (rangeRafId === null) {
+        rangeRafId = requestAnimationFrame(() => {
+          rangeRafId = null;
+          setRangeRevision((r) => (r + 1) % 1000000);
+        });
+      }
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChanged);
+
+    // Add Volume series if enabled
+    if (chartSettings.showVolume) {
+      const volumeSeries = chart.addSeries(HistogramSeries, {
+        color: '#26a69a',
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+      });
+      volumeSeries.priceScale().applyOptions({
+        scaleMargins: {
+          top: 0.82,
+          bottom: 0,
+        },
+      });
+      volumeSeriesRef.current = volumeSeries;
+    }
+
+    // Crosshair move listener for header OHLC legend
+    chart.subscribeCrosshairMove((param) => {
+      if (!param || !param.time) {
+        if (candles.length > 0) {
+          const last = candles[candles.length - 1];
+          const chg = last.close - last.open;
+          setLegendOHLC({
+            open: last.open,
+            high: last.high,
+            low: last.low,
+            close: last.close,
+            change: chg,
+            changePct: (chg / (last.open || 1)) * 100,
+            volume: last.volume,
+          });
+        }
+        return;
+      }
+
+      if (mainSeriesRef.current) {
+        const data = param.seriesData.get(mainSeriesRef.current) as any;
+        if (data) {
+          const open = data.open ?? data.value ?? 0;
+          const high = data.high ?? open;
+          const low = data.low ?? open;
+          const close = data.close ?? open;
+          const chg = close - open;
+
+          const volData = volumeSeriesRef.current
+            ? (param.seriesData.get(volumeSeriesRef.current) as any)
+            : null;
+
+          setLegendOHLC({
+            open,
+            high,
+            low,
+            close,
+            change: chg,
+            changePct: open > 0 ? (chg / open) * 100 : 0,
+            volume: volData?.value ?? 0,
+          });
+        }
+      }
+    });
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === chartContainerRef.current) {
+          const w = Math.floor(entry.contentRect.width);
+          const h = Math.floor(entry.contentRect.height);
+          if (w > 20 && h > 20) {
+            chart.applyOptions({
+              width: w,
+              height: h,
+            });
+            setRangeRevision((r) => r + 1);
+          }
+        }
+      }
+    });
+    ro.observe(chartContainerRef.current);
+
+    return () => {
+      if (rangeRafId !== null) cancelAnimationFrame(rangeRafId);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChanged);
+      ro.disconnect();
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [isDarkMode, chartSettings.showVolume]);
+
+  // Effect 1: Chart styling and options (ONLY runs when settings or theme change, NEVER on candle ticks)
+  useEffect(() => {
+    if (!chartRef.current) return;
+
+    const text = isDarkMode ? '#787b86' : '#131722';
+
+    const bgOptions =
+      chartSettings.backgroundType === 'gradient'
+        ? {
+            type: ColorType.VerticalGradient,
+            topColor: chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+            bottomColor: chartSettings.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa'),
+          }
+        : {
+            type: ColorType.Solid,
+            color: chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+          };
+
+    const vertLineStyle =
+      chartSettings.gridLineStyle === 'solid'
+        ? LineStyle.Solid
+        : chartSettings.gridLineStyle === 'dotted'
+        ? LineStyle.Dotted
+        : LineStyle.Dashed;
+
+    const crossStyle =
+      chartSettings.crosshairStyle === 'solid'
+        ? LineStyle.Solid
+        : chartSettings.crosshairStyle === 'dotted'
+        ? LineStyle.Dotted
+        : LineStyle.Dashed;
+
+    let priceMode = PriceScaleMode.Normal;
+    if (chartSettings.priceScaleMode === 'logarithmic') priceMode = PriceScaleMode.Logarithmic;
+    if (chartSettings.priceScaleMode === 'percentage') priceMode = PriceScaleMode.Percentage;
+
+    const ianaTz = getCleanIanaTimezone(chartSettings.timezone);
+
+    chartRef.current.applyOptions({
+      layout: {
+        background: { type: ColorType.Solid, color: 'transparent' },
+        textColor: text,
+      },
+      localization: {
+        locale: 'en-US',
+        dateFormat: "dd MMM 'yy",
+        timeFormatter: (time: any) => formatChartCrosshairTime(time, ianaTz, timeframe),
+      },
+      grid: {
+        vertLines: {
+          color: chartSettings.showGridLines
+            ? chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            : 'transparent',
+          style: vertLineStyle,
+        },
+        horzLines: {
+          color: chartSettings.showGridLines
+            ? chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            : 'transparent',
+          style: vertLineStyle,
+        },
+      },
+      crosshair: {
+        vertLine: {
+          color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
+          style: crossStyle,
+        },
+        horzLine: {
+          color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
+          style: crossStyle,
+        },
+      },
+      rightPriceScale: {
+        mode: priceMode,
+        invertScale: !!chartSettings.invertScale,
+        scaleMargins: {
+          top: (chartSettings.topMarginPercent || 10) / 100,
+          bottom: (chartSettings.bottomMarginPercent || 20) / 100,
+        },
+      },
+      timeScale: {
+        tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
+      },
+    });
+
+    if (mainSeriesRef.current) {
+      const upColor = chartSettings.candleUpColor || '#089981';
+      const downColor = chartSettings.candleDownColor || '#f23645';
+      const borderUp = chartSettings.showBorders ? (chartSettings.borderUpColor || upColor) : upColor;
+      const borderDown = chartSettings.showBorders ? (chartSettings.borderDownColor || downColor) : downColor;
+      const wickUp = chartSettings.showWicks ? (chartSettings.wickUpColor || upColor) : upColor;
+      const wickDown = chartSettings.showWicks ? (chartSettings.wickDownColor || downColor) : downColor;
+
+      mainSeriesRef.current.applyOptions({
+        upColor,
+        downColor,
+        borderVisible: chartSettings.showBorders,
+        borderUpColor: borderUp,
+        borderDownColor: borderDown,
+        wickVisible: chartSettings.showWicks,
+        wickUpColor: wickUp,
+        wickDownColor: wickDown,
+        priceLineVisible: chartSettings.showLastPriceLine,
+        lastValueVisible: chartSettings.showLastPriceLabel,
+      });
+
+      const updatedPriceFormat =
+        currentSymbol.quoteAsset === '%'
+          ? {
+              type: 'custom' as const,
+              minMove: 1 / Math.pow(10, effectiveDigits),
+              formatter: (p: number) => `${p.toFixed(effectiveDigits)}%`,
+            }
+          : currentSymbol.quoteAsset === 'B'
+          ? {
+              type: 'custom' as const,
+              minMove: 0.01,
+              formatter: (p: number) => (p >= 1000 ? `${(p / 1000).toFixed(2)}T` : `${p.toFixed(2)}B`),
+            }
+          : {
+              type: 'price' as const,
+              precision: effectiveDigits,
+              minMove: 1 / Math.pow(10, effectiveDigits),
+            };
+
+      mainSeriesRef.current.applyOptions({
+        priceFormat: updatedPriceFormat,
+      });
+    }
+  }, [
+    chartSettings.backgroundColor,
+    chartSettings.backgroundColor2,
+    chartSettings.backgroundType,
+    chartSettings.showGridLines,
+    chartSettings.vertGridColor,
+    chartSettings.horzGridColor,
+    chartSettings.gridLineStyle,
+    chartSettings.crosshairColor,
+    chartSettings.crosshairStyle,
+    chartSettings.priceScaleMode,
+    chartSettings.invertScale,
+    chartSettings.topMarginPercent,
+    chartSettings.bottomMarginPercent,
+    chartSettings.candleUpColor,
+    chartSettings.candleDownColor,
+    chartSettings.showBorders,
+    chartSettings.borderUpColor,
+    chartSettings.borderDownColor,
+    chartSettings.showWicks,
+    chartSettings.wickUpColor,
+    chartSettings.wickDownColor,
+    chartSettings.showLastPriceLine,
+    chartSettings.showLastPriceLabel,
+    chartSettings.precision,
+    chartSettings.timezone,
+    timeframe,
+    isDarkMode,
+  ]);
+
+  // Effect 2: Dynamic Visible Frame High & Low (markers, legend, and price lines)
+  useEffect(() => {
+    if (!mainSeriesRef.current || candles.length === 0 || !chartRef.current) return;
+
+    let visibleCandles = candles;
+    try {
+      const timeRange = chartRef.current.timeScale().getVisibleRange();
+      if (timeRange && timeRange.from && timeRange.to) {
+        const fromTime = Number(timeRange.from);
+        const toTime = Number(timeRange.to);
+        if (!isNaN(fromTime) && !isNaN(toTime)) {
+          const filtered = candles.filter((c) => c.time >= fromTime && c.time <= toTime);
+          if (filtered.length > 0) visibleCandles = filtered;
+        }
+      } else {
+        const logicalRange = chartRef.current.timeScale().getVisibleLogicalRange();
+        if (logicalRange) {
+          const fromIdx = Math.max(0, Math.floor(logicalRange.from));
+          const toIdx = Math.min(candles.length - 1, Math.ceil(logicalRange.to));
+          if (fromIdx <= toIdx && toIdx >= 0) {
+            visibleCandles = candles.slice(fromIdx, toIdx + 1);
+          }
+        }
+      }
+    } catch {}
+
+    let highestCandle = visibleCandles[0];
+    let lowestCandle = visibleCandles[0];
+    for (let i = 1; i < visibleCandles.length; i++) {
+      if (visibleCandles[i].high > highestCandle.high) highestCandle = visibleCandles[i];
+      if (visibleCandles[i].low < lowestCandle.low) lowestCandle = visibleCandles[i];
+    }
+
+    setSessionHighLow({ high: highestCandle.high, low: lowestCandle.low });
+
+    const highMarker = {
+      time: highestCandle.time as UTCTimestamp,
+      position: 'aboveBar' as const,
+      color: '#089981',
+      shape: 'arrowDown' as const,
+      text: `H: ${highestCandle.high.toFixed(effectiveDigits)}`,
+    };
+    const lowMarker = {
+      time: lowestCandle.time as UTCTimestamp,
+      position: 'belowBar' as const,
+      color: '#f23645',
+      shape: 'arrowUp' as const,
+      text: `L: ${lowestCandle.low.toFixed(effectiveDigits)}`,
+    };
+
+    const sortedMarkers =
+      highestCandle.time === lowestCandle.time
+        ? [highMarker, lowMarker]
+        : Number(highestCandle.time) < Number(lowestCandle.time)
+        ? [highMarker, lowMarker]
+        : [lowMarker, highMarker];
+
+    try {
+      if (markersPluginRef.current) {
+        markersPluginRef.current.setMarkers(sortedMarkers);
+      } else {
+        markersPluginRef.current = createSeriesMarkers(mainSeriesRef.current, sortedMarkers);
+      }
+    } catch {
+      try {
+        markersPluginRef.current = createSeriesMarkers(mainSeriesRef.current, sortedMarkers);
+      } catch {}
+    }
+
+    if (chartSettings.showHighLowPriceLines) {
+      if (!highPriceLineRef.current) {
+        highPriceLineRef.current = mainSeriesRef.current.createPriceLine({
+          price: highestCandle.high,
+          color: '#089981',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: 'H',
+        });
+      } else {
+        highPriceLineRef.current.applyOptions({
+          price: highestCandle.high,
+          axisLabelVisible: true,
+        });
+      }
+
+      if (!lowPriceLineRef.current) {
+        lowPriceLineRef.current = mainSeriesRef.current.createPriceLine({
+          price: lowestCandle.low,
+          color: '#f23645',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: 'L',
+        });
+      } else {
+        lowPriceLineRef.current.applyOptions({
+          price: lowestCandle.low,
+          axisLabelVisible: true,
+        });
+      }
+    } else {
+      if (highPriceLineRef.current) {
+        try { mainSeriesRef.current.removePriceLine(highPriceLineRef.current); } catch {}
+        highPriceLineRef.current = null;
+      }
+      if (lowPriceLineRef.current) {
+        try { mainSeriesRef.current.removePriceLine(lowPriceLineRef.current); } catch {}
+        lowPriceLineRef.current = null;
+      }
+    }
+  }, [
+    rangeRevision,
+    candles,
+    currentSymbol.digits,
+    chartSettings.showHighLowPriceLines,
+  ]);
+
+  const liveBid = bidPrice !== undefined && bidPrice > 0 ? bidPrice : currentSymbol.price * 0.9999;
+  const liveAsk = askPrice !== undefined && askPrice > 0 ? askPrice : currentSymbol.price * 1.0001;
+
+  // Effect 3: Bid and Ask Price Lines (Direct line updates, NEVER resets rightPriceScale)
+  useEffect(() => {
+    if (!mainSeriesRef.current || !currentSymbol.price) return;
+
+    if (chartSettings.showBidAskLines) {
+      const bid = liveBid;
+      const ask = liveAsk;
+      const showLabels = chartSettings.showBidAskPriceLabels !== false;
+
+      if (!bidPriceLineRef.current) {
+        bidPriceLineRef.current = mainSeriesRef.current.createPriceLine({
+          price: bid,
+          color: chartSettings.bidLineColor || '#f23645',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: showLabels,
+          title: 'Bid',
+        });
+      } else {
+        bidPriceLineRef.current.applyOptions({
+          price: bid,
+          color: chartSettings.bidLineColor || '#f23645',
+          axisLabelVisible: showLabels,
+        });
+      }
+
+      if (!askPriceLineRef.current) {
+        askPriceLineRef.current = mainSeriesRef.current.createPriceLine({
+          price: ask,
+          color: chartSettings.askLineColor || '#089981',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: showLabels,
+          title: 'Ask',
+        });
+      } else {
+        askPriceLineRef.current.applyOptions({
+          price: ask,
+          color: chartSettings.askLineColor || '#089981',
+          axisLabelVisible: showLabels,
+        });
+      }
+    } else {
+      if (bidPriceLineRef.current) {
+        try { mainSeriesRef.current.removePriceLine(bidPriceLineRef.current); } catch {}
+        bidPriceLineRef.current = null;
+      }
+      if (askPriceLineRef.current) {
+        try { mainSeriesRef.current.removePriceLine(askPriceLineRef.current); } catch {}
+        askPriceLineRef.current = null;
+      }
+    }
+  }, [
+    chartSettings.showBidAskLines,
+    chartSettings.showBidAskPriceLabels,
+    chartSettings.bidLineColor,
+    chartSettings.askLineColor,
+    currentSymbol.price,
+    liveBid,
+    liveAsk,
+  ]);
+
+  // Update Main Chart Series (Candles / Hollow / Heikin Ashi / Line / Area / Bars / Baseline / Columns)
+  useEffect(() => {
+    if (!chartRef.current || candles.length === 0) return;
+
+    const seriesData =
+      chartType === 'heikinAshi'
+        ? convertToHeikinAshi(candles)
+        : candles;
+
+    const isLastBarUp = candles.length > 0 ? candles[candles.length - 1].close >= candles[candles.length - 1].open : true;
+    const upColor = chartSettings.candleUpColor || '#089981';
+    const downColor = chartSettings.candleDownColor || '#f23645';
+    const borderUp = chartSettings.showBorders ? (chartSettings.borderUpColor || upColor) : upColor;
+    const borderDown = chartSettings.showBorders ? (chartSettings.borderDownColor || downColor) : downColor;
+    const wickUp = chartSettings.showWicks ? (chartSettings.wickUpColor || upColor) : upColor;
+    const wickDown = chartSettings.showWicks ? (chartSettings.wickDownColor || downColor) : downColor;
+    const initialPriceColor = isLastBarUp ? upColor : downColor;
+
+    const needsNewSeries =
+      !mainSeriesRef.current ||
+      currentChartTypeRef.current !== chartType;
+
+    if (needsNewSeries) {
+      if (mainSeriesRef.current) {
+        try {
+          chartRef.current.removeSeries(mainSeriesRef.current);
+        } catch {
+          // ignore
+        }
+        mainSeriesRef.current = null;
+        markersPluginRef.current = null;
+        highPriceLineRef.current = null;
+        lowPriceLineRef.current = null;
+        bidPriceLineRef.current = null;
+        askPriceLineRef.current = null;
+      }
+
+      const commonPriceFormat =
+        currentSymbol.quoteAsset === '%'
+          ? {
+              type: 'custom' as const,
+              minMove: 1 / Math.pow(10, effectiveDigits),
+              formatter: (p: number) => `${p.toFixed(effectiveDigits)}%`,
+            }
+          : currentSymbol.quoteAsset === 'B'
+          ? {
+              type: 'custom' as const,
+              minMove: 0.01,
+              formatter: (p: number) => (p >= 1000 ? `${(p / 1000).toFixed(2)}T` : `${p.toFixed(2)}B`),
+            }
+          : {
+              type: 'price' as const,
+              precision: effectiveDigits,
+              minMove: 1 / Math.pow(10, effectiveDigits),
+            };
+
+      if (chartType === 'candlestick' || chartType === 'heikinAshi') {
+        mainSeriesRef.current = chartRef.current.addSeries(CandlestickSeries, {
+          upColor,
+          downColor,
+          borderVisible: chartSettings.showBorders,
+          borderUpColor: borderUp,
+          borderDownColor: borderDown,
+          wickVisible: chartSettings.showWicks,
+          wickUpColor: wickUp,
+          wickDownColor: wickDown,
+          priceLineVisible: chartSettings.showLastPriceLine,
+          priceLineColor: initialPriceColor,
+          lastValueVisible: chartSettings.showLastPriceLabel,
+          priceFormat: commonPriceFormat,
+        });
+      } else if (chartType === 'hollowCandles') {
+        mainSeriesRef.current = chartRef.current.addSeries(CandlestickSeries, {
+          upColor: 'transparent',
+          downColor,
+          borderVisible: true,
+          borderUpColor: borderUp,
+          borderDownColor: borderDown,
+          wickVisible: chartSettings.showWicks,
+          wickUpColor: wickUp,
+          wickDownColor: wickDown,
+          priceLineVisible: chartSettings.showLastPriceLine,
+          priceLineColor: initialPriceColor,
+          lastValueVisible: chartSettings.showLastPriceLabel,
+          priceFormat: commonPriceFormat,
+        });
+      } else if (chartType === 'line') {
+        mainSeriesRef.current = chartRef.current.addSeries(LineSeries, {
+          color: '#2962ff',
+          lineWidth: 2,
+          priceFormat: commonPriceFormat,
+        });
+      } else if (chartType === 'area') {
+        mainSeriesRef.current = chartRef.current.addSeries(AreaSeries, {
+          topColor: 'rgba(41, 98, 255, 0.4)',
+          bottomColor: 'rgba(41, 98, 255, 0.02)',
+          lineColor: '#2962ff',
+          lineWidth: 2,
+          priceFormat: commonPriceFormat,
+        });
+      } else if (chartType === 'bar') {
+        mainSeriesRef.current = chartRef.current.addSeries(BarSeries, {
+          upColor: chartSettings.candleUpColor,
+          downColor: chartSettings.candleDownColor,
+          priceFormat: commonPriceFormat,
+        });
+      } else if (chartType === 'columns') {
+        mainSeriesRef.current = chartRef.current.addSeries(HistogramSeries, {
+          color: '#2962ff',
+          priceFormat: commonPriceFormat,
+        });
+      } else {
+        mainSeriesRef.current = chartRef.current.addSeries(BaselineSeries, {
+          baseValue: { type: 'price', price: candles[0].close },
+          topLineColor: chartSettings.candleUpColor,
+          bottomLineColor: chartSettings.candleDownColor,
+          priceFormat: commonPriceFormat,
+        });
+      }
+
+      currentChartTypeRef.current = chartType;
+    }
+
+    // Check if symbol, timeframe or chartType changed
+    const datasetKey = `${currentSymbol.symbol}_${timeframe}_${chartType}`;
+    const isDatasetChanged = datasetKey !== lastFullDatasetKeyRef.current;
+    const isTfOrSymChanged =
+      prevTimeframeRef.current !== timeframe ||
+      prevSymbolRef.current !== currentSymbol.symbol;
+
+    // Incremental vs full setData: ALWAYS update the live active candle every second when dataset key hasn't changed
+    const canIncrementalUpdate =
+      !isDatasetChanged &&
+      !needsNewSeries &&
+      prevCandlesLengthRef.current > 0 &&
+      (candles.length === prevCandlesLengthRef.current || candles.length === prevCandlesLengthRef.current + 1);
+
+    if (canIncrementalUpdate && mainSeriesRef.current) {
+      const lastC = seriesData[seriesData.length - 1];
+      const lastVol = candles[candles.length - 1];
+      if (chartType === 'line' || chartType === 'area' || chartType === 'baseline') {
+        mainSeriesRef.current.update({
+          time: lastC.time as UTCTimestamp,
+          value: lastC.close,
+        });
+      } else if (chartType === 'columns') {
+        mainSeriesRef.current.update({
+          time: lastC.time as UTCTimestamp,
+          value: lastC.close,
+          color: lastC.close >= lastC.open ? chartSettings.candleUpColor : chartSettings.candleDownColor,
+        });
+      } else {
+        const isUp = lastC.close >= lastC.open;
+        mainSeriesRef.current.update({
+          time: lastC.time as UTCTimestamp,
+          open: lastC.open,
+          high: lastC.high,
+          low: lastC.low,
+          close: lastC.close,
+          color: chartType === 'hollowCandles' ? (isUp ? 'transparent' : downColor) : (isUp ? upColor : downColor),
+          borderColor: isUp ? borderUp : borderDown,
+          wickColor: isUp ? wickUp : wickDown,
+        });
+      }
+
+      const isUpNow = lastC.close >= (lastC.open ?? lastC.close);
+      const liveColor = isUpNow ? upColor : downColor;
+      mainSeriesRef.current.applyOptions({ priceLineColor: liveColor });
+
+      if (volumeSeriesRef.current && chartSettings.showVolume && lastVol) {
+        volumeSeriesRef.current.update({
+          time: lastVol.time as UTCTimestamp,
+          value: lastVol.volume,
+          color:
+            lastVol.close >= lastVol.open
+              ? 'rgba(8, 153, 129, 0.35)'
+              : 'rgba(242, 54, 69, 0.35)',
+        });
+      }
+      prevCandlesLengthRef.current = candles.length;
+    } else if (mainSeriesRef.current) {
+      if (chartType === 'line' || chartType === 'area' || chartType === 'baseline') {
+        mainSeriesRef.current.setData(
+          seriesData.map((c) => ({
+            time: c.time as UTCTimestamp,
+            value: c.close,
+          }))
+        );
+      } else if (chartType === 'columns') {
+        mainSeriesRef.current.setData(
+          seriesData.map((c) => ({
+            time: c.time as UTCTimestamp,
+            value: c.close,
+            color: c.close >= c.open ? upColor : downColor,
+          }))
+        );
+      } else if (chartType === 'bar') {
+        mainSeriesRef.current.setData(
+          seriesData.map((c) => ({
+            time: c.time as UTCTimestamp,
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            close: c.close,
+            color: c.close >= c.open ? upColor : downColor,
+          }))
+        );
+      } else {
+        mainSeriesRef.current.setData(
+          seriesData.map((c) => {
+            const isUp = c.close >= c.open;
+            return {
+              time: c.time as UTCTimestamp,
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              close: c.close,
+              color: chartType === 'hollowCandles' ? (isUp ? 'transparent' : downColor) : (isUp ? upColor : downColor),
+              borderColor: isUp ? borderUp : borderDown,
+              wickColor: isUp ? wickUp : wickDown,
+            };
+          })
+        );
+      }
+
+      if (volumeSeriesRef.current && chartSettings.showVolume) {
+        volumeSeriesRef.current.setData(
+          candles.map((c) => ({
+            time: c.time as UTCTimestamp,
+            value: c.volume,
+            color:
+              c.close >= c.open
+                ? 'rgba(8, 153, 129, 0.35)'
+                : 'rgba(242, 54, 69, 0.35)',
+          }))
+        );
+      }
+
+      if (isTfOrSymChanged) {
+        chartRef.current.timeScale().fitContent();
+        prevTimeframeRef.current = timeframe;
+        prevSymbolRef.current = currentSymbol.symbol;
+      }
+
+      lastFullDatasetKeyRef.current = datasetKey;
+      // Trigger drawing overlay sync with newly rendered candles
+      setRangeRevision((r) => (r + 1) % 1000000);
+      prevCandlesLengthRef.current = candles.length;
+    }
+
+    // Set legend OHLC
+    const last = candles[candles.length - 1];
+    if (last) {
+      const chg = last.close - last.open;
+      setLegendOHLC({
+        open: last.open,
+        high: last.high,
+        low: last.low,
+        close: last.close,
+        change: chg,
+        changePct: (chg / (last.open || 1)) * 100,
+        volume: last.volume,
+      });
+    }
+  }, [
+    chartType,
+    candles,
+    timeframe,
+    currentSymbol.symbol,
+    chartSettings.candleUpColor,
+    chartSettings.candleDownColor,
+    chartSettings.showVolume,
+  ]);
+
+  // Update Compare Overlay Series
+  useEffect(() => {
+    if (!chartRef.current) return;
+
+    if (compareSeriesRef.current) {
+      try {
+        chartRef.current.removeSeries(compareSeriesRef.current);
+      } catch {
+        // ignore
+      }
+      compareSeriesRef.current = null;
+    }
+
+    if (compareCandles && compareCandles.length > 0 && compareSymbolName) {
+      const compSeries = chartRef.current.addSeries(LineSeries, {
+        color: compareColor,
+        lineWidth: 2,
+        title: compareSymbolName,
+      });
+      compSeries.setData(
+        compareCandles.map((c) => ({
+          time: c.time as UTCTimestamp,
+          value: c.close,
+        }))
+      );
+      compareSeriesRef.current = compSeries;
+    }
+  }, [compareCandles, compareSymbolName, compareColor]);
+
+  // Update Overlaid Indicators (SMA, EMA, WMA, VWAP, Bollinger Bands, Supertrend, Donchian, Keltner)
+  useEffect(() => {
+    if (!chartRef.current || candles.length === 0) return;
+
+    indicatorSeriesMap.current.forEach((seriesList) => {
+      seriesList.forEach((s) => {
+        try {
+          chartRef.current?.removeSeries(s);
+        } catch {
+          // ignore
+        }
+      });
+    });
+    indicatorSeriesMap.current.clear();
+
+    const mainIndicators = activeIndicators.filter((i) => i.pane === 'main' && i.visible);
+    const showIndScaleLabels = chartSettings.showIndicatorLastValueLabels !== false;
+
+    const toLwStyle = (st?: string) =>
+      st === 'dashed' ? LineStyle.Dashed : st === 'dotted' ? LineStyle.Dotted : LineStyle.Solid;
+
+    mainIndicators.forEach((ind) => {
+      const isIndLabelVisible =
+        showIndScaleLabels &&
+        ind.showPriceScaleLabel !== false &&
+        ind.showLabelsOnPriceScale !== false;
+      const isIndPriceLineVisible = ind.showPriceLine ?? false;
+      const lwWidth = (ind.lineWidth as any) || 2;
+      const lwStyle = toLwStyle(ind.lineStyle);
+
+      if (ind.type === 'SMA') {
+        const smaSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color,
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? `SMA ${ind.period}` : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const smaData = calculateSMA(candles, ind.period ?? 20, ind.source || 'close');
+        smaSeries.setData(smaData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [smaSeries]);
+      } else if (ind.type === 'EMA') {
+        const emaSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color,
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? `EMA ${ind.period}` : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const emaData = calculateEMA(candles, ind.period ?? 20, ind.source || 'close');
+        emaSeries.setData(emaData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [emaSeries]);
+      } else if (ind.type === 'WMA') {
+        const wmaSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color,
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? `WMA ${ind.period}` : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const wmaData = calculateWMA(candles, ind.period ?? 20, ind.source || 'close');
+        wmaSeries.setData(wmaData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [wmaSeries]);
+      } else if (ind.type === 'DEMA' || ind.type === 'TEMA' || ind.type === 'HMA' || ind.type === 'LSMA') {
+        const maSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color,
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? `${ind.type} ${ind.period ?? 9}` : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const src = ind.source || 'close';
+        const data =
+          ind.type === 'DEMA'
+            ? calculateDEMA(candles, ind.period ?? 9, src)
+            : ind.type === 'TEMA'
+            ? calculateTEMA(candles, ind.period ?? 9, src)
+            : ind.type === 'HMA'
+            ? calculateHMA(candles, ind.period ?? 9, src)
+            : calculateLSMA(candles, ind.period ?? 25, src);
+        maSeries.setData(data.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [maSeries]);
+      } else if (ind.type === 'MultiMA') {
+        const lines = ind.maLines || DEFAULT_MULTI_MA_LINES;
+        const createdSeries: ISeriesApi<any>[] = [];
+        lines.forEach((line) => {
+          if (!line.enabled) return;
+          const s = chartRef.current!.addSeries(LineSeries, {
+            color: line.color,
+            lineWidth: (line.lineWidth as any) || 2,
+            lineStyle: toLwStyle(line.lineStyle),
+            title: isIndLabelVisible ? `${line.kind} ${line.period}` : '',
+            lastValueVisible: isIndLabelVisible,
+            priceLineVisible: isIndPriceLineVisible,
+          });
+          const data =
+            line.kind === 'SMA'
+              ? calculateSMA(candles, line.period, line.source || 'close')
+              : calculateEMA(candles, line.period, line.source || 'close');
+          s.setData(data.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+          createdSeries.push(s);
+        });
+        indicatorSeriesMap.current.set(ind.id, createdSeries);
+      } else if (ind.type === 'PivotPoints') {
+        const piv = calculatePivotPoints(candles, ind.period ?? 24);
+        if (piv && candles.length >= 2) {
+          const startTime = candles[Math.max(0, candles.length - (ind.period ?? 24))].time as UTCTimestamp;
+          const endTime = candles[candles.length - 1].time as UTCTimestamp;
+          const makeHoriz = (val: number, col: string, label: string) => {
+            const s = chartRef.current!.addSeries(LineSeries, {
+              color: col,
+              lineWidth: 1,
+              lineStyle: LineStyle.Dashed,
+              title: isIndLabelVisible ? label : '',
+              lastValueVisible: isIndLabelVisible,
+              priceLineVisible: false,
+            });
+            s.setData([
+              { time: startTime, value: val },
+              { time: endTime, value: val },
+            ]);
+            return s;
+          };
+          indicatorSeriesMap.current.set(ind.id, [
+            makeHoriz(piv.p, ind.color || '#ff9800', 'P'),
+            makeHoriz(piv.r1, ind.upperColor || '#26a69a', 'R1'),
+            makeHoriz(piv.s1, ind.lowerColor || '#ef5350', 'S1'),
+            makeHoriz(piv.r2, ind.upperColor || '#26a69a', 'R2'),
+            makeHoriz(piv.s2, ind.lowerColor || '#ef5350', 'S2'),
+          ]);
+        }
+      } else if (ind.type === 'ZigZag') {
+        const zzData = calculateZigZag(candles, ind.multiplier ?? 5, ind.period ?? 10);
+        const zzSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color || '#2962ff',
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? 'ZigZag' : '',
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
+        zzSeries.setData(zzData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [zzSeries]);
+      } else if (ind.type === 'VWAP') {
+        const vwapSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color,
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? 'VWAP' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const vwapData = calculateVWAP(candles, ind.source || 'hlc3');
+        vwapSeries.setData(vwapData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [vwapSeries]);
+      } else if (ind.type === 'BollingerBands') {
+        const bbData = calculateBollingerBands(candles, ind.period ?? 20, ind.stdDev ?? 2, ind.source || 'close');
+        const upper = chartRef.current!.addSeries(LineSeries, {
+          color: ind.upperColor || ind.color || '#2962ff',
+          lineWidth: (ind.lineWidth as any) || 1,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? 'BB Upper' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const mid = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color || '#2962ff',
+          lineWidth: (ind.lineWidth as any) || 1,
+          title: isIndLabelVisible ? 'BB Basis' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const lower = chartRef.current!.addSeries(LineSeries, {
+          color: ind.lowerColor || ind.color || '#2962ff',
+          lineWidth: (ind.lineWidth as any) || 1,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? 'BB Lower' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+
+        upper.setData(bbData.map((d) => ({ time: d.time as UTCTimestamp, value: d.upper })));
+        mid.setData(bbData.map((d) => ({ time: d.time as UTCTimestamp, value: d.middle })));
+        lower.setData(bbData.map((d) => ({ time: d.time as UTCTimestamp, value: d.lower })));
+
+        indicatorSeriesMap.current.set(ind.id, [upper, mid, lower]);
+      } else if (ind.type === 'Supertrend') {
+        const stData = calculateSupertrend(candles, ind.period ?? 10, ind.multiplier ?? 3);
+        const stSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.upperColor || ind.color || '#089981',
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title: isIndLabelVisible ? 'Supertrend' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        const candleCloseMap = new Map(candles.map((c) => [c.time, c.close]));
+        stSeries.setData(
+          stData.map((d) => {
+            const cClose = candleCloseMap.get(d.time);
+            const isBull = cClose !== undefined ? cClose >= d.value : true;
+            return {
+              time: d.time as UTCTimestamp,
+              value: d.value,
+              color: isBull ? ind.upperColor || '#089981' : ind.lowerColor || '#f23645',
+            };
+          })
+        );
+        indicatorSeriesMap.current.set(ind.id, [stSeries]);
+      } else if (ind.type === 'DonchianChannels') {
+        const dcData = calculateDonchianChannels(candles, ind.period ?? 20);
+        const upper = chartRef.current!.addSeries(LineSeries, { color: ind.upperColor || '#2962ff', lineWidth: (ind.lineWidth as any) || 1, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+        const mid = chartRef.current!.addSeries(LineSeries, { color: ind.color || '#2962ff', lineWidth: (ind.lineWidth as any) || 1, lineStyle: LineStyle.Dashed, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+        const lower = chartRef.current!.addSeries(LineSeries, { color: ind.lowerColor || '#2962ff', lineWidth: (ind.lineWidth as any) || 1, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+
+        upper.setData(dcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.upper })));
+        mid.setData(dcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.middle })));
+        lower.setData(dcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.lower })));
+        indicatorSeriesMap.current.set(ind.id, [upper, mid, lower]);
+      } else if (ind.type === 'KeltnerChannels') {
+        const kcData = calculateKeltnerChannels(candles, ind.period ?? 20, ind.multiplier ?? 2);
+        const upper = chartRef.current!.addSeries(LineSeries, { color: ind.upperColor || '#ffa726', lineWidth: (ind.lineWidth as any) || 1, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+        const mid = chartRef.current!.addSeries(LineSeries, { color: ind.color || '#ffa726', lineWidth: (ind.lineWidth as any) || 1, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+        const lower = chartRef.current!.addSeries(LineSeries, { color: ind.lowerColor || '#ffa726', lineWidth: (ind.lineWidth as any) || 1, lastValueVisible: isIndLabelVisible, priceLineVisible: isIndPriceLineVisible });
+
+        upper.setData(kcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.upper })));
+        mid.setData(kcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.middle })));
+        lower.setData(kcData.map((d) => ({ time: d.time as UTCTimestamp, value: d.lower })));
+        indicatorSeriesMap.current.set(ind.id, [upper, mid, lower]);
+      } else if (ind.type === 'ParabolicSAR') {
+        const sarData = calculateParabolicSAR(
+          candles,
+          ind.sarStart ?? 0.02,
+          ind.sarIncrement ?? 0.02,
+          ind.sarMax ?? 0.2
+        );
+        const sarSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color || '#2962ff',
+          lineWidth: lwWidth,
+          lineStyle: LineStyle.Dotted,
+          title: isIndLabelVisible ? 'SAR' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+        sarSeries.setData(sarData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        indicatorSeriesMap.current.set(ind.id, [sarSeries]);
+      } else if (ind.type === 'IchimokuCloud') {
+        const ichiData = calculateIchimokuCloud(
+          candles,
+          ind.tenkanPeriod ?? 9,
+          ind.kijunPeriod ?? 26,
+          ind.senkouBPeriod ?? 52
+        );
+        const convSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.color || '#2962ff',
+          lineWidth: (ind.lineWidth as any) || 1,
+          title: isIndLabelVisible ? 'Tenkan' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: false,
+        });
+        const baseSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.signalColor || '#b71c1c',
+          lineWidth: (ind.lineWidth as any) || 1,
+          title: isIndLabelVisible ? 'Kijun' : '',
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: false,
+        });
+        const spanASeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.upperColor || '#26a69a',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
+        const spanBSeries = chartRef.current!.addSeries(LineSeries, {
+          color: ind.lowerColor || '#ef5350',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
+        convSeries.setData(ichiData.filter((d) => d.conversion !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.conversion! })));
+        baseSeries.setData(ichiData.filter((d) => d.base !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.base! })));
+        spanASeries.setData(ichiData.filter((d) => d.spanA !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.spanA! })));
+        spanBSeries.setData(ichiData.filter((d) => d.spanB !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.spanB! })));
+        indicatorSeriesMap.current.set(ind.id, [convSeries, baseSeries, spanASeries, spanBSeries]);
+      }
+    });
+  }, [activeIndicators, candles, timeframe, chartSettings.showIndicatorLastValueLabels]);
+
+  // Helper to convert drawing Point to Screen coordinates
+  const toScreenPoint = (p: Point): { x: number; y: number } => {
+    let x = p.x;
+    let y = p.y;
+    if (chartRef.current && mainSeriesRef.current) {
+      try {
+        if (p.time !== undefined) {
+          const sx = timeToScreenCoordinate(p.time, chartRef.current, candles);
+          if (sx !== null && !isNaN(sx)) x = sx;
+        } else if (p.logical !== undefined) {
+          const sx = safeLogicalToCoordinate(p.logical, chartRef.current);
+          if (sx !== null && !isNaN(sx)) x = sx;
+        }
+        if (p.price !== undefined) {
+          const sy = mainSeriesRef.current.priceToCoordinate(p.price);
+          if (sy !== null && !isNaN(sy)) y = sy;
+        }
+      } catch {}
+    }
+    return { x, y };
+  };
+
+  const distToSegment = (px: number, py: number, x1: number, y1: number, x2: number, y2: number): number => {
+    const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+  };
+
+  const getDrawingDistance = (d: DrawingElement, cx: number, cy: number): number => {
+    if (!d.points || d.points.length === 0) return 9999;
+    const sp = d.points.map(toScreenPoint);
+    const p1 = sp[0];
+    const p2 = sp[1] || sp[0];
+
+    switch (d.tool) {
+      case 'trendline':
+      case 'info_line':
+      case 'ray':
+      case 'extended_line':
+        return distToSegment(cx, cy, p1.x, p1.y, p2.x, p2.y);
+      case 'horizontal':
+        return Math.abs(cy - p1.y);
+      case 'horizontal_ray':
+        return cx >= p1.x - 5 ? Math.abs(cy - p1.y) : 9999;
+      case 'vertical':
+        return Math.abs(cx - p1.x);
+      case 'rectangle': {
+        const left = Math.min(p1.x, p2.x);
+        const right = Math.max(p1.x, p2.x);
+        const top = Math.min(p1.y, p2.y);
+        const bottom = Math.max(p1.y, p2.y);
+        if (cx >= left - 5 && cx <= right + 5 && cy >= top - 5 && cy <= bottom + 5) {
+          return 0;
+        }
+        return Math.min(
+          distToSegment(cx, cy, left, top, right, top),
+          distToSegment(cx, cy, right, top, right, bottom),
+          distToSegment(cx, cy, right, bottom, left, bottom),
+          distToSegment(cx, cy, left, bottom, left, top)
+        );
+      }
+      case 'circle': {
+        const center = p1;
+        const radius = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        return Math.abs(Math.hypot(cx - center.x, cy - center.y) - radius);
+      }
+      case 'fibonacci': {
+        const topY = Math.min(p1.y, p2.y);
+        const bottomY = Math.max(p1.y, p2.y);
+        const height = bottomY - topY;
+        const left = Math.min(p1.x, p2.x);
+        const right = Math.max(p1.x, p2.x, left + 200);
+        if (cx < left - 15 || cx > right + 15) return 9999;
+        const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0];
+        let minDist = 9999;
+        for (const fib of FIB_LEVELS) {
+          const y = topY + height * fib;
+          const dY = Math.abs(cy - y);
+          if (dY < minDist) minDist = dY;
+        }
+        return minDist;
+      }
+      default:
+        return Math.hypot(cx - p1.x, cy - p1.y);
+    }
+  };
+
+  // Delete / Backspace removes currently selected indicator
+  useEffect(() => {
+    if (!selectedIndicatorId) return;
+    if (!activeIndicators.some((i) => i.id === selectedIndicatorId)) {
+      setSelectedIndicatorId(null);
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !selectedDrawingId) {
+        e.preventDefault();
+        onRemoveIndicator?.(selectedIndicatorId);
+        setSelectedIndicatorId(null);
+      } else if (e.key === 'Escape') {
+        setSelectedIndicatorId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedIndicatorId, selectedDrawingId, activeIndicators, onRemoveIndicator]);
+
+  const getIndicatorSeriesArrays = (ind: IndicatorConfig): IndicatorPoint[][] => {
+    if (candles.length === 0) return [];
+    const src = ind.source || 'close';
+    switch (ind.type) {
+      case 'SMA':
+        return [calculateSMA(candles, ind.period ?? 20, src)];
+      case 'EMA':
+        return [calculateEMA(candles, ind.period ?? 20, src)];
+      case 'WMA':
+        return [calculateWMA(candles, ind.period ?? 20, src)];
+      case 'DEMA':
+        return [calculateDEMA(candles, ind.period ?? 9, src)];
+      case 'TEMA':
+        return [calculateTEMA(candles, ind.period ?? 9, src)];
+      case 'HMA':
+        return [calculateHMA(candles, ind.period ?? 9, src)];
+      case 'LSMA':
+        return [calculateLSMA(candles, ind.period ?? 25, src)];
+      case 'MultiMA': {
+        const lines = ind.maLines || DEFAULT_MULTI_MA_LINES;
+        return lines
+          .filter((l) => l.enabled)
+          .map((l) =>
+            l.kind === 'SMA'
+              ? calculateSMA(candles, l.period, l.source || 'close')
+              : calculateEMA(candles, l.period, l.source || 'close')
+          );
+      }
+      case 'ZigZag':
+        return [calculateZigZag(candles, ind.multiplier ?? 5, ind.period ?? 10)];
+      case 'PivotPoints': {
+        const piv = calculatePivotPoints(candles, ind.period ?? 24);
+        if (!piv || candles.length < 2) return [];
+        const t1 = candles[Math.max(0, candles.length - (ind.period ?? 24))].time;
+        const t2 = candles[candles.length - 1].time;
+        return [
+          [{ time: t1, value: piv.p }, { time: t2, value: piv.p }],
+          [{ time: t1, value: piv.r1 }, { time: t2, value: piv.r1 }],
+          [{ time: t1, value: piv.s1 }, { time: t2, value: piv.s1 }],
+        ];
+      }
+      case 'VWAP':
+        return [calculateVWAP(candles, ind.source || 'hlc3')];
+      case 'Supertrend':
+        return [calculateSupertrend(candles, ind.period ?? 10, ind.multiplier ?? 3)];
+      case 'ParabolicSAR':
+        return [
+          calculateParabolicSAR(
+            candles,
+            ind.sarStart ?? 0.02,
+            ind.sarIncrement ?? 0.02,
+            ind.sarMax ?? 0.2
+          ),
+        ];
+      case 'BollingerBands': {
+        const bb = calculateBollingerBands(candles, ind.period ?? 20, ind.stdDev ?? 2, src);
+        return [
+          bb.map((d) => ({ time: d.time, value: d.upper })),
+          bb.map((d) => ({ time: d.time, value: d.middle })),
+          bb.map((d) => ({ time: d.time, value: d.lower })),
+        ];
+      }
+      case 'DonchianChannels': {
+        const dc = calculateDonchianChannels(candles, ind.period ?? 20);
+        return [
+          dc.map((d) => ({ time: d.time, value: d.upper })),
+          dc.map((d) => ({ time: d.time, value: d.middle })),
+          dc.map((d) => ({ time: d.time, value: d.lower })),
+        ];
+      }
+      case 'KeltnerChannels': {
+        const kc = calculateKeltnerChannels(candles, ind.period ?? 20, ind.multiplier ?? 2);
+        return [
+          kc.map((d) => ({ time: d.time, value: d.upper })),
+          kc.map((d) => ({ time: d.time, value: d.middle })),
+          kc.map((d) => ({ time: d.time, value: d.lower })),
+        ];
+      }
+      case 'IchimokuCloud': {
+        const ichi = calculateIchimokuCloud(
+          candles,
+          ind.tenkanPeriod ?? 9,
+          ind.kijunPeriod ?? 26,
+          ind.senkouBPeriod ?? 52
+        );
+        return [
+          ichi.filter((d) => d.conversion !== null).map((d) => ({ time: d.time, value: d.conversion! })),
+          ichi.filter((d) => d.base !== null).map((d) => ({ time: d.time, value: d.base! })),
+          ichi.filter((d) => d.spanA !== null).map((d) => ({ time: d.time, value: d.spanA! })),
+          ichi.filter((d) => d.spanB !== null).map((d) => ({ time: d.time, value: d.spanB! })),
+        ];
+      }
+      default:
+        return [];
+    }
+  };
+
+  const getIndicatorCurveDistance = (ind: IndicatorConfig, cx: number, cy: number): number => {
+    if (!chartRef.current || !mainSeriesRef.current || candles.length === 0) return 9999;
+    try {
+      const seriesArrays = getIndicatorSeriesArrays(ind);
+      let bestDist = 9999;
+      for (const data of seriesArrays) {
+        if (data.length === 0) continue;
+        let closestPoint: IndicatorPoint | null = null;
+        let minXDiff = 9999;
+        for (let i = 0; i < data.length; i++) {
+          const sx = chartRef.current.timeScale().timeToCoordinate(data[i].time as any);
+          if (sx !== null && !isNaN(sx)) {
+            const diff = Math.abs(cx - sx);
+            if (diff < minXDiff) {
+              minXDiff = diff;
+              closestPoint = data[i];
+            }
+            if (diff > minXDiff && minXDiff < 20) break;
+          }
+        }
+        if (closestPoint && minXDiff <= 25) {
+          const sy = mainSeriesRef.current.priceToCoordinate(closestPoint.value);
+          if (sy !== null && !isNaN(sy)) {
+            const d = Math.hypot(minXDiff, cy - sy);
+            if (d < bestDist) bestDist = d;
+          }
+        }
+      }
+      return bestDist;
+    } catch {}
+    return 9999;
+  };
+
+  const isClickOnCandle = (cx: number, cy: number): boolean => {
+    if (!chartRef.current || !mainSeriesRef.current || candles.length === 0) return false;
+    try {
+      for (let i = candles.length - 1; i >= Math.max(0, candles.length - 100); i--) {
+        const c = candles[i];
+        const sx = chartRef.current.timeScale().timeToCoordinate(c.time as any);
+        if (sx !== null && !isNaN(sx) && Math.abs(cx - sx) <= 12) {
+          const highY = mainSeriesRef.current.priceToCoordinate(c.high);
+          const lowY = mainSeriesRef.current.priceToCoordinate(c.low);
+          if (highY !== null && lowY !== null) {
+            const minY = Math.min(highY, lowY) - 6;
+            const maxY = Math.max(highY, lowY) + 6;
+            if (cy >= minY && cy <= maxY) return true;
+          }
+        }
+      }
+    } catch {}
+    return false;
+  };
+
+  return (
+    <div
+      ref={containerWrapperRef}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        flex: 1,
+        position: 'relative',
+        height: '100%',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Main Chart Viewport */}
+      <div
+        className="tv-chart-viewport"
+        style={{
+          display: 'flex',
+          flex: 1,
+          flexDirection: 'column',
+          position: 'relative',
+          minHeight: 80,
+          overflow: 'hidden',
+          background:
+            chartSettings.backgroundType === 'gradient'
+              ? `linear-gradient(180deg, ${chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff')} 0%, ${chartSettings.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa')} 100%)`
+              : chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+        }}
+          onContextMenu={handleViewportContextMenu}
+          onMouseMove={handleViewportMouseMove}
+          onMouseDown={(e) => {
+            const rect = chartContainerRef.current?.getBoundingClientRect();
+            const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 75;
+            if (rect && e.clientX >= rect.right - scaleWidth) {
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
+            }
+            if (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS') {
+              setSelectedDrawingId(null);
+              if (rect && chartRef.current && mainSeriesRef.current) {
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+                let hitIndId: string | null = null;
+                let bestDist = 14;
+                for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+                  const d = getIndicatorCurveDistance(ind, clickX, clickY);
+                  if (d <= bestDist) {
+                    bestDist = d;
+                    hitIndId = ind.id;
+                  }
+                }
+                setSelectedIndicatorId(hitIndId);
+              } else {
+                setSelectedIndicatorId(null);
+              }
+            }
+          }}
+          onMouseLeave={() => setScaleAddBtn((prev) => ({ ...prev, visible: false }))}
+          onDoubleClick={(e) => {
+            const rect = chartContainerRef.current?.getBoundingClientRect();
+            if (!rect || !chartRef.current || !mainSeriesRef.current) return;
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+            const scaleWidth = chartRef.current.priceScale('right').width() || 75;
+
+            // 1. Double click on right price scale
+            if (clickX >= rect.width - scaleWidth) {
+              for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+                const arrays = getIndicatorSeriesArrays(ind);
+                for (const data of arrays) {
+                  if (data.length > 0) {
+                    const lastVal = data[data.length - 1].value;
+                    const tagY = mainSeriesRef.current.priceToCoordinate(lastVal);
+                    if (tagY !== null && Math.abs(clickY - tagY) <= 18) {
+                      onConfigureIndicator?.(ind);
+                      return;
+                    }
+                  }
+                }
+              }
+              chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+              return;
+            }
+
+            // 2. Check if double-clicked near ANY existing drawing (trendline, ray, rect, etc.)
+            for (const d of drawings) {
+              if (drawingsHidden) continue;
+              const dist = getDrawingDistance(d, clickX, clickY);
+              if (dist <= 16) {
+                onOpenDrawingSettings?.(d);
+                return;
+              }
+            }
+
+            // 3. Check if double-clicked near ANY indicator curve (SMA, EMA, WMA, VWAP, etc.)
+            for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+              const indDist = getIndicatorCurveDistance(ind, clickX, clickY);
+              if (indDist <= 16) {
+                onConfigureIndicator?.(ind);
+                return;
+              }
+            }
+
+            // 4. Check if double-clicked directly on a candlestick bar
+            const candleHit = isClickOnCandle(clickX, clickY);
+            if (candleHit) {
+              onOpenSettings?.('symbol');
+              return;
+            }
+
+            // 5. Blank background canvas click -> toggles indicator subpanes (RSI, MACD, etc.) show/unshow!
+            if (subIndicators.length > 0) {
+              handleToggleSubPanesHidden();
+            } else {
+              onOpenSettings?.('canvas');
+            }
+          }}
+        >
+        {/* Watermark in background */}
+        {chartSettings.showWatermark && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              fontSize: 'min(9vw, 84px)',
+              fontWeight: 900,
+              color: isDarkMode
+                ? `rgba(255, 255, 255, ${chartSettings.watermarkOpacity ?? 0.05})`
+                : `rgba(0, 0, 0, ${chartSettings.watermarkOpacity ?? 0.05})`,
+              pointerEvents: 'none',
+              zIndex: 1,
+              userSelect: 'none',
+              letterSpacing: 2,
+              textAlign: 'center',
+            }}
+          >
+            {chartSettings.showSymbolLabel ? currentSymbol.symbol : ''}
+            <div style={{ fontSize: '0.3em', fontWeight: 600, opacity: 0.7 }}>
+              {currentSymbol.exchange} • {timeframe}
+            </div>
+          </div>
+        )}
+
+        {/* TradingView OHLC & Indicator Legend (Top-Left) */}
+        <div className="tv-chart-legend">
+          <div className="tv-legend-main">
+            {chartSettings.showSymbolLabel && (
+              <>
+                <span
+                  className="tv-legend-symbol"
+                  onClick={onOpenSymbolSearch}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    onOpenSettings?.();
+                  }}
+                  style={{ cursor: onOpenSymbolSearch ? 'pointer' : 'default' }}
+                  title="Click to search symbol, Double-click for Candle Settings"
+                >
+                  {currentSymbol.symbol} • {currentSymbol.exchange} • {timeframe}
+                </span>
+                {(() => {
+                  const session = getMarketSessionStatus(currentSymbol);
+                  return (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '1px 7px',
+                        borderRadius: 10,
+                        fontSize: 10,
+                        fontWeight: 600,
+                        backgroundColor: 'rgba(120, 123, 134, 0.14)',
+                        color: session.color,
+                        border: `1px solid ${session.color}40`,
+                        pointerEvents: 'auto',
+                        cursor: 'default',
+                      }}
+                      title={`${session.label} — ${session.detail}`}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          backgroundColor: session.color,
+                          display: 'inline-block',
+                        }}
+                      />
+                      <span>{session.label}</span>
+                    </span>
+                  );
+                })()}
+              </>
+            )}
+            {legendOHLC && chartSettings.showOHLC && (
+              <div
+                className="tv-legend-ohlc"
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onOpenSettings?.();
+                }}
+                title="Double-click for Candle Settings"
+              >
+                <span className="tv-legend-item">
+                  O: <span>{legendOHLC.open.toFixed(effectiveDigits)}</span>
+                </span>
+                <span className="tv-legend-item">
+                  H: <span>{legendOHLC.high.toFixed(effectiveDigits)}</span>
+                </span>
+                <span className="tv-legend-item">
+                  L: <span>{legendOHLC.low.toFixed(effectiveDigits)}</span>
+                </span>
+                <span className="tv-legend-item">
+                  C:{' '}
+                  <span className={legendOHLC.change >= 0 ? 'up' : 'down'}>
+                    {legendOHLC.close.toFixed(effectiveDigits)}
+                  </span>
+                </span>
+                {chartSettings.showBarChange && (
+                  <span
+                    className={legendOHLC.change >= 0 ? 'up' : 'down'}
+                    style={{ fontWeight: 600 }}
+                  >
+                    {legendOHLC.change >= 0 ? '+' : ''}
+                    {legendOHLC.change.toFixed(effectiveDigits)} (
+                    {legendOHLC.changePct.toFixed(2)}%)
+                  </span>
+                )}
+                {chartSettings.showVolume && (
+                  <span className="tv-legend-item">
+                    Vol: <span>{legendOHLC.volume.toLocaleString()}</span>
+                  </span>
+                )}
+                {sessionHighLow && (
+                  <span className="tv-legend-item" style={{ color: '#089981' }} title="Timeframe High">
+                    High: <span>{sessionHighLow.high.toFixed(effectiveDigits)}</span>
+                  </span>
+                )}
+                {sessionHighLow && (
+                  <span className="tv-legend-item" style={{ color: '#f23645' }} title="Timeframe Low">
+                    Low: <span>{sessionHighLow.low.toFixed(effectiveDigits)}</span>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Quick Trade Floating Widget (Flows inside Legend) */}
+          <div
+            className="tv-quick-trade-widget"
+            style={{
+              pointerEvents: 'all',
+              alignSelf: 'flex-start',
+              margin: '3px 0',
+              display: 'flex',
+              alignItems: 'center',
+              backgroundColor: 'var(--tv-bg-secondary)',
+              border: '1px solid var(--tv-border)',
+              borderRadius: 6,
+              boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+              overflow: 'hidden',
+              userSelect: 'none',
+              zIndex: 15,
+            }}
+          >
+            {isQuickTradeOpen ? (
+              <div style={{ display: 'flex', alignItems: 'stretch' }}>
+                {/* Collapse button */}
+                <button
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 18,
+                    background: 'var(--tv-bg-tertiary)',
+                    border: 'none',
+                    borderRight: '1px solid var(--tv-border)',
+                    color: 'var(--tv-text-secondary)',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                  onClick={() => setIsQuickTradeOpen(false)}
+                  title="Collapse Quick Trade"
+                >
+                  <ChevronUp size={12} />
+                </button>
+
+                {/* Sell Button */}
+                <button
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '3px 8px',
+                    background: 'rgba(242, 54, 69, 0.12)',
+                    border: 'none',
+                    borderRight: '1px solid var(--tv-border)',
+                    cursor: 'pointer',
+                    minWidth: 64,
+                  }}
+                  onClick={() => handleQuickTrade('sell')}
+                  title={`Quick Sell ${quickTradeQty} ${currentSymbol.symbol} at market`}
+                >
+                  <span style={{ fontSize: 9, fontWeight: 700, color: '#f23645' }}>SELL</span>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--tv-text-primary)' }}>
+                    {liveBid.toFixed(effectiveDigits)}
+                  </span>
+                </button>
+
+                {/* Quantity Stepper */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '1px 5px',
+                    background: 'var(--tv-bg-secondary)',
+                    borderRight: '1px solid var(--tv-border)',
+                    minWidth: 50,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <button
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--tv-text-secondary)',
+                        cursor: 'pointer',
+                        padding: 1,
+                      }}
+                      onClick={() => setQuickTradeQty((q) => Math.max(0.01, +(q - (q >= 1 ? 1 : 0.1)).toFixed(2)))}
+                      title="Decrease quantity"
+                    >
+                      <Minus size={9} />
+                    </button>
+                    <input
+                      type="number"
+                      value={quickTradeQty}
+                      onChange={(e) => setQuickTradeQty(Math.max(0.001, parseFloat(e.target.value) || 0.1))}
+                      style={{
+                        width: 34,
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--tv-text-primary)',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        textAlign: 'center',
+                        outline: 'none',
+                      }}
+                    />
+                    <button
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--tv-text-secondary)',
+                        cursor: 'pointer',
+                        padding: 1,
+                      }}
+                      onClick={() => setQuickTradeQty((q) => +(q + (q >= 1 ? 1 : 0.1)).toFixed(2))}
+                      title="Increase quantity"
+                    >
+                      <Plus size={9} />
+                    </button>
+                  </div>
+                  <span style={{ fontSize: 8, color: 'var(--tv-text-secondary)', letterSpacing: '0.05em' }}>QTY</span>
+                </div>
+
+                {/* Buy Button */}
+                <button
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '3px 8px',
+                    background: 'rgba(8, 153, 129, 0.12)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    minWidth: 64,
+                  }}
+                  onClick={() => handleQuickTrade('buy')}
+                  title={`Quick Buy ${quickTradeQty} ${currentSymbol.symbol} at market`}
+                >
+                  <span style={{ fontSize: 9, fontWeight: 700, color: '#089981' }}>BUY</span>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: 'var(--tv-text-primary)' }}>
+                    {liveAsk.toFixed(effectiveDigits)}
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <button
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  padding: '3px 6px',
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--tv-text-secondary)',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+                onClick={() => setIsQuickTradeOpen(true)}
+                title="Expand Quick Trade Panel"
+              >
+                <Zap size={11} color="var(--tv-accent)" />
+                <span>Order</span>
+                <ChevronDown size={10} />
+              </button>
+            )}
+          </div>
+
+          {/* Active Overlay Indicators legend with interactive options & collapse dropdown */}
+          {chartSettings.showIndicatorTitles && activeIndicators.length > 0 && (
+            <div className="tv-legend-indicators">
+              {/* Collapse / Expand Dropdown Toggle */}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  width: 'fit-content',
+                  gap: 4,
+                  cursor: 'pointer',
+                  padding: '2px 0',
+                  userSelect: 'none',
+                }}
+                onClick={() => setIsIndicatorsCollapsed(!isIndicatorsCollapsed)}
+                title={isIndicatorsCollapsed ? 'Expand Indicators Dropdown' : 'Collapse Indicators Dropdown'}
+              >
+                <ChevronDown
+                  size={12}
+                  style={{
+                    transform: isIndicatorsCollapsed ? 'rotate(-90deg)' : 'none',
+                    transition: 'transform 0.15s ease',
+                    color: 'var(--tv-text-secondary)',
+                  }}
+                />
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tv-text-secondary)' }}>
+                  Indicators ({activeIndicators.length})
+                </span>
+              </div>
+
+              {!isIndicatorsCollapsed &&
+                activeIndicators.map((ind) => (
+                  <div
+                    key={ind.id}
+                    className={`tv-legend-ind-row ${!ind.visible ? 'dimmed' : ''}`}
+                    style={{
+                      outline: selectedIndicatorId === ind.id ? '1px solid var(--tv-accent)' : undefined,
+                      backgroundColor: selectedIndicatorId === ind.id ? 'rgba(41, 98, 255, 0.14)' : undefined,
+                      borderRadius: 4,
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedDrawingId(null);
+                      setSelectedIndicatorId(ind.id);
+                    }}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      onConfigureIndicator?.(ind);
+                    }}
+                    title="Click to select (Delete to remove) • Double-click for settings"
+                  >
+                    <div
+                      className="tv-ind-dot"
+                      style={{ backgroundColor: ind.color || '#2962ff', cursor: 'pointer' }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onConfigureIndicator?.(ind);
+                      }}
+                    />
+                    <span
+                      style={{ cursor: 'pointer' }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onConfigureIndicator?.(ind);
+                      }}
+                      title="Click to select (Delete to remove) • Double-click for settings"
+                    >
+                      {ind.name}
+                      {ind.pane === 'sub' && (
+                        <span style={{ fontSize: 10, color: 'var(--tv-text-secondary)', marginLeft: 4 }}>
+                          {collapsedPanes[ind.id] ? '(Collapsed)' : '(Sub-pane)'}
+                        </span>
+                      )}
+                    </span>
+                    <div className="tv-legend-ind-actions">
+                      {ind.pane === 'sub' && (
+                        <button
+                          className="tv-legend-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleSubPaneCollapse(ind.id);
+                          }}
+                          title={collapsedPanes[ind.id] ? 'Expand indicator pane' : 'Collapse indicator pane'}
+                        >
+                          <ChevronDown
+                            size={12}
+                            style={{
+                              transform: collapsedPanes[ind.id] ? 'rotate(-90deg)' : 'none',
+                              transition: 'transform 0.15s ease',
+                            }}
+                          />
+                        </button>
+                      )}
+                      <button
+                        className="tv-legend-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleIndicatorVisibility?.(ind.id);
+                        }}
+                        title={ind.visible ? 'Hide indicator' : 'Show indicator'}
+                      >
+                        {ind.visible ? <Eye size={12} /> : <EyeOff size={12} />}
+                      </button>
+                        <button
+                          className="tv-legend-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onConfigureIndicator?.(ind);
+                          }}
+                          title="Indicator Settings"
+                        >
+                          <Settings size={12} />
+                        </button>
+                        <button
+                          className="tv-legend-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onRemoveIndicator?.(ind.id);
+                          }}
+                          title="Remove Indicator"
+                        >
+                          <LucideX size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              {compareSymbolName && (
+                <div className="tv-legend-ind-row" style={{ color: compareColor }}>
+                  <div className="tv-ind-dot" style={{ backgroundColor: compareColor }} />
+                  <span>vs {compareSymbolName}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Quick Trade Flash Notification */}
+        {tradeFlashMsg && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 115,
+              left: 12,
+              zIndex: 16,
+              padding: '4px 10px',
+              backgroundColor: 'var(--tv-bg-secondary)',
+              border: '1px solid var(--tv-accent)',
+              borderRadius: 4,
+              fontSize: 11,
+              fontWeight: 600,
+              color: 'var(--tv-accent)',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+              pointerEvents: 'none',
+            }}
+          >
+            ✓ {tradeFlashMsg}
+          </div>
+        )}
+
+        {/* Real-time countdown badge pinned directly inside the right price scale column */}
+        {chartSettings.showCountdownTimer && countdown && countdownY !== null && (() => {
+          const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 70;
+          const containerHeight = chartContainerRef.current?.clientHeight ?? 400;
+
+          const hasBidAskLabels = Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false);
+
+          let actualBidY: number | null = null;
+          let actualAskY: number | null = null;
+          if (hasBidAskLabels && currentSymbol.price && mainSeriesRef.current) {
+            try {
+              actualAskY = mainSeriesRef.current.priceToCoordinate(liveAsk);
+              actualBidY = mainSeriesRef.current.priceToCoordinate(liveBid);
+            } catch {}
+          }
+
+          let targetY: number;
+          if (hasBidAskLabels) {
+            const lowestLabelCenter = Math.max(
+              countdownY + 19,
+              actualBidY !== null && !isNaN(actualBidY) ? actualBidY : countdownY + 19
+            );
+            targetY = lowestLabelCenter + 11;
+
+            if (targetY + 20 > containerHeight - 30) {
+              const highestLabelCenter = Math.min(
+                countdownY - 19,
+                actualAskY !== null && !isNaN(actualAskY) ? actualAskY : countdownY - 19
+              );
+              targetY = highestLabelCenter - 11 - 18;
+            }
+          } else {
+            // Only Last price label is shown (height ~18px centered on countdownY)
+            targetY = countdownY + 11;
+            if (targetY + 20 > containerHeight - 30) {
+              targetY = countdownY - 29;
+            }
+          }
+
+          const clampedY = Math.max(8, Math.min(targetY, containerHeight - 35));
+
+          return (
+            <div
+              className="tv-scale-countdown"
+              style={{
+                top: clampedY,
+                right: 2,
+                width: Math.max(50, scaleWidth - 4),
+              }}
+              title="Countdown to bar close"
+            >
+              <span>{countdown}</span>
+            </div>
+          );
+        })()}
+
+        {/* Horizontal guide line extending to the price scale */}
+        {scaleAddBtn.visible && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: chartRef.current ? chartRef.current.priceScale('right').width() : 68,
+              top: scaleAddBtn.y,
+              height: 1,
+              borderTop: '1px dashed var(--tv-accent)',
+              pointerEvents: 'none',
+              zIndex: 14,
+              opacity: 0.65,
+            }}
+          />
+        )}
+
+        {/* Price Scale Hover (+) Button - positioned NEXT TO the price scale on the canvas */}
+        {scaleAddBtn.visible && (
+          <button
+            className="tv-scale-add-button"
+            style={{
+              top: Math.max(8, Math.min(scaleAddBtn.y - 12, (chartContainerRef.current?.clientHeight ?? 400) - 30)),
+              right: (chartRef.current ? chartRef.current.priceScale('right').width() : 68) + 6,
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAddHorizontalLineAtPrice(scaleAddBtn.price);
+            }}
+            title={`Add Horizontal Line at ${scaleAddBtn.price.toFixed(effectiveDigits)}`}
+          >
+            <Plus size={12} strokeWidth={2.5} />
+            <span className="tv-scale-add-price">{scaleAddBtn.price.toFixed(effectiveDigits)}</span>
+          </button>
+        )}
+
+        {/* Session Breaks (Market Open/Close vertical dashed lines) */}
+        {chartSettings.showSessionBreaks && chartRef.current && candles.length > 1 && (
+          <svg
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          >
+            {candles.map((c, idx) => {
+              if (idx === 0) return null;
+              const prevDay = Math.floor(candles[idx - 1].time / 86400);
+              const curDay = Math.floor(c.time / 86400);
+              if (curDay === prevDay) return null;
+              const x = chartRef.current?.timeScale().timeToCoordinate(c.time as any);
+              if (x === null || x === undefined || isNaN(x)) return null;
+              return (
+                <line
+                  key={`sb-${c.time}`}
+                  x1={x}
+                  y1={0}
+                  x2={x}
+                  y2="100%"
+                  stroke={isDarkMode ? 'rgba(41, 98, 255, 0.28)' : 'rgba(41, 98, 255, 0.35)'}
+                  strokeWidth={1}
+                  strokeDasharray="4 4"
+                />
+              );
+            })}
+          </svg>
+        )}
+
+        {/* Chart Canvas */}
+        <div ref={chartContainerRef} className="tv-chart-canvas-container" style={{ zIndex: 2 }} />
+
+        {/* Vector Drawing Overlay */}
+        <DrawingOverlay
+          activeTool={activeDrawingTool}
+          drawings={drawings}
+          onAddDrawing={onAddDrawing}
+          onUpdateDrawing={onUpdateDrawing}
+          onDeleteDrawing={onDeleteDrawing}
+          onCloneDrawing={handleCloneDrawing}
+          drawingsHidden={drawingsHidden}
+          drawingsLocked={drawingsLocked}
+          onDrawingCompleted={onResetTool}
+          chart={chartRef.current}
+          mainSeries={mainSeriesRef.current}
+          rangeRevision={rangeRevision}
+          onDrawingContextMenu={handleDrawingContextMenu}
+          selectedDrawingId={selectedDrawingId}
+          onSelectDrawingId={setSelectedDrawingId}
+          magnetMode={magnetMode}
+          candles={candles}
+          onOpenDrawingSettings={onOpenDrawingSettings}
+          symbolName={currentSymbol.symbol}
+        />
+
+        {/* TradingView Right-Click Context Menu */}
+        <ChartContextMenu
+          isOpen={contextMenu.isOpen}
+          x={contextMenu.x}
+          y={contextMenu.y}
+          price={contextMenu.price}
+          targetDrawing={contextMenu.targetDrawing}
+          onClose={() => setContextMenu((prev) => ({ ...prev, isOpen: false }))}
+          currentSymbol={currentSymbol}
+          isDarkMode={isDarkMode}
+          onToggleTheme={onToggleTheme || (() => {})}
+          chartSettings={chartSettings}
+          onUpdateChartSettings={onUpdateChartSettings}
+          onResetChart={handleResetChart}
+          onOpenSettings={onOpenSettings || (() => {})}
+          onOpenAlertModal={onOpenAlertModal || (() => {})}
+          onOpenIndicatorsModal={onOpenIndicatorsModal || (() => {})}
+          onPlaceTrade={onPlaceTrade || (() => {})}
+          drawingsHidden={drawingsHidden}
+          onToggleHideDrawings={onToggleHideDrawings || (() => {})}
+          drawingsLocked={drawingsLocked}
+          onToggleLockDrawings={onToggleLockDrawings || (() => {})}
+          onClearAllDrawings={onClearAllDrawings || (() => {})}
+          onClearAllIndicators={onClearAllIndicators || (() => {})}
+          onSelectDrawing={(id) => setSelectedDrawingId(id)}
+          onUpdateDrawing={onUpdateDrawing}
+          onDeleteDrawing={onDeleteDrawing}
+          onCloneDrawing={handleCloneDrawing}
+          onBringToFront={onBringToFront}
+          onSendToBack={onSendToBack}
+        />
+      </div>
+
+      {/* Sub-pane Oscillators (RSI, MACD, CCI, Williams %R, ATR, OBV) */}
+      {!areSubPanesHidden &&
+        subIndicators.map((ind) => {
+          const indHeight = subPaneHeights[ind.id] ?? 160;
+          const isCollapsed = collapsedPanes[ind.id] ?? false;
+          return (
+            <SubIndicatorPane
+              key={ind.id}
+              indicator={ind}
+              candles={candles}
+              isDarkMode={isDarkMode}
+              mainChart={chartRef.current}
+              height={indHeight}
+              onResizeHeight={(h) => handleResizeSubPaneHeight(ind.id, h)}
+              isCollapsed={isCollapsed}
+              onToggleCollapse={() => handleToggleSubPaneCollapse(ind.id)}
+              onConfigureIndicator={onConfigureIndicator}
+              onToggleIndicatorVisibility={onToggleIndicatorVisibility}
+              onRemoveIndicator={onRemoveIndicator}
+              timezone={chartSettings.timezone}
+              timeframe={timeframe}
+            />
+          );
+        })}
+
+      {/* Floating restore button when subpanes are hidden */}
+      {areSubPanesHidden && subIndicators.length > 0 && (
+        <button
+          className="tv-btn"
+          style={{
+            position: 'absolute',
+            bottom: 14,
+            right: 80,
+            zIndex: 30,
+            backgroundColor: 'var(--tv-bg-secondary)',
+            border: '1px solid var(--tv-border)',
+            color: 'var(--tv-text-primary)',
+            borderRadius: 16,
+            padding: '4px 12px',
+            fontSize: 11,
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+            cursor: 'pointer',
+          }}
+          onClick={handleToggleSubPanesHidden}
+          title="Show indicator panes (or double-click main canvas)"
+        >
+          <Activity size={13} color="var(--tv-accent)" />
+          <span>Show Indicators ({subIndicators.length})</span>
+        </button>
+      )}
+    </div>
+  );
+};

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+saved_chart_state.json
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+!TradeScreener.apk

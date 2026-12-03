@@ -1,0 +1,1246 @@
+import { Candle, MarketSymbol, OrderBookEntry, Timeframe, TradeTick, EconomicEvent, MarketCategory } from '../types';
+
+import { COMPREHENSIVE_SYMBOLS as BASE_SYMBOLS } from './symbolsCatalog';
+import { EXTRA_TRADINGVIEW_SYMBOLS } from './extraSymbols';
+
+const CUSTOM_SYMBOLS_KEY = 'tv_custom_symbols_v1';
+
+// Merge base symbols + expanded TradingView symbols + persisted custom/dynamic symbols cleanly
+export const COMPREHENSIVE_SYMBOLS: MarketSymbol[] = (() => {
+  const seen = new Set<string>();
+  const merged: MarketSymbol[] = [];
+  for (const s of BASE_SYMBOLS) {
+    const key = s.symbol.toUpperCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(s);
+    }
+  }
+  for (const s of EXTRA_TRADINGVIEW_SYMBOLS) {
+    const key = s.symbol.toUpperCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(s);
+    }
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = localStorage.getItem(CUSTOM_SYMBOLS_KEY);
+      if (saved) {
+        const customList = JSON.parse(saved);
+        if (Array.isArray(customList)) {
+          for (const s of customList) {
+            if (s && s.symbol) {
+              const key = s.symbol.toUpperCase();
+              if (!seen.has(key)) {
+                seen.add(key);
+                merged.push(s);
+              }
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  return merged;
+})();
+
+export const DEFAULT_SYMBOLS = COMPREHENSIVE_SYMBOLS;
+
+export function formatSymbolPrice(
+  sym: Pick<MarketSymbol, 'price' | 'digits' | 'quoteAsset' | 'category'>,
+  overrideVal?: number
+): string {
+  const val = overrideVal !== undefined ? overrideVal : sym.price;
+  const digits = sym.digits ?? 2;
+  if (sym.quoteAsset === '%') {
+    return `${val.toFixed(digits)}%`;
+  }
+  if (sym.quoteAsset === 'B') {
+    return val >= 1000 ? `$${(val / 1000).toFixed(2)}T` : `$${val.toFixed(2)}B`;
+  }
+  if (sym.category === 'forex' || sym.category === 'indices') {
+    return val.toLocaleString(undefined, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  }
+  return `$${val.toLocaleString(undefined, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })}`;
+}
+
+export const ECONOMIC_CALENDAR_EVENTS: EconomicEvent[] = [
+  {
+    id: '1',
+    time: '14:30 EST',
+    country: 'United States',
+    currency: 'USD',
+    title: 'Core PCE Price Index (MoM)',
+    impact: 'high',
+    actual: '0.3%',
+    forecast: '0.3%',
+    previous: '0.3%',
+  },
+  {
+    id: '2',
+    time: '15:00 EST',
+    country: 'United States',
+    currency: 'USD',
+    title: 'FOMC Meeting Minutes Release',
+    impact: 'high',
+    actual: 'Dovish',
+    forecast: 'Neutral',
+    previous: 'Hawkish',
+  },
+  {
+    id: '3',
+    time: '10:00 EST',
+    country: 'United States',
+    currency: 'USD',
+    title: 'ISM Manufacturing PMI',
+    impact: 'high',
+    actual: '48.4',
+    forecast: '47.5',
+    previous: '46.5',
+  },
+  {
+    id: '4',
+    time: '08:30 EST',
+    country: 'Eurozone',
+    currency: 'EUR',
+    title: 'CPI Inflation Flash Estimate (YoY)',
+    impact: 'medium',
+    actual: '2.3%',
+    forecast: '2.3%',
+    previous: '2.0%',
+  },
+  {
+    id: '5',
+    time: '16:30 EST',
+    country: 'United States',
+    currency: 'USD',
+    title: 'EIA Crude Oil Stockpiles',
+    impact: 'medium',
+    actual: '-1.8M',
+    forecast: '-0.9M',
+    previous: '+2.1M',
+  },
+];
+
+// Map timeframe to seconds
+export function getTimeframeSeconds(tf: Timeframe): number {
+  switch (tf) {
+    case '1s':
+      return 1;
+    case '1m':
+      return 60;
+    case '3m':
+      return 180;
+    case '5m':
+      return 300;
+    case '15m':
+      return 900;
+    case '30m':
+      return 1800;
+    case '1h':
+      return 3600;
+    case '2h':
+      return 7200;
+    case '4h':
+      return 14400;
+    case '1D':
+      return 86400;
+    case '1W':
+      return 604800;
+    case '1M':
+      return 2592000;
+    default:
+      return 86400;
+  }
+}
+
+export function mapTimeframeToBinance(tf: Timeframe, isFutures: boolean = false): string {
+  if (isFutures && tf === '1s') return '1m';
+  switch (tf) {
+    case '1s':
+      return '1s';
+    case '1m':
+      return '1m';
+    case '3m':
+      return '3m';
+    case '5m':
+      return '5m';
+    case '15m':
+      return '15m';
+    case '30m':
+      return '30m';
+    case '1h':
+      return '1h';
+    case '2h':
+      return '2h';
+    case '4h':
+      return '4h';
+    case '1D':
+      return '1d';
+    case '1W':
+      return '1w';
+    case '1M':
+      return '1M';
+    default:
+      return '1d';
+  }
+}
+
+const TWENTY_YEARS_SECONDS = Math.round(20 * 365.25 * 86400);
+
+function get20YearBarCount(timeframe: Timeframe): number {
+  const step = getTimeframeSeconds(timeframe);
+  const full20YrBars = Math.ceil(TWENTY_YEARS_SECONDS / step);
+  if (timeframe === '1M' || timeframe === '1W' || timeframe === '1D') {
+    return full20YrBars; // Full 20 years: 240 (1M), 1044 (1W), 7305 (1D)
+  }
+  if (timeframe === '4h' || timeframe === '2h') {
+    return Math.min(full20YrBars, 10000);
+  }
+  return Math.min(full20YrBars, 4000);
+}
+
+// Generate realistic simulated historical candles anchored to the exact base price
+export function generateSimulatedCandles(
+  basePrice: number,
+  timeframe: Timeframe,
+  count: number = 350,
+  digits: number = 2,
+  endTimeOverride?: number
+): Candle[] {
+  const candles: Candle[] = [];
+  const stepSeconds = getTimeframeSeconds(timeframe);
+  const now = endTimeOverride ?? Math.floor(Date.now() / 1000);
+  const endAligned = Math.floor(now / stepSeconds) * stepSeconds;
+  const startTime = endAligned - (count - 1) * stepSeconds;
+
+  // Build price series backwards from basePrice so the last candle's close is guaranteed to be basePrice
+  const rawPrices: number[] = [basePrice];
+  const volatility = basePrice > 1000 ? basePrice * 0.005 : basePrice * 0.012;
+
+  let p = basePrice;
+  for (let i = 1; i < count; i++) {
+    const delta = (Math.random() - 0.495) * volatility;
+    p = Math.max(p - delta, basePrice * 0.08);
+    rawPrices.push(p);
+  }
+  rawPrices.reverse();
+
+  for (let i = 0; i < count; i++) {
+    const time = startTime + i * stepSeconds;
+    const isLast = i === count - 1;
+    const open = isLast
+      ? Number((rawPrices[i] * (1 + (Math.random() - 0.5) * 0.0015)).toFixed(digits))
+      : Number(rawPrices[i].toFixed(digits));
+    const close = isLast ? basePrice : Number(rawPrices[Math.min(i + 1, count - 1)].toFixed(digits));
+    const wick = Math.max(Math.abs(close - open) * 0.8, volatility * 0.25);
+    const high = Number((Math.max(open, close) + Math.random() * wick).toFixed(digits));
+    const low = Number((Math.max(0.00000001, Math.min(open, close) - Math.random() * wick)).toFixed(digits));
+    const volume = Math.floor(Math.random() * 8000 + 1200) * (basePrice > 1000 ? 1 : 120);
+
+    candles.push({
+      time,
+      open,
+      high: Math.max(high, Math.max(open, close)),
+      low: Math.min(low, Math.min(open, close)),
+      close,
+      volume,
+    });
+  }
+
+  return candles;
+}
+
+function extendCandlesTo20Years(
+  candles: Candle[],
+  timeframe: Timeframe,
+  digits: number
+): Candle[] {
+  if (candles.length === 0) return candles;
+  const targetCount = get20YearBarCount(timeframe);
+  if (candles.length >= targetCount) return candles;
+  const missing = targetCount - candles.length;
+  const stepSeconds = getTimeframeSeconds(timeframe);
+  const oldest = candles[0];
+  const prefix = generateSimulatedCandles(
+    oldest.open,
+    timeframe,
+    missing,
+    digits,
+    oldest.time - stepSeconds
+  );
+  return [...prefix, ...candles];
+}
+
+export function isCryptocapIndex(symbolObj: MarketSymbol): boolean {
+  return (
+    symbolObj.exchange === 'CRYPTOCAP' ||
+    symbolObj.symbol.endsWith('.D') ||
+    symbolObj.symbol.startsWith('TOTAL') ||
+    symbolObj.symbol === 'OTHERS' ||
+    symbolObj.symbol === 'STABLE.C.D'
+  );
+}
+
+function isBinanceStreamable(symbolObj: MarketSymbol): boolean {
+  if (isCryptocapIndex(symbolObj)) return false;
+  if (symbolObj.exchange === 'HYPERLIQUID') return false;
+  const isFutures = symbolObj.category === 'perps' || symbolObj.symbol.endsWith('.P');
+  return symbolObj.category === 'crypto' || isFutures;
+}
+
+function resolveBinancePairSymbol(symbolObj: MarketSymbol): string {
+  let clean = symbolObj.symbol.replace('.P', '').toUpperCase();
+  if ((symbolObj.exchange === 'COINBASE' || symbolObj.exchange === 'BITSTAMP') && clean.endsWith('USD') && !clean.endsWith('USDT')) {
+    clean = clean.replace(/USD$/, 'USDT');
+  }
+  return clean;
+}
+
+// Fetch historical candles from Binance or synthesize correlated/simulated candles
+export async function fetchHistoricalCandles(
+  symbolObj: MarketSymbol,
+  timeframe: Timeframe
+): Promise<Candle[]> {
+  const isFutures =
+    symbolObj.category === 'perps' || symbolObj.symbol.endsWith('.P');
+
+  // 1. CRYPTOCAP dominance & market cap indices (BTC.D, USDT.D, TOTAL, TOTAL2, TOTAL3, etc.)
+  if (isCryptocapIndex(symbolObj)) {
+    try {
+      const interval = mapTimeframeToBinance(timeframe, false);
+      const res = await fetch(
+        `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`,
+        { signal: AbortSignal.timeout(4000) }
+      );
+      if (res.ok) {
+        const raw = await res.json();
+        if (Array.isArray(raw) && raw.length > 0) {
+          const digits = symbolObj.digits ?? 2;
+          const anchorPrice = symbolObj.price;
+          const lastBtcClose = parseFloat(raw[raw.length - 1][4]) || 1;
+          const symUpper = symbolObj.symbol.toUpperCase();
+
+          // Determine beta sensitivity relative to BTCUSDT
+          const isInverse =
+            symUpper === 'USDT.D' ||
+            symUpper === 'USDC.D' ||
+            symUpper === 'STABLE.C.D';
+          const beta = isInverse
+            ? -0.58
+            : symUpper === 'BTC.D'
+            ? 0.24
+            : symUpper.endsWith('.D')
+            ? -0.22
+            : 0.95; // TOTAL, TOTAL2, TOTAL3, OTHERS, etc.
+
+          const scaled: Candle[] = raw.map((item: any, idx: number) => {
+            const btcOpen = parseFloat(item[1]);
+            const btcHigh = parseFloat(item[2]);
+            const btcLow = parseFloat(item[3]);
+            const btcClose = parseFloat(item[4]);
+
+            // Mild deterministic rotation wave so dominance trends realistically
+            const wave = Math.sin(idx * 0.045) * 0.015;
+            const transform = (btcVal: number) => {
+              const relReturn = (btcVal - lastBtcClose) / lastBtcClose;
+              const rawVal = anchorPrice * (1 + relReturn * beta + wave * (1 - idx / raw.length));
+              return Number(Math.max(0.01, rawVal).toFixed(digits));
+            };
+
+            const o = transform(btcOpen);
+            const c = idx === raw.length - 1 ? anchorPrice : transform(btcClose);
+            const tH = transform(btcHigh);
+            const tL = transform(btcLow);
+            const hi = Math.max(o, c, tH, tL);
+            const lo = Math.min(o, c, tH, tL);
+
+            return {
+              time: Math.floor(item[0] / 1000),
+              open: o,
+              high: Number(hi.toFixed(digits)),
+              low: Number(lo.toFixed(digits)),
+              close: c,
+              volume: Math.round(parseFloat(item[5]) * 0.25),
+            };
+          });
+          return extendCandlesTo20Years(scaled, timeframe, symbolObj.digits ?? 2);
+        }
+      }
+    } catch {
+      // Fall back cleanly to simulated candles
+    }
+    return generateSimulatedCandles(
+      symbolObj.price,
+      timeframe,
+      get20YearBarCount(timeframe),
+      symbolObj.digits ?? 2
+    );
+  }
+
+  // 2. Real Binance Spot / Futures historical candles
+  if (isBinanceStreamable(symbolObj)) {
+    try {
+      const interval = mapTimeframeToBinance(timeframe, isFutures);
+      const cleanSym = resolveBinancePairSymbol(symbolObj);
+      const baseUrl = isFutures
+        ? 'https://fapi.binance.com/fapi/v1/klines'
+        : 'https://api.binance.com/api/v3/klines';
+
+      const res1 = await fetch(`${baseUrl}?symbol=${cleanSym}&interval=${interval}&limit=1000`, {
+        signal: AbortSignal.timeout(4000),
+      });
+
+      if (res1.ok) {
+        const raw1 = await res1.json();
+        let allRaw = Array.isArray(raw1) ? raw1 : [];
+
+        // For shorter timeframes, fetch an additional historical batch so drawings from higher timeframes align
+        if (
+          allRaw.length >= 500 &&
+          (timeframe === '1m' || timeframe === '5m' || timeframe === '15m')
+        ) {
+          try {
+            const oldestTime = allRaw[0][0] - 1;
+            const res2 = await fetch(
+              `${baseUrl}?symbol=${cleanSym}&interval=${interval}&limit=1000&endTime=${oldestTime}`,
+              { signal: AbortSignal.timeout(3000) }
+            );
+            if (res2.ok) {
+              const raw2 = await res2.json();
+              if (Array.isArray(raw2) && raw2.length > 0) {
+                allRaw = [...raw2, ...allRaw];
+              }
+            }
+          } catch {}
+        }
+
+        if (allRaw.length > 0) {
+          const parsed = allRaw.map((item: any) => ({
+            time: Math.floor(item[0] / 1000),
+            open: parseFloat(item[1]),
+            high: parseFloat(item[2]),
+            low: parseFloat(item[3]),
+            close: parseFloat(item[4]),
+            volume: parseFloat(item[5]),
+          }));
+          return extendCandlesTo20Years(parsed, timeframe, symbolObj.digits ?? 2);
+        }
+      }
+    } catch {
+      // Fallback to generator
+    }
+  }
+
+  return generateSimulatedCandles(
+    symbolObj.price,
+    timeframe,
+    get20YearBarCount(timeframe),
+    symbolObj.digits ?? 2
+  );
+}
+
+// Audio synthesizer using Web Audio API for alerts and paper trade notifications
+class SoundManager {
+  private ctx: AudioContext | null = null;
+
+  private getContext(): AudioContext | null {
+    try {
+      if (!this.ctx && typeof window !== 'undefined') {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  public playAlertChime() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
+      osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.15); // E6
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.5);
+    } catch {
+      // ignore
+    }
+  }
+
+  public playOrderFilledSound() {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.08); // E5
+      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.16); // G5
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export const sounds = new SoundManager();
+
+// Shared real-time Bid/Ask quotes per symbol
+export const liveBidAskMap = new Map<string, { bid: number; ask: number }>();
+
+export function getSymbolBidAsk(sym: Pick<MarketSymbol, 'symbol' | 'price' | 'digits'>): {
+  bid: number;
+  ask: number;
+} {
+  const cached = liveBidAskMap.get(sym.symbol);
+  if (cached && cached.bid > 0 && cached.ask > 0) return cached;
+  const digits = sym.digits ?? 2;
+  const halfSpread = Math.max(sym.price * 0.00012, 1 / Math.pow(10, digits));
+  return {
+    bid: Number(Math.max(0.00000001, sym.price - halfSpread).toFixed(digits)),
+    ask: Number((sym.price + halfSpread).toFixed(digits)),
+  };
+}
+
+// Real-time live connection helper using WebSocket + 1-second Bid/Ask tick heartbeat
+export class LiveDataFeed {
+  private ws: WebSocket | null = null;
+  private timer: number | null = null;
+  private heartbeatTimer: number | null = null;
+  private domInterval: number | null = null;
+  private isStopped = false;
+  private currentSymbol: MarketSymbol;
+  private currentTimeframe: Timeframe;
+  private onCandleUpdate: (candle: Candle) => void;
+  private onTradeUpdate: (trade: TradeTick) => void;
+  private onOrderBookUpdate: (bids: OrderBookEntry[], asks: OrderBookEntry[]) => void;
+
+  private lastPrice: number;
+  private bestBid: number;
+  private bestAsk: number;
+  private lastWsTickMs = 0;
+
+  constructor(
+    symbol: MarketSymbol,
+    timeframe: Timeframe,
+    onCandleUpdate: (candle: Candle) => void,
+    onTradeUpdate: (trade: TradeTick) => void,
+    onOrderBookUpdate: (bids: OrderBookEntry[], asks: OrderBookEntry[]) => void
+  ) {
+    this.currentSymbol = symbol;
+    this.currentTimeframe = timeframe;
+    this.onCandleUpdate = onCandleUpdate;
+    this.onTradeUpdate = onTradeUpdate;
+    this.onOrderBookUpdate = onOrderBookUpdate;
+
+    const digits = symbol.digits ?? 2;
+    const initBidAsk = getSymbolBidAsk(symbol);
+    this.lastPrice = symbol.price;
+    this.bestBid = Number(initBidAsk.bid.toFixed(digits));
+    this.bestAsk = Number(initBidAsk.ask.toFixed(digits));
+
+    this.start();
+  }
+
+  public updateConfig(symbol: MarketSymbol, timeframe: Timeframe) {
+    this.stop();
+    this.isStopped = false;
+    this.currentSymbol = symbol;
+    this.currentTimeframe = timeframe;
+    const digits = symbol.digits ?? 2;
+    const initBidAsk = getSymbolBidAsk(symbol);
+    this.lastPrice = symbol.price;
+    this.bestBid = Number(initBidAsk.bid.toFixed(digits));
+    this.bestAsk = Number(initBidAsk.ask.toFixed(digits));
+    this.start();
+  }
+
+  private getSpreadStep(): number {
+    const digits = this.currentSymbol.digits ?? 2;
+    const minTick = 1 / Math.pow(10, Math.min(digits, 6));
+    return Math.max(this.lastPrice * 0.00012, minTick);
+  }
+
+  private emitOrderBookFromBidAsk() {
+    if (this.isStopped) return;
+    const digits = this.currentSymbol.digits ?? 2;
+    const step = Math.max(this.lastPrice * 0.00035, 1 / Math.pow(10, Math.min(digits, 6)));
+    const bids: OrderBookEntry[] = [];
+    const asks: OrderBookEntry[] = [];
+
+    liveBidAskMap.set(this.currentSymbol.symbol, {
+      bid: this.bestBid,
+      ask: this.bestAsk,
+    });
+
+    let bidTotal = 0;
+    let askTotal = 0;
+
+    for (let i = 0; i < 12; i++) {
+      const bidPrice = Math.max(0.00000001, this.bestBid - i * step);
+      const bidAmt = Math.random() * 3.5 + 0.25;
+      bidTotal += bidAmt;
+      bids.push({
+        price: Number(bidPrice.toFixed(digits)),
+        amount: Number(bidAmt.toFixed(4)),
+        total: Number(bidTotal.toFixed(4)),
+        percent: Math.min(100, Math.round((bidAmt / 5) * 100)),
+      });
+
+      const askPrice = this.bestAsk + i * step;
+      const askAmt = Math.random() * 3.5 + 0.25;
+      askTotal += askAmt;
+      asks.push({
+        price: Number(askPrice.toFixed(digits)),
+        amount: Number(askAmt.toFixed(4)),
+        total: Number(askTotal.toFixed(4)),
+        percent: Math.min(100, Math.round((askAmt / 5) * 100)),
+      });
+    }
+
+    this.onOrderBookUpdate(bids, asks);
+  }
+
+  private start() {
+    if (isBinanceStreamable(this.currentSymbol)) {
+      this.startBinanceWebSocket();
+      this.startOneSecondHeartbeat();
+    } else {
+      this.startSimulatedFeed();
+    }
+    this.startOrderBookGenerator();
+  }
+
+  private startBinanceWebSocket() {
+    try {
+      const isFutures =
+        this.currentSymbol.category === 'perps' ||
+        this.currentSymbol.symbol.endsWith('.P');
+      const cleanSym = resolveBinancePairSymbol(this.currentSymbol).toLowerCase();
+      const interval = mapTimeframeToBinance(this.currentTimeframe, isFutures);
+      const wsUrl = isFutures
+        ? `wss://fstream.binance.com/ws/${cleanSym}@kline_${interval}/${cleanSym}@trade/${cleanSym}@bookTicker`
+        : `wss://stream.binance.com:9443/ws/${cleanSym}@kline_${interval}/${cleanSym}@trade/${cleanSym}@bookTicker`;
+
+      this.ws = new WebSocket(wsUrl);
+
+      this.ws.onmessage = (event) => {
+        if (this.isStopped) return;
+        try {
+          const parsed = JSON.parse(event.data);
+          const data = parsed.data || parsed;
+          const digits = this.currentSymbol.digits ?? 2;
+
+          if (data.e === 'kline' && data.k) {
+            const k = data.k;
+            const cPrice = parseFloat(k.c);
+            this.lastPrice = cPrice;
+            this.lastWsTickMs = Date.now();
+            const halfSpread = this.getSpreadStep();
+            if (this.bestBid <= 0 || Math.abs(cPrice - this.bestBid) > cPrice * 0.02) {
+              this.bestBid = Number((cPrice - halfSpread).toFixed(digits));
+              this.bestAsk = Number((cPrice + halfSpread).toFixed(digits));
+            }
+            const updatedCandle: Candle = {
+              time: Math.floor(k.t / 1000),
+              open: parseFloat(k.o),
+              high: parseFloat(k.h),
+              low: parseFloat(k.l),
+              close: cPrice,
+              volume: parseFloat(k.v),
+            };
+            this.onCandleUpdate(updatedCandle);
+          } else if (data.e === 'trade') {
+            const p = parseFloat(data.p);
+            const now = Math.floor((data.T || Date.now()) / 1000);
+            this.lastPrice = p;
+            this.lastWsTickMs = Date.now();
+            const step = getTimeframeSeconds(this.currentTimeframe);
+            const candleTime = Math.floor(now / step) * step;
+
+            this.onCandleUpdate({
+              time: candleTime,
+              open: p,
+              high: p,
+              low: p,
+              close: p,
+              volume: parseFloat(data.q) || 1,
+            });
+
+            const tick: TradeTick = {
+              id: String(data.t),
+              price: p,
+              amount: parseFloat(data.q),
+              time: now,
+              side: data.m ? 'sell' : 'buy',
+            };
+            this.onTradeUpdate(tick);
+          } else if (data.b !== undefined && data.a !== undefined) {
+            // Real-time Binance Best Bid / Best Ask (bookTicker)
+            const bid = parseFloat(data.b);
+            const ask = parseFloat(data.a);
+            if (bid > 0 && ask > 0) {
+              this.bestBid = Number(bid.toFixed(digits));
+              this.bestAsk = Number(ask.toFixed(digits));
+              const mid = Number(((this.bestBid + this.bestAsk) / 2).toFixed(digits));
+              this.lastPrice = mid;
+              this.lastWsTickMs = Date.now();
+              liveBidAskMap.set(this.currentSymbol.symbol, {
+                bid: this.bestBid,
+                ask: this.bestAsk,
+              });
+            }
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      this.ws.onerror = () => {
+        if (this.isStopped) return;
+        this.startSimulatedFeed();
+      };
+    } catch {
+      if (this.isStopped) return;
+      this.startSimulatedFeed();
+    }
+  }
+
+  // Ensures candle + Bid/Ask move every 1 second across every timeframe even between WS klines
+  private startOneSecondHeartbeat() {
+    if (this.heartbeatTimer) window.clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = window.setInterval(() => {
+      if (this.isStopped) return;
+      const digits = this.currentSymbol.digits ?? 2;
+      const nowMs = Date.now();
+      const nowSec = Math.floor(nowMs / 1000);
+      const step = getTimeframeSeconds(this.currentTimeframe);
+      const candleTime = Math.floor(nowSec / step) * step;
+
+      // If WebSocket did not deliver a fresh Bid/Ask update in the last second, step Bid & Ask subtly
+      if (nowMs - this.lastWsTickMs > 1200) {
+        const delta = (Math.random() - 0.495) * (this.lastPrice * 0.00035);
+        const mid = Math.max(0.00000001, this.lastPrice + delta);
+        const halfSpread = this.getSpreadStep();
+        this.bestBid = Number(Math.max(0.00000001, mid - halfSpread).toFixed(digits));
+        this.bestAsk = Number((mid + halfSpread).toFixed(digits));
+        this.lastPrice = Number(((this.bestBid + this.bestAsk) / 2).toFixed(digits));
+      } else {
+        // Use live Bid/Ask from WS bookTicker to drive the candle price smoothly each second
+        const mid = Number(((this.bestBid + this.bestAsk) / 2).toFixed(digits));
+        if (mid > 0) this.lastPrice = mid;
+      }
+
+      this.emitOrderBookFromBidAsk();
+
+      this.onCandleUpdate({
+        time: candleTime,
+        open: this.lastPrice,
+        high: this.lastPrice,
+        low: this.lastPrice,
+        close: this.lastPrice,
+        volume: 1,
+      });
+    }, 1000);
+  }
+
+  private startSimulatedFeed() {
+    if (this.isStopped || this.timer) return;
+    const digits = this.currentSymbol.digits ?? 2;
+
+    this.timer = window.setInterval(() => {
+      if (this.isStopped) return;
+      const volScale = this.currentSymbol.category === 'economy' ? 0.00005 : 0.0005;
+      const delta = (Math.random() - 0.495) * (this.lastPrice * volScale);
+      const nextMid = Math.max(0.00000001, this.lastPrice + delta);
+      const halfSpread = this.getSpreadStep();
+
+      this.bestBid = Number(Math.max(0.00000001, nextMid - halfSpread).toFixed(digits));
+      this.bestAsk = Number((nextMid + halfSpread).toFixed(digits));
+      this.lastPrice = Number(((this.bestBid + this.bestAsk) / 2).toFixed(digits));
+
+      const now = Math.floor(Date.now() / 1000);
+      const step = getTimeframeSeconds(this.currentTimeframe);
+      const candleTime = Math.floor(now / step) * step;
+
+      this.emitOrderBookFromBidAsk();
+
+      const candle: Candle = {
+        time: candleTime,
+        open: this.lastPrice,
+        high: this.lastPrice,
+        low: this.lastPrice,
+        close: this.lastPrice,
+        volume: Math.floor(Math.random() * 120 + 25),
+      };
+
+      this.onCandleUpdate(candle);
+
+      const tick: TradeTick = {
+        id: Math.random().toString(36).substring(7),
+        price: this.lastPrice,
+        amount: Number((Math.random() * 2 + 0.05).toFixed(4)),
+        time: now,
+        side: delta >= 0 ? 'buy' : 'sell',
+      };
+      this.onTradeUpdate(tick);
+    }, 1000);
+  }
+
+  private startOrderBookGenerator() {
+    if (this.isStopped) return;
+    this.emitOrderBookFromBidAsk();
+    this.domInterval = window.setInterval(() => {
+      this.emitOrderBookFromBidAsk();
+    }, 1000);
+  }
+
+  public stop() {
+    this.isStopped = true;
+    if (this.ws) {
+      this.ws.onmessage = null;
+      this.ws.onerror = null;
+      this.ws.onclose = null;
+      try {
+        this.ws.close();
+      } catch {}
+      this.ws = null;
+    }
+    if (this.timer) {
+      window.clearInterval(this.timer);
+      this.timer = null;
+    }
+    if (this.heartbeatTimer) {
+      window.clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.domInterval) {
+      window.clearInterval(this.domInterval);
+      this.domInterval = null;
+    }
+  }
+}
+
+// Ticker cache for all Binance Spot and Futures contracts (1000+ symbols)
+export const binanceSpotTickers = new Map<string, any>();
+export const binancePerpTickers = new Map<string, any>();
+
+// Calculate optimal precision based on raw string or price magnitude
+export function calculateSymbolPrecision(price: number, rawPriceStr?: string): number {
+  if (rawPriceStr && rawPriceStr.includes('.')) {
+    const rawDecimals = rawPriceStr.split('.')[1].replace(/0+$/, '').length;
+    if (rawDecimals > 0) return Math.min(Math.max(rawDecimals, 2), 8);
+  }
+  if (!price || !isFinite(price)) return 2;
+  if (price < 0.00001) return 8;
+  if (price < 0.001) return 6;
+  if (price < 0.05) return 5;
+  if (price < 1.0) return 4;
+  if (price < 10.0) return 3;
+  return 2;
+}
+
+// Global live market ticker synchronization engine (uses CORS-safe Binance Spot & Futures endpoints)
+export async function syncAllMarketTickers() {
+  try {
+    const [spotRes, perpRes] = await Promise.allSettled([
+      fetch('https://api.binance.com/api/v3/ticker/24hr', { signal: AbortSignal.timeout(4000) }),
+      fetch('https://fapi.binance.com/fapi/v1/ticker/24hr', { signal: AbortSignal.timeout(4000) }),
+    ]);
+
+    if (spotRes.status === 'fulfilled' && spotRes.value.ok) {
+      const data = await spotRes.value.json();
+      if (Array.isArray(data)) {
+        binanceSpotTickers.clear();
+        for (const item of data) {
+          binanceSpotTickers.set(item.symbol, item);
+        }
+      }
+    }
+
+    if (perpRes.status === 'fulfilled' && perpRes.value.ok) {
+      const data = await perpRes.value.json();
+      if (Array.isArray(data)) {
+        binancePerpTickers.clear();
+        for (const item of data) {
+          binancePerpTickers.set(item.symbol, item);
+        }
+      }
+    }
+
+    let updated = false;
+    for (const sym of COMPREHENSIVE_SYMBOLS) {
+      if (isCryptocapIndex(sym)) continue;
+
+      if (sym.category === 'perps' || sym.symbol.endsWith('.P')) {
+        const clean = resolveBinancePairSymbol(sym);
+        const data = binancePerpTickers.get(clean);
+        if (data) {
+          sym.price = parseFloat(data.lastPrice);
+          const computedDig = calculateSymbolPrecision(sym.price, data.lastPrice);
+          if (!sym.digits || computedDig > sym.digits) {
+            sym.digits = computedDig;
+          }
+          sym.change24h = parseFloat(data.priceChangePercent);
+          sym.change24hAmount = parseFloat(data.priceChange);
+          sym.high24h = parseFloat(data.highPrice);
+          sym.low24h = parseFloat(data.lowPrice);
+          const volNum = parseFloat(data.quoteVolume);
+          sym.volume24h = volNum > 1e9 ? `${(volNum / 1e9).toFixed(2)}B` : `${(volNum / 1e6).toFixed(1)}M`;
+          updated = true;
+        }
+      } else if (sym.category === 'crypto') {
+        const lookupKey = resolveBinancePairSymbol(sym);
+        const data = binanceSpotTickers.get(lookupKey);
+        if (data) {
+          sym.price = parseFloat(data.lastPrice);
+          const computedDig = calculateSymbolPrecision(sym.price, data.lastPrice);
+          if (!sym.digits || computedDig > sym.digits) {
+            sym.digits = computedDig;
+          }
+          sym.change24h = parseFloat(data.priceChangePercent);
+          sym.change24hAmount = parseFloat(data.priceChange);
+          sym.high24h = parseFloat(data.highPrice);
+          sym.low24h = parseFloat(data.lowPrice);
+          const volNum = parseFloat(data.quoteVolume);
+          sym.volume24h = volNum > 1e9 ? `${(volNum / 1e9).toFixed(2)}B` : `${(volNum / 1e6).toFixed(1)}M`;
+          updated = true;
+        }
+      }
+    }
+
+    if (updated && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
+    }
+  } catch {
+    // Ignore network failures
+  }
+}
+
+// Parse TradingView queries like "CRYPTOCAP:BTC.D" or "NASDAQ:AAPL" or "BTC.D"
+export function parseTradingViewQuery(rawQuery: string): { exchangeFilter: string | null; symQuery: string } {
+  const trimmed = rawQuery.trim();
+  const colonIdx = trimmed.indexOf(':');
+  if (colonIdx > 0) {
+    return {
+      exchangeFilter: trimmed.slice(0, colonIdx).trim().toUpperCase(),
+      symQuery: trimmed.slice(colonIdx + 1).trim(),
+    };
+  }
+  return { exchangeFilter: null, symQuery: trimmed };
+}
+
+// Dynamically search across all curated symbols AND all 1,800+ live Binance symbols
+export function searchAllMarketSymbols(
+  query: string,
+  category: MarketCategory = 'all'
+): MarketSymbol[] {
+  const { exchangeFilter, symQuery } = parseTradingViewQuery(query);
+  const q = symQuery.toUpperCase();
+  const qLower = symQuery.toLowerCase();
+
+  // 1. Matches from curated TradingView symbols
+  const localMatches = COMPREHENSIVE_SYMBOLS.filter((s) => {
+    const matchesCat =
+      category === 'all' ||
+      s.category === category ||
+      (s.altCategories && s.altCategories.includes(category));
+    const matchesExchange =
+      !exchangeFilter || s.exchange.toUpperCase().includes(exchangeFilter);
+    const matchesQ =
+      !q ||
+      s.symbol.toUpperCase().includes(q) ||
+      s.name.toLowerCase().includes(qLower) ||
+      s.exchange.toUpperCase().includes(q) ||
+      (s.sector && s.sector.toLowerCase().includes(qLower));
+    return matchesCat && matchesExchange && matchesQ;
+  });
+
+  // Sort curated matches by relevance: exact symbol -> prefix -> name/contains
+  if (q) {
+    localMatches.sort((a, b) => {
+      const aSym = a.symbol.toUpperCase();
+      const bSym = b.symbol.toUpperCase();
+      const aExact = aSym === q ? 0 : aSym.startsWith(q) ? 1 : aSym.includes(q) ? 2 : 3;
+      const bExact = bSym === q ? 0 : bSym.startsWith(q) ? 1 : bSym.includes(q) ? 2 : 3;
+      return aExact - bExact;
+    });
+  }
+
+  if (!q) return localMatches;
+
+  // 2. Dynamic Binance lookup across ALL 1,800+ live Spot & Futures contracts
+  const dynamicPerps: Array<{ symObj: MarketSymbol; score: number; vol: number }> = [];
+  const dynamicSpots: Array<{ symObj: MarketSymbol; score: number; vol: number }> = [];
+  const existingSyms = new Set(localMatches.map((m) => m.symbol.toUpperCase()));
+
+  const allowBinanceExchange =
+    !exchangeFilter ||
+    exchangeFilter.includes('BINANCE');
+
+  if (allowBinanceExchange && (category === 'all' || category === 'perps')) {
+    for (const [sym, tick] of binancePerpTickers.entries()) {
+      const pSym = `${sym}.P`;
+      if ((sym.includes(q) || pSym.includes(q)) && !existingSyms.has(pSym)) {
+        const lastP = parseFloat(tick.lastPrice);
+        if (!lastP || isNaN(lastP)) continue;
+        const dig = calculateSymbolPrecision(lastP, tick.lastPrice);
+        const volNum = parseFloat(tick.quoteVolume) || 0;
+        const score = pSym === q || sym === q ? 0 : sym.startsWith(q) ? 1 : 2;
+        dynamicPerps.push({
+          score,
+          vol: volNum,
+          symObj: {
+            symbol: pSym,
+            name: `${sym.replace(/USDT$|USD$/, '')} Perpetual Futures`,
+            category: 'perps',
+            exchange: 'BINANCE FUTURES',
+            price: lastP,
+            change24h: parseFloat(tick.priceChangePercent) || 0,
+            change24hAmount: parseFloat(tick.priceChange) || 0,
+            high24h: parseFloat(tick.highPrice) || lastP,
+            low24h: parseFloat(tick.lowPrice) || lastP,
+            volume24h: volNum > 1e9 ? `${(volNum / 1e9).toFixed(2)}B` : `${(volNum / 1e6).toFixed(1)}M`,
+            digits: dig,
+            baseAsset: sym.replace(/USDT$|USD$/, ''),
+            quoteAsset: sym.endsWith('USDC') ? 'USDC' : 'USDT',
+            marketCap: 'Perpetual',
+            marketStatus: 'crypto_live',
+            sector: 'USD-M Perpetual Contract',
+          },
+        });
+        existingSyms.add(pSym);
+      }
+    }
+  }
+
+  if (allowBinanceExchange && (category === 'all' || category === 'crypto')) {
+    for (const [sym, tick] of binanceSpotTickers.entries()) {
+      if (sym.includes(q) && !existingSyms.has(sym)) {
+        const lastP = parseFloat(tick.lastPrice);
+        if (!lastP || isNaN(lastP)) continue;
+        const dig = calculateSymbolPrecision(lastP, tick.lastPrice);
+        const volNum = parseFloat(tick.quoteVolume) || 0;
+        const score = sym === q ? 0 : sym.startsWith(q) ? 1 : 2;
+        const quote =
+          sym.endsWith('USDT')
+            ? 'USDT'
+            : sym.endsWith('FDUSD')
+            ? 'FDUSD'
+            : sym.endsWith('USDC')
+            ? 'USDC'
+            : sym.endsWith('BTC')
+            ? 'BTC'
+            : sym.endsWith('ETH')
+            ? 'ETH'
+            : sym.endsWith('BNB')
+            ? 'BNB'
+            : sym.endsWith('EUR')
+            ? 'EUR'
+            : 'USD';
+        const base = sym.slice(0, sym.length - quote.length) || sym;
+        dynamicSpots.push({
+          score,
+          vol: volNum,
+          symObj: {
+            symbol: sym,
+            name: `${base} / ${quote}`,
+            category: 'crypto',
+            exchange: 'BINANCE',
+            price: lastP,
+            change24h: parseFloat(tick.priceChangePercent) || 0,
+            change24hAmount: parseFloat(tick.priceChange) || 0,
+            high24h: parseFloat(tick.highPrice) || lastP,
+            low24h: parseFloat(tick.lowPrice) || lastP,
+            volume24h: volNum > 1e9 ? `${(volNum / 1e9).toFixed(2)}B` : `${(volNum / 1e6).toFixed(1)}M`,
+            digits: dig,
+            baseAsset: base,
+            quoteAsset: quote,
+            marketStatus: 'crypto_live',
+            sector: 'Cryptocurrency Spot Market',
+          },
+        });
+        existingSyms.add(sym);
+      }
+    }
+  }
+
+  dynamicPerps.sort((a, b) => a.score - b.score || b.vol - a.vol);
+  dynamicSpots.sort((a, b) => a.score - b.score || b.vol - a.vol);
+
+  const combinedDynamic = [
+    ...dynamicPerps.slice(0, 60).map((d) => d.symObj),
+    ...dynamicSpots.slice(0, 120).map((d) => d.symObj),
+  ];
+
+  return [...localMatches, ...combinedDynamic];
+}
+
+// Create a custom MarketSymbol on demand for ANY TradingView symbol typed by the user
+export function createCustomMarketSymbol(rawInput: string): MarketSymbol {
+  const { exchangeFilter, symQuery } = parseTradingViewQuery(rawInput);
+  const sym = symQuery.toUpperCase().replace(/\s+/g, '');
+
+  const isDominance = sym.endsWith('.D') || exchangeFilter === 'CRYPTOCAP';
+  const isPerp = sym.endsWith('.P');
+  const isFutures = sym.endsWith('1!') || sym.endsWith('2!');
+  const isCryptoPair =
+    isPerp ||
+    sym.endsWith('USDT') ||
+    sym.endsWith('USDC') ||
+    sym.endsWith('FDUSD') ||
+    sym.endsWith('BTC') ||
+    sym.endsWith('ETH');
+
+  let category: MarketCategory = 'stocks';
+  let exchange = exchangeFilter || 'NASDAQ';
+  let price = 100.0;
+  let quoteAsset = 'USD';
+  let digits = 2;
+
+  if (isDominance) {
+    category = 'crypto';
+    exchange = 'CRYPTOCAP';
+    price = sym.startsWith('TOTAL') ? 250.0 : 1.25;
+    quoteAsset = sym.endsWith('.D') ? '%' : 'B';
+  } else if (isPerp) {
+    category = 'perps';
+    exchange = exchangeFilter || 'BINANCE FUTURES';
+    quoteAsset = 'USDT';
+  } else if (isCryptoPair) {
+    category = 'crypto';
+    exchange = exchangeFilter || 'BINANCE';
+    quoteAsset = sym.endsWith('USDT') ? 'USDT' : sym.endsWith('BTC') ? 'BTC' : 'USD';
+    digits = quoteAsset === 'BTC' ? 6 : 4;
+    price = quoteAsset === 'BTC' ? 0.0012 : 1.5;
+  } else if (isFutures) {
+    category = 'futures';
+    exchange = exchangeFilter || 'CME';
+    price = 1000.0;
+  } else if (exchangeFilter === 'FX' || exchangeFilter === 'FXCM' || exchangeFilter === 'OANDA' || (sym.length === 6 && /^(EUR|GBP|USD|AUD|NZD|CAD|CHF|JPY)/.test(sym))) {
+    category = 'forex';
+    exchange = exchangeFilter || 'FXCM';
+    price = sym.includes('JPY') ? 150.0 : 1.1;
+    digits = sym.includes('JPY') ? 2 : 4;
+    quoteAsset = sym.slice(3, 6) || 'USD';
+  } else if (exchangeFilter === 'NSE' || exchangeFilter === 'BSE') {
+    category = 'stocks';
+    exchange = exchangeFilter;
+    quoteAsset = 'INR';
+    price = 1200.0;
+  }
+
+  return {
+    symbol: sym,
+    name: `${sym} (${exchange})`,
+    category,
+    altCategories: isDominance ? ['indices'] : undefined,
+    exchange,
+    price,
+    change24h: 0.45,
+    change24hAmount: Number((price * 0.0045).toFixed(digits)),
+    high24h: Number((price * 1.015).toFixed(digits)),
+    low24h: Number((price * 0.985).toFixed(digits)),
+    volume24h: 'LIVE',
+    digits,
+    baseAsset: sym.replace(/USDT\.P$|USDT$|\.D$|1!$/, '') || sym,
+    quoteAsset,
+    marketStatus: category === 'crypto' || category === 'perps' ? 'crypto_live' : 'open',
+    sector: 'Custom TradingView Ticker',
+  };
+}
+
+// Register dynamic symbol to active list and persist to localStorage so it survives reloads
+export function registerDynamicSymbol(symbolObj: MarketSymbol) {
+  if (!COMPREHENSIVE_SYMBOLS.some((s) => s.symbol.toUpperCase() === symbolObj.symbol.toUpperCase())) {
+    COMPREHENSIVE_SYMBOLS.push(symbolObj);
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem(CUSTOM_SYMBOLS_KEY);
+        const list: MarketSymbol[] = saved ? JSON.parse(saved) : [];
+        if (!list.some((s) => s.symbol.toUpperCase() === symbolObj.symbol.toUpperCase())) {
+          list.push(symbolObj);
+          localStorage.setItem(CUSTOM_SYMBOLS_KEY, JSON.stringify(list));
+        }
+      } catch {}
+      window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
+    }
+  }
+}
+
+// Start 1-second dynamic live price ticker for all symbols across all asset classes
+export function startGlobalSecondTicker() {
+  if (typeof window === 'undefined') return;
+
+  window.setInterval(() => {
+    let anyChanged = false;
+    for (const sym of COMPREHENSIVE_SYMBOLS) {
+      // Macro economic releases don't tick every second
+      if (sym.category === 'economy') continue;
+
+      const volatility = isCryptocapIndex(sym)
+        ? 0.00018
+        : sym.category === 'crypto' || sym.category === 'perps'
+        ? 0.00045
+        : 0.00018;
+      const pctDelta = (Math.random() - 0.498) * volatility;
+      const digits = sym.digits ?? 2;
+      const diff = sym.price * pctDelta;
+      const newPrice = Number((sym.price + diff).toFixed(digits));
+
+      if (newPrice > 0 && newPrice !== sym.price) {
+        const delta = newPrice - sym.price;
+        sym.price = newPrice;
+        sym.change24hAmount = Number((sym.change24hAmount + delta).toFixed(digits));
+        const prevBase = sym.price - sym.change24hAmount;
+        sym.change24h = Number((((sym.price - prevBase) / (prevBase || 1)) * 100).toFixed(2));
+        if (newPrice > sym.high24h) sym.high24h = newPrice;
+        if (newPrice < sym.low24h) sym.low24h = newPrice;
+
+        const halfSpread = Math.max(newPrice * 0.00012, 1 / Math.pow(10, Math.min(digits, 6)));
+        liveBidAskMap.set(sym.symbol, {
+          bid: Number(Math.max(0.00000001, newPrice - halfSpread).toFixed(digits)),
+          ask: Number((newPrice + halfSpread).toFixed(digits)),
+        });
+        anyChanged = true;
+      }
+    }
+
+    if (anyChanged) {
+      window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
+    }
+  }, 1000);
+}
+
+// Start auto-syncing accurate live tickers immediately in browser
+if (typeof window !== 'undefined') {
+  syncAllMarketTickers();
+  window.setInterval(syncAllMarketTickers, 8000);
+  startGlobalSecondTicker();
+}
+

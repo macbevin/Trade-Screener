@@ -1,0 +1,2506 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { IChartApi, UTCTimestamp } from 'lightweight-charts';
+import {
+  BarReplayState,
+  Candle,
+  ChartSettings,
+  DEFAULT_CHART_SETTINGS,
+  DEFAULT_MULTI_MA_LINES,
+  ChartType,
+  DrawingElement,
+  DrawingTool,
+  IndicatorConfig,
+  MarketSymbol,
+  OrderBookEntry,
+  PaperAccount,
+  PaperOrder,
+  PaperPosition,
+  PriceAlert,
+  StrategyPerformance,
+  Timeframe,
+  TradeTick,
+} from './types';
+import {
+  COMPREHENSIVE_SYMBOLS,
+  fetchHistoricalCandles,
+  getSymbolBidAsk,
+  getTimeframeSeconds,
+  LiveDataFeed,
+  sounds,
+} from './services/dataFeed';
+import { runPineStrategy, STRATEGY_TEMPLATES } from './services/pineScriptEngine';
+import { Header } from './components/Header/Header';
+import { DrawingToolbar } from './components/DrawingToolbar/DrawingToolbar';
+import { FavoritesToolbar } from './components/DrawingToolbar/FavoritesToolbar';
+import { TradingViewChart } from './components/Chart/TradingViewChart';
+import { RightSidebar } from './components/RightSidebar/RightSidebar';
+import { BottomPanel } from './components/BottomPanel/BottomPanel';
+import { AlertsModal } from './components/Header/AlertsModal';
+import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
+import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
+import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
+import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
+import { Search, ChevronDown, Check, X, Camera } from 'lucide-react';
+import html2canvas from 'html2canvas';
+import './styles/tradingview.css';
+
+export const SITE_FONT_MAP: Record<string, string> = {
+  default: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",
+  inter: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  roboto: "'Roboto', -apple-system, BlinkMacSystemFont, sans-serif",
+  jetbrains: "'JetBrains Mono', monospace",
+  sf_pro: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  poppins: "'Poppins', sans-serif",
+};
+
+export function App() {
+  // Workspace Multi-Symbol Tabs
+  const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
+    try {
+      const saved = localStorage.getItem('tv_workspace_tabs_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: 'tab_default',
+        symbol: COMPREHENSIVE_SYMBOLS[0],
+        timeframe: '1D',
+        chartType: 'candlestick',
+      },
+    ];
+  });
+
+  const [activeTabId, setActiveTabId] = useState<string>(() => {
+    try {
+      const savedActive = localStorage.getItem('tv_active_tab_id_v1');
+      const savedTabs = localStorage.getItem('tv_workspace_tabs_v1');
+      if (savedTabs) {
+        const parsed = JSON.parse(savedTabs);
+        if (savedActive && parsed.some((t: any) => t.id === savedActive)) return savedActive;
+        if (parsed.length > 0) return parsed[0].id;
+      }
+    } catch {}
+    return 'tab_default';
+  });
+
+  const [currentSymbol, setCurrentSymbol] = useState<MarketSymbol>(() => {
+    try {
+      const savedActive = localStorage.getItem('tv_active_tab_id_v1');
+      const savedTabs = localStorage.getItem('tv_workspace_tabs_v1');
+      if (savedTabs) {
+        const parsed = JSON.parse(savedTabs);
+        const activeTab = parsed.find((t: any) => t.id === savedActive) || parsed[0];
+        if (activeTab && activeTab.symbol) {
+          const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === activeTab.symbol.symbol);
+          return found || activeTab.symbol;
+        }
+      }
+      const savedState = localStorage.getItem('tv_saved_chart_state');
+      if (savedState) {
+        const parsed = JSON.parse(savedState);
+        if (parsed.currentSymbol) {
+          const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === parsed.currentSymbol);
+          if (found) return found;
+        }
+      }
+    } catch {}
+    return COMPREHENSIVE_SYMBOLS[0];
+  });
+
+  const [timeframe, setTimeframe] = useState<Timeframe>(() => {
+    try {
+      const savedActive = localStorage.getItem('tv_active_tab_id_v1');
+      const savedTabs = localStorage.getItem('tv_workspace_tabs_v1');
+      if (savedTabs) {
+        const parsed = JSON.parse(savedTabs);
+        const activeTab = parsed.find((t: any) => t.id === savedActive) || parsed[0];
+        if (activeTab && activeTab.timeframe) return activeTab.timeframe;
+      }
+      const savedState = localStorage.getItem('tv_saved_chart_state');
+      if (savedState) {
+        const parsed = JSON.parse(savedState);
+        if (parsed.timeframe) return parsed.timeframe;
+      }
+    } catch {}
+    return '1D';
+  });
+
+  const [chartType, setChartType] = useState<ChartType>(() => {
+    try {
+      const savedActive = localStorage.getItem('tv_active_tab_id_v1');
+      const savedTabs = localStorage.getItem('tv_workspace_tabs_v1');
+      if (savedTabs) {
+        const parsed = JSON.parse(savedTabs);
+        const activeTab = parsed.find((t: any) => t.id === savedActive) || parsed[0];
+        if (activeTab && activeTab.chartType) return activeTab.chartType;
+      }
+      const savedState = localStorage.getItem('tv_saved_chart_state');
+      if (savedState) {
+        const parsed = JSON.parse(savedState);
+        if (parsed.chartType) return parsed.chartType;
+      }
+    } catch {}
+    return 'candlestick';
+  });
+
+  const [candlesCache, setCandlesCache] = useState<Record<string, Candle[]>>({});
+  const currentKey = `${currentSymbol.symbol}_${timeframe}`;
+  const candles = candlesCache[currentKey] || [];
+
+  const setCandles = (newCandles: Candle[]) => {
+    setCandlesCache((prev) => ({
+      ...prev,
+      [`${currentSymbol.symbol}_${timeframe}`]: newCandles,
+    }));
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('tv_active_tab_id_v1', activeTabId);
+    } catch {}
+  }, [activeTabId]);
+
+  // Save workspace tabs
+  useEffect(() => {
+    try {
+      localStorage.setItem('tv_workspace_tabs_v1', JSON.stringify(tabs));
+    } catch {}
+  }, [tabs]);
+
+  // Sync tab updates
+  useEffect(() => {
+    setTabs((prev) =>
+      prev.map((t) =>
+        t.id === activeTabId
+          ? { ...t, symbol: currentSymbol, timeframe, chartType }
+          : t
+      )
+    );
+  }, [currentSymbol.symbol, timeframe, chartType, activeTabId]);
+
+  const handleSelectTab = (id: string) => {
+    const tab = tabs.find((t) => t.id === id);
+    if (tab) {
+      setActiveTabId(id);
+      setCurrentSymbol(tab.symbol);
+      setTimeframe(tab.timeframe);
+      setChartType(tab.chartType);
+    }
+  };
+
+  const handleAddTab = () => {
+    // Pick next unused symbol if available
+    const existingSymbols = new Set(tabs.map((t) => t.symbol.symbol));
+    const nextSymbol = COMPREHENSIVE_SYMBOLS.find((s) => !existingSymbols.has(s.symbol)) || currentSymbol;
+
+    const newTab: WorkspaceTab = {
+      id: `tab_${Date.now()}`,
+      symbol: nextSymbol,
+      timeframe,
+      chartType,
+    };
+    setTabs((prev) => [...prev, newTab]);
+    setActiveTabId(newTab.id);
+    setCurrentSymbol(nextSymbol);
+  };
+
+  const handleCloseTab = (id: string) => {
+    if (tabs.length <= 1) return;
+    const target = tabs.find((t) => t.id === id);
+    if (target?.pinned) return;
+    const nextTabs = tabs.filter((t) => t.id !== id);
+    setTabs(nextTabs);
+    if (activeTabId === id) {
+      const nextActive = nextTabs[nextTabs.length - 1];
+      setActiveTabId(nextActive.id);
+      setCurrentSymbol(nextActive.symbol);
+      setTimeframe(nextActive.timeframe);
+      setChartType(nextActive.chartType);
+    }
+  };
+
+  const [reloadingTabId, setReloadingTabId] = useState<string | null>(null);
+  const [tabReloadNonce, setTabReloadNonce] = useState(0);
+
+  const handleTogglePinTab = (id: string) => {
+    setTabs((prev) => {
+      const toggled = prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t));
+      return [...toggled.filter((t) => t.pinned), ...toggled.filter((t) => !t.pinned)];
+    });
+  };
+
+  const handleReloadTab = (id: string) => {
+    const tab = tabs.find((t) => t.id === id);
+    if (!tab) return;
+    setReloadingTabId(id);
+    const cacheKey = `${tab.symbol.symbol}_${tab.timeframe}`;
+    setCandlesCache((prev) => {
+      const next = { ...prev };
+      delete next[cacheKey];
+      return next;
+    });
+    fetchHistoricalCandles(tab.symbol, tab.timeframe)
+      .then((data) => {
+        setCandlesCache((prev) => ({ ...prev, [cacheKey]: data }));
+      })
+      .finally(() => {
+        setTimeout(() => setReloadingTabId((cur) => (cur === id ? null : cur)), 350);
+      });
+    if (id === activeTabId) {
+      setTabReloadNonce((n) => n + 1);
+    }
+  };
+
+  // Multi-chart Layout (1x1, 2x1, 1x2, 2x2)
+  const [chartLayout, setChartLayout] = useState<'1x1' | '2x1' | '1x2' | '2x2'>(() => {
+    try {
+      const savedState = localStorage.getItem('tv_saved_chart_state');
+      if (savedState) {
+        const parsed = JSON.parse(savedState);
+        if (parsed.chartLayout) return parsed.chartLayout;
+      }
+    } catch {}
+    return '1x1';
+  });
+  const [activePaneIndex, setActivePaneIndex] = useState<number>(0);
+
+  // Independent timeframes for each pane in multi-chart layouts (persisted)
+  const [paneTimeframes, setPaneTimeframes] = useState<Record<number, Timeframe>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_pane_timeframes_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { 0: '1D', 1: '1h', 2: '15m', 3: '5m' };
+  });
+
+  const handleSelectPaneTimeframe = (paneIdx: number, newTf: Timeframe) => {
+    setPaneTimeframes((prev) => {
+      const updated = { ...prev, [paneIdx]: newTf };
+      try {
+        localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    if (activePaneIndex === paneIdx) {
+      setTimeframe(newTf);
+    }
+  };
+
+  const handleSelectHeaderTimeframe = (newTf: Timeframe) => {
+    setTimeframe(newTf);
+    if (chartLayout !== '1x1') {
+      setPaneTimeframes((prev) => {
+        const updated = { ...prev, [activePaneIndex]: newTf };
+        try {
+          localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(updated));
+        } catch {}
+        return updated;
+      });
+    }
+  };
+
+  const handleSelectPane = (idx: number, sym: MarketSymbol) => {
+    setActivePaneIndex(idx);
+    setCurrentSymbol(sym);
+    const tf = paneTimeframes[idx] || (idx === 1 ? '1h' : idx === 2 ? '15m' : idx === 3 ? '5m' : timeframe);
+    setTimeframe(tf);
+  };
+
+  // Dedicated stable symbol assigned to each pane in multi-chart layouts (up to 4 panes)
+  const [layoutPaneSymbols, setLayoutPaneSymbols] = useState<MarketSymbol[]>([
+    COMPREHENSIVE_SYMBOLS[0],
+    COMPREHENSIVE_SYMBOLS[1] || COMPREHENSIVE_SYMBOLS[0],
+    COMPREHENSIVE_SYMBOLS[2] || COMPREHENSIVE_SYMBOLS[0],
+    COMPREHENSIVE_SYMBOLS[3] || COMPREHENSIVE_SYMBOLS[0],
+  ]);
+
+  const [isPaneSearchOpen, setIsPaneSearchOpen] = useState(false);
+  const [searchTargetPaneIdx, setSearchTargetPaneIdx] = useState<number | null>(null);
+
+  const handleOpenPaneSymbolSearch = (paneIdx: number) => {
+    setSearchTargetPaneIdx(paneIdx);
+    setIsPaneSearchOpen(true);
+  };
+
+  const handleSelectSymbol = (symbol: MarketSymbol) => {
+    setCurrentSymbol(symbol);
+    setLayoutPaneSymbols((prev) => {
+      const next = [...prev];
+      next[activePaneIndex] = symbol;
+      return next;
+    });
+    const key = `${symbol.symbol}_${timeframe}`;
+    if (!candlesCache[key]) {
+      fetchHistoricalCandles(symbol, timeframe).then((data) => {
+        setCandlesCache((prev) => ({ ...prev, [key]: data }));
+      });
+    }
+  };
+
+  const handleSelectPaneSymbol = (symbol: MarketSymbol) => {
+    const targetIdx = searchTargetPaneIdx !== null ? searchTargetPaneIdx : activePaneIndex;
+    setLayoutPaneSymbols((prev) => {
+      const next = [...prev];
+      next[targetIdx] = symbol;
+      return next;
+    });
+    if (targetIdx === activePaneIndex || chartLayout === '1x1') {
+      setCurrentSymbol(symbol);
+    }
+    const key = `${symbol.symbol}_${timeframe}`;
+    if (!candlesCache[key]) {
+      fetchHistoricalCandles(symbol, timeframe).then((data) => {
+        setCandlesCache((prev) => ({ ...prev, [key]: data }));
+      });
+    }
+    setIsPaneSearchOpen(false);
+    setSearchTargetPaneIdx(null);
+  };
+
+  const fetchingKeysRef = useRef<Set<string>>(new Set());
+
+  // Preload historical candles for all visible panes with independent timeframes
+  useEffect(() => {
+    if (chartLayout === '1x1') return;
+    const count = chartLayout === '2x2' ? 4 : 2;
+    for (let i = 0; i < count; i++) {
+      const sym = layoutPaneSymbols[i] || COMPREHENSIVE_SYMBOLS[i];
+      const tf = paneTimeframes[i] || (i === 1 ? '1h' : i === 2 ? '15m' : i === 3 ? '5m' : timeframe);
+      if (sym) {
+        const key = `${sym.symbol}_${tf}`;
+        if (!candlesCache[key] && !fetchingKeysRef.current.has(key)) {
+          fetchingKeysRef.current.add(key);
+          fetchHistoricalCandles(sym, tf)
+            .then((data) => {
+              setCandlesCache((prev) => ({ ...prev, [key]: data }));
+              fetchingKeysRef.current.delete(key);
+            })
+            .catch(() => {
+              fetchingKeysRef.current.delete(key);
+            });
+        }
+      }
+    }
+  }, [chartLayout, timeframe, layoutPaneSymbols, paneTimeframes]);
+
+  // Universal Undo & Redo System
+  type UndoAction =
+    | { type: 'DRAWING_ADD'; symbol: string; drawing: DrawingElement }
+    | { type: 'DRAWING_UPDATE'; symbol: string; prevDrawing: DrawingElement; newDrawing: DrawingElement }
+    | { type: 'DRAWING_DELETE'; symbol: string; drawing: DrawingElement }
+    | { type: 'DRAWING_CLEAR'; symbol: string; drawings: DrawingElement[] }
+    | { type: 'INDICATOR_ADD'; indicator: IndicatorConfig }
+    | { type: 'INDICATOR_REMOVE'; indicator: IndicatorConfig }
+    | { type: 'INDICATOR_UPDATE'; prevIndicator: IndicatorConfig; newIndicator: IndicatorConfig }
+    | { type: 'CHART_SETTINGS'; prevSettings: ChartSettings; newSettings: ChartSettings };
+
+  const [undoStack, setUndoStack] = useState<UndoAction[]>([]);
+  const [redoStack, setRedoStack] = useState<UndoAction[]>([]);
+
+  const recordAction = (action: UndoAction) => {
+    setUndoStack((prev) => [...prev.slice(-50), action]);
+    setRedoStack([]);
+  };
+
+  const handleUndo = () => {
+    setUndoStack((prevUndo) => {
+      if (prevUndo.length === 0) return prevUndo;
+      const action = prevUndo[prevUndo.length - 1];
+      const newUndo = prevUndo.slice(0, prevUndo.length - 1);
+
+      switch (action.type) {
+        case 'DRAWING_ADD':
+          setSymbolDrawings((prev) => {
+            const list = (prev[action.symbol] || []).filter((d) => d.id !== action.drawing.id);
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_UPDATE':
+          setSymbolDrawings((prev) => {
+            const list = (prev[action.symbol] || []).map((d) =>
+              d.id === action.prevDrawing.id ? action.prevDrawing : d
+            );
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_DELETE':
+          setSymbolDrawings((prev) => {
+            const list = [...(prev[action.symbol] || []), action.drawing];
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_CLEAR':
+          setSymbolDrawings((prev) => {
+            const next = { ...prev, [action.symbol]: action.drawings };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'INDICATOR_ADD':
+          setIndicatorsForCurrentSymbol((prev) => prev.filter((i) => i.id !== action.indicator.id));
+          break;
+        case 'INDICATOR_REMOVE':
+          setIndicatorsForCurrentSymbol((prev) => [...prev, action.indicator]);
+          break;
+        case 'INDICATOR_UPDATE':
+          setIndicatorsForCurrentSymbol((prev) =>
+            prev.map((i) => (i.id === action.prevIndicator.id ? action.prevIndicator : i))
+          );
+          break;
+        case 'CHART_SETTINGS':
+          setSymbolSettings((prev) => {
+            const updated = { ...prev, [currentSymbol.symbol]: action.prevSettings };
+            try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated)); } catch {}
+            return updated;
+          });
+          break;
+      }
+
+      setRedoStack((prevRedo) => [...prevRedo, action]);
+      return newUndo;
+    });
+  };
+
+  const handleRedo = () => {
+    setRedoStack((prevRedo) => {
+      if (prevRedo.length === 0) return prevRedo;
+      const action = prevRedo[prevRedo.length - 1];
+      const newRedo = prevRedo.slice(0, prevRedo.length - 1);
+
+      switch (action.type) {
+        case 'DRAWING_ADD':
+          setSymbolDrawings((prev) => {
+            const list = [...(prev[action.symbol] || []), action.drawing];
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_UPDATE':
+          setSymbolDrawings((prev) => {
+            const list = (prev[action.symbol] || []).map((d) =>
+              d.id === action.newDrawing.id ? action.newDrawing : d
+            );
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_DELETE':
+          setSymbolDrawings((prev) => {
+            const list = (prev[action.symbol] || []).filter((d) => d.id !== action.drawing.id);
+            const next = { ...prev, [action.symbol]: list };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'DRAWING_CLEAR':
+          setSymbolDrawings((prev) => {
+            const next = { ...prev, [action.symbol]: [] };
+            try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
+            return next;
+          });
+          break;
+        case 'INDICATOR_ADD':
+          setIndicatorsForCurrentSymbol((prev) => [...prev, action.indicator]);
+          break;
+        case 'INDICATOR_REMOVE':
+          setIndicatorsForCurrentSymbol((prev) => prev.filter((i) => i.id !== action.indicator.id));
+          break;
+        case 'INDICATOR_UPDATE':
+          setIndicatorsForCurrentSymbol((prev) =>
+            prev.map((i) => (i.id === action.newIndicator.id ? action.newIndicator : i))
+          );
+          break;
+        case 'CHART_SETTINGS':
+          setSymbolSettings((prev) => {
+            const updated = { ...prev, [currentSymbol.symbol]: action.newSettings };
+            try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated)); } catch {}
+            return updated;
+          });
+          break;
+      }
+
+      setUndoStack((prevUndo) => [...prevUndo, action]);
+      return newRedo;
+    });
+  };
+
+  const [defaultMultiMaTemplate, setDefaultMultiMaTemplate] = useState<IndicatorConfig>(() => {
+    try {
+      const saved = localStorage.getItem('tv_multima_default_template_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.type === 'MultiMA') return parsed;
+      }
+    } catch {}
+    return {
+      id: 'MultiMA-default',
+      name: '5 SMA & 5 EMA (10 Moving Averages)',
+      type: 'MultiMA',
+      visible: true,
+      color: '#2962ff',
+      pane: 'main',
+      maLines: DEFAULT_MULTI_MA_LINES.map((l) => ({ ...l })),
+    };
+  });
+
+  // Default baseline indicators
+  const DEFAULT_INDICATORS: IndicatorConfig[] = [defaultMultiMaTemplate];
+
+  // Indicators state per symbol (persisted in localStorage)
+  const [symbolIndicators, setSymbolIndicators] = useState<Record<string, IndicatorConfig[]>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_symbol_indicators_v2');
+      if (saved) {
+        const parsed = JSON.parse(saved) as Record<string, IndicatorConfig[]>;
+        if (!localStorage.getItem('tv_multima_default_migrated_v1')) {
+          const migrated: Record<string, IndicatorConfig[]> = {};
+          for (const [sym, list] of Object.entries(parsed)) {
+            const arr = Array.isArray(list) ? list : [];
+            const hasMultiMa = arr.some((ind) => ind.type === 'MultiMA');
+            migrated[sym] = hasMultiMa
+              ? arr
+              : [
+                  {
+                    id: 'MultiMA-default',
+                    name: '5 SMA & 5 EMA (10 Moving Averages)',
+                    type: 'MultiMA',
+                    visible: true,
+                    color: '#2962ff',
+                    pane: 'main',
+                    maLines: DEFAULT_MULTI_MA_LINES.map((l) => ({ ...l })),
+                  },
+                  ...arr,
+                ];
+          }
+          localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(migrated));
+          localStorage.setItem('tv_multima_default_migrated_v1', '1');
+          return migrated;
+        }
+        return parsed;
+      }
+    } catch {
+      // fallback
+    }
+    return {};
+  });
+
+  const [globalIndicators, setGlobalIndicators] = useState<IndicatorConfig[]>(() => {
+    try {
+      const savedGlobal = localStorage.getItem('tv_global_indicators_v1');
+      if (savedGlobal) {
+        const parsed = JSON.parse(savedGlobal);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      const savedMap = localStorage.getItem('tv_symbol_indicators_v2');
+      if (savedMap) {
+        const parsedMap = JSON.parse(savedMap) as Record<string, IndicatorConfig[]>;
+        const firstNonEmpty = Object.values(parsedMap).find((arr) => Array.isArray(arr) && arr.length > 0);
+        if (firstNonEmpty) {
+          const withMultiMa = firstNonEmpty.some((i) => i.type === 'MultiMA')
+            ? firstNonEmpty
+            : [defaultMultiMaTemplate, ...firstNonEmpty];
+          localStorage.setItem('tv_global_indicators_v1', JSON.stringify(withMultiMa));
+          return withMultiMa;
+        }
+      }
+    } catch {}
+    return DEFAULT_INDICATORS;
+  });
+
+  const activeIndicators = globalIndicators;
+
+  const setIndicatorsForCurrentSymbol = (
+    updater: IndicatorConfig[] | ((prev: IndicatorConfig[]) => IndicatorConfig[])
+  ) => {
+    setGlobalIndicators((prevList) => {
+      const nextList = typeof updater === 'function' ? updater(prevList) : updater;
+      try {
+        localStorage.setItem('tv_global_indicators_v1', JSON.stringify(nextList));
+      } catch {}
+      setSymbolIndicators((prevMap) => {
+        const updatedMap: Record<string, IndicatorConfig[]> = {
+          ...prevMap,
+          [currentSymbol.symbol]: nextList,
+        };
+        for (const sym of Object.keys(updatedMap)) {
+          updatedMap[sym] = nextList.map((ind) => ({
+            ...ind,
+            maLines: ind.maLines ? ind.maLines.map((l) => ({ ...l })) : undefined,
+          }));
+        }
+        try {
+          localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(updatedMap));
+        } catch {}
+        return updatedMap;
+      });
+      return nextList;
+    });
+  };
+
+  const [selectedIndicatorForConfig, setSelectedIndicatorForConfig] = useState<IndicatorConfig | null>(null);
+  const [isIndicatorSettingsOpen, setIsIndicatorSettingsOpen] = useState(false);
+
+  const handleConfigureIndicator = (ind: IndicatorConfig) => {
+    setSelectedIndicatorForConfig(ind);
+    setIsIndicatorSettingsOpen(true);
+  };
+
+  const handleToggleIndicatorVisibility = (id: string) => {
+    setIndicatorsForCurrentSymbol((prev) =>
+      prev.map((ind) => (ind.id === id ? { ...ind, visible: !ind.visible } : ind))
+    );
+  };
+
+  const handleRemoveIndicator = (id: string) => {
+    const ind = activeIndicators.find((i) => i.id === id);
+    setIndicatorsForCurrentSymbol((prev) => prev.filter((i) => i.id !== id));
+    if (ind) {
+      recordAction({ type: 'INDICATOR_REMOVE', indicator: ind });
+    }
+  };
+
+  const handleSaveIndicatorSettings = (updated: IndicatorConfig) => {
+    const prevInd = activeIndicators.find((i) => i.id === updated.id);
+    if (updated.type === 'MultiMA') {
+      const nextTemplate: IndicatorConfig = {
+        ...updated,
+        id: 'MultiMA-default',
+        maLines: updated.maLines ? updated.maLines.map((l) => ({ ...l })) : undefined,
+      };
+      setDefaultMultiMaTemplate(nextTemplate);
+      try {
+        localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(nextTemplate));
+      } catch {}
+    }
+    setIndicatorsForCurrentSymbol((prev) =>
+      prev.map((ind) => (ind.id === updated.id ? updated : ind))
+    );
+    if (prevInd) {
+      recordAction({
+        type: 'INDICATOR_UPDATE',
+        prevIndicator: prevInd,
+        newIndicator: updated,
+      });
+    }
+  };
+
+  // Drawing state (keyed and persisted by symbol)
+  const [activeDrawingTool, setActiveDrawingTool] = useState<DrawingTool>('crosshair');
+  const [symbolDrawings, setSymbolDrawings] = useState<Record<string, DrawingElement[]>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_symbol_drawings_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // fallback
+    }
+    return {};
+  });
+  const [drawingsHidden, setDrawingsHidden] = useState<boolean>(false);
+  const [drawingsLocked, setDrawingsLocked] = useState<boolean>(false);
+  const [magnetMode, setMagnetMode] = useState<boolean>(false);
+
+  // Active symbol's drawings
+  const currentDrawings = symbolDrawings[currentSymbol.symbol] || [];
+
+  // Favorite drawing tools
+  const [favoriteTools, setFavoriteTools] = useState<DrawingTool[]>(() => {
+    try {
+      const saved = localStorage.getItem('tv_favorite_tools');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // fallback
+    }
+    return [
+      'trendline',
+      'horizontal',
+      'fibonacci',
+      'rectangle',
+      'path',
+      'head_and_shoulders',
+      'long_position',
+      'measure',
+    ];
+  });
+
+  const handleToggleFavorite = (tool: DrawingTool) => {
+    setFavoriteTools((prev) => {
+      const exists = prev.includes(tool);
+      const next = exists ? prev.filter((t) => t !== tool) : [...prev, tool];
+      try {
+        localStorage.setItem('tv_favorite_tools', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  // Market DOM & Tape
+  const [bids, setBids] = useState<OrderBookEntry[]>([]);
+  const [asks, setAsks] = useState<OrderBookEntry[]>([]);
+  const [trades, setTrades] = useState<TradeTick[]>([]);
+
+  // Compare Overlay state
+  const [comparedSymbol, setComparedSymbol] = useState<string | null>(null);
+  const [compareColor, setCompareColor] = useState<string>('#ff9800');
+  const [compareCandles, setCompareCandles] = useState<Candle[]>([]);
+
+  // Price Alerts
+  const [alerts, setAlerts] = useState<PriceAlert[]>([]);
+  const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
+  const [alertPrefilledPrice, setAlertPrefilledPrice] = useState<number | undefined>(undefined);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading'>('symbol');
+
+  const handleOpenSettings = (tab: 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading' = 'symbol') => {
+    setSettingsInitialTab(tab);
+    setIsSettingsOpen(true);
+  };
+  const [isIndicatorsOpen, setIsIndicatorsOpen] = useState(false);
+  const [editingDrawing, setEditingDrawing] = useState<DrawingElement | null>(null);
+
+  const handleCloneDrawing = (id: string) => {
+    const list = symbolDrawings[currentSymbol.symbol] || [];
+    const source = list.find((d) => d.id === id);
+    if (!source) return;
+    const cloned: DrawingElement = {
+      ...source,
+      id: Math.random().toString(36).substring(7),
+      points: source.points.map((p) => ({
+        ...p,
+        logical: p.logical !== undefined ? p.logical + 2 : undefined,
+        price: p.price !== undefined ? p.price * 1.002 : undefined,
+        x: p.x + 15,
+        y: p.y - 15,
+      })),
+    };
+    handleAddDrawing(cloned);
+  };
+
+  const handlePlaceTrade = (side: 'buy' | 'sell', price: number, type: 'limit' | 'stop') => {
+    const newOrder: PaperOrder = {
+      id: Math.random().toString(36).substring(7),
+      symbol: currentSymbol.symbol,
+      side,
+      type,
+      amount: currentSymbol.category === 'crypto' || currentSymbol.category === 'perps' ? 0.1 : 10,
+      price,
+      status: 'working',
+      time: Date.now(),
+    };
+    setPaperOrders((prev) => [newOrder, ...prev]);
+    sounds.playOrderFilledSound();
+  };
+
+  // Quick Date Range selection & Auto scale reset
+  const [activeDateRange, setActiveDateRange] = useState<string>('ALL');
+
+  const handleSelectDateRange = (range: string) => {
+    setActiveDateRange(range);
+    if (!chartApiRef.current || candles.length === 0) return;
+    const lastCandle = candles[candles.length - 1];
+    const lastTime = typeof lastCandle.time === 'number' ? lastCandle.time : Math.floor(Date.now() / 1000);
+
+    let fromTime = lastTime - 86400;
+    if (range === '1D') fromTime = lastTime - 86400;
+    else if (range === '5D') fromTime = lastTime - 5 * 86400;
+    else if (range === '1M') fromTime = lastTime - 30 * 86400;
+    else if (range === '3M') fromTime = lastTime - 90 * 86400;
+    else if (range === '6M') fromTime = lastTime - 180 * 86400;
+    else if (range === 'YTD') {
+      const d = new Date();
+      fromTime = Math.floor(new Date(d.getFullYear(), 0, 1).getTime() / 1000);
+    } else if (range === '1Y') fromTime = lastTime - 365 * 86400;
+    else if (range === 'ALL') {
+      chartApiRef.current.timeScale().fitContent();
+      return;
+    }
+
+    try {
+      chartApiRef.current.timeScale().setVisibleRange({
+        from: fromTime as UTCTimestamp,
+        to: lastTime as UTCTimestamp,
+      });
+    } catch (e) {
+      console.warn(e);
+    }
+  };
+
+  const handleResetScale = () => {
+    try {
+      chartApiRef.current?.timeScale().fitContent();
+      chartApiRef.current?.priceScale('right').applyOptions({ autoScale: true });
+      window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+    } catch {}
+  };
+
+  const handleReorderDrawing = (id: string, direction: 'front' | 'back') => {
+    setSymbolDrawings((prev) => {
+      const list = [...(prev[currentSymbol.symbol] || [])];
+      const idx = list.findIndex((d) => d.id === id);
+      if (idx === -1) return prev;
+      const [item] = list.splice(idx, 1);
+      if (direction === 'front') {
+        list.push(item);
+      } else {
+        list.unshift(item);
+      }
+      const next = { ...prev, [currentSymbol.symbol]: list };
+      try {
+        localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  // Chart Settings per symbol (persisted in localStorage)
+  const [symbolSettings, setSymbolSettings] = useState<Record<string, ChartSettings>>(() => {
+    try {
+      const saved = localStorage.getItem('tv_symbol_settings_v2');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // fallback
+    }
+    return {};
+  });
+
+  // Site Font State
+  const [siteFont, setSiteFont] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('tv_site_font');
+      if (saved) return saved;
+    } catch {}
+    return 'default';
+  });
+
+  useEffect(() => {
+    const family = SITE_FONT_MAP[siteFont] || SITE_FONT_MAP.default;
+    document.documentElement.style.setProperty('--tv-font-family', family);
+    document.documentElement.style.setProperty('--tv-font', family);
+    try {
+      localStorage.setItem('tv_site_font', siteFont);
+    } catch {}
+  }, [siteFont]);
+
+  const [currentTimezone, setCurrentTimezone] = useState<string>(() => {
+    try {
+      return localStorage.getItem('tv_chart_timezone') || 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  });
+
+  useEffect(() => {
+    const handleTzChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      if (typeof customEvent.detail === 'string') {
+        setCurrentTimezone(customEvent.detail);
+      }
+    };
+    window.addEventListener('tv_timezone_changed', handleTzChanged);
+    return () => window.removeEventListener('tv_timezone_changed', handleTzChanged);
+  }, []);
+
+  const rawChartSettings = symbolSettings[currentSymbol.symbol] || DEFAULT_CHART_SETTINGS;
+  const chartSettings: ChartSettings = {
+    ...DEFAULT_CHART_SETTINGS,
+    ...rawChartSettings,
+    timezone: currentTimezone || rawChartSettings.timezone || 'UTC',
+    fontFamily: rawChartSettings.fontFamily || siteFont,
+  };
+
+  const handleUpdateChartSettings = (newSettings: ChartSettings) => {
+    recordAction({
+      type: 'CHART_SETTINGS',
+      prevSettings: chartSettings,
+      newSettings,
+    });
+    if (newSettings.fontFamily) {
+      setSiteFont(newSettings.fontFamily);
+    }
+    if (newSettings.timezone && newSettings.timezone !== currentTimezone) {
+      setCurrentTimezone(newSettings.timezone);
+      try {
+        localStorage.setItem('tv_chart_timezone', newSettings.timezone);
+      } catch {}
+    }
+    setSymbolSettings((prev) => {
+      const updated: Record<string, ChartSettings> = {};
+      for (const k in prev) {
+        updated[k] = { ...prev[k], timezone: newSettings.timezone || currentTimezone };
+      }
+      updated[currentSymbol.symbol] = newSettings;
+      try {
+        localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+  };
+
+  // Bar Replay State
+  const [replayState, setReplayState] = useState<BarReplayState>({
+    isActive: false,
+    isPlaying: false,
+    speedMs: 1000,
+    originalCandles: [],
+    currentIndex: 0,
+  });
+
+  // Paper Trading Account
+  const [paperAccount, setPaperAccount] = useState<PaperAccount>({
+    balance: 100000,
+    equity: 100000,
+    unrealizedPnL: 0,
+    realizedPnL: 0,
+    marginUsed: 0,
+    freeMargin: 100000,
+  });
+  const [paperPositions, setPaperPositions] = useState<PaperPosition[]>([]);
+  const [paperOrders, setPaperOrders] = useState<PaperOrder[]>([]);
+
+  // Pine Script & Strategy Tester
+  const [pineCode, setPineCode] = useState<string>(STRATEGY_TEMPLATES[0].code);
+  const [strategyPerformance, setStrategyPerformance] = useState<StrategyPerformance | null>(null);
+
+  // Theme
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+
+  // Chart API Ref & DOM Area Ref for snapshots
+  const chartApiRef = useRef<IChartApi | null>(null);
+  const chartsAreaRef = useRef<HTMLDivElement | null>(null);
+  const [screenshotLoading, setScreenshotLoading] = useState(false);
+  const [screenshotToast, setScreenshotToast] = useState<{
+    visible: boolean;
+    message: string;
+    dataUrl?: string;
+  } | null>(null);
+  const dataFeedRef = useRef<LiveDataFeed | null>(null);
+  const replayTimerRef = useRef<number | null>(null);
+
+  // Sync theme attribute to document
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', isDarkMode ? 'dark' : 'light');
+  }, [isDarkMode]);
+
+  // Helper to apply a live price tick (driven by Bid/Ask) across ALL cached timeframes of a symbol
+  const applyTickAcrossSymbolTimeframes = (
+    prevCache: Record<string, Candle[]>,
+    symbolName: string,
+    newPrice: number,
+    activeStreamKey?: string,
+    exactStreamCandle?: Candle
+  ): { nextCache: Record<string, Candle[]>; changed: boolean } => {
+    let changed = false;
+    const nextCache = { ...prevCache };
+    const prefix = `${symbolName}_`;
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    for (const key of Object.keys(prevCache)) {
+      if (!key.startsWith(prefix)) continue;
+      const prev = prevCache[key];
+      if (!prev || prev.length === 0) continue;
+      const last = prev[prev.length - 1];
+
+      // Guard against impossible jumps
+      if (Math.abs(newPrice - last.close) > Math.min(newPrice, last.close) * 1.5) continue;
+
+      const tf = key.slice(prefix.length) as Timeframe;
+      const step = getTimeframeSeconds(tf);
+      const isNewBarDue = nowSec >= last.time + step;
+      const currentBarTime =
+        tf === '1W' || tf === '1M'
+          ? last.time + step
+          : Math.floor(nowSec / step) * step;
+
+      if (activeStreamKey && key === activeStreamKey && exactStreamCandle) {
+        if (exactStreamCandle.time > last.time && nowSec >= last.time + step) {
+          nextCache[key] = [...prev.slice(-900), exactStreamCandle];
+          changed = true;
+        } else {
+          const next = [...prev];
+          next[next.length - 1] = {
+            ...last,
+            high: Math.max(last.high, exactStreamCandle.high),
+            low: Math.min(last.low, exactStreamCandle.low),
+            close: exactStreamCandle.close,
+            volume: last.volume + (exactStreamCandle.volume ? 1 : 0),
+          };
+          nextCache[key] = next;
+          changed = true;
+        }
+      } else {
+        if (isNewBarDue) {
+          const newBar: Candle = {
+            time: currentBarTime,
+            open: last.close,
+            high: Math.max(last.close, newPrice),
+            low: Math.min(last.close, newPrice),
+            close: newPrice,
+            volume: 1,
+          };
+          nextCache[key] = [...prev.slice(-900), newBar];
+          changed = true;
+        } else if (
+          last.close !== newPrice ||
+          newPrice > last.high ||
+          newPrice < last.low
+        ) {
+          const next = [...prev];
+          next[next.length - 1] = {
+            ...last,
+            high: Math.max(last.high, newPrice),
+            low: Math.min(last.low, newPrice),
+            close: newPrice,
+            volume: last.volume + 1,
+          };
+          nextCache[key] = next;
+          changed = true;
+        }
+      }
+    }
+
+    return { nextCache, changed };
+  };
+
+  // Live market ticker sync listener & universal 1-second candle tick engine across all timeframes
+  useEffect(() => {
+    const handleSymbolsUpdated = () => {
+      // 1. Update currentSymbol
+      const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === currentSymbol.symbol);
+      if (found && (found.price !== currentSymbol.price || found.change24h !== currentSymbol.change24h)) {
+        setCurrentSymbol({ ...found });
+      }
+
+      // 2. Update all multi-chart layout pane symbols
+      setLayoutPaneSymbols((prev) =>
+        prev.map((sym) => {
+          const live = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === sym.symbol);
+          return live ? { ...live } : sym;
+        })
+      );
+
+      // 3. Real-time 1-second candle tick across ALL cached timeframes for visible symbols
+      const activeSymbols = chartLayout === '1x1'
+        ? [currentSymbol]
+        : layoutPaneSymbols.slice(0, chartLayout === '2x2' ? 4 : 2);
+
+      setCandlesCache((prevCache) => {
+        let anyChanged = false;
+        let workingCache = prevCache;
+        const processed = new Set<string>();
+
+        activeSymbols.forEach((sym) => {
+          if (processed.has(sym.symbol)) return;
+          processed.add(sym.symbol);
+          const liveSym = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === sym.symbol) || sym;
+          const res = applyTickAcrossSymbolTimeframes(workingCache, sym.symbol, liveSym.price);
+          if (res.changed) {
+            workingCache = res.nextCache;
+            anyChanged = true;
+          }
+        });
+
+        return anyChanged ? workingCache : prevCache;
+      });
+    };
+    window.addEventListener('tv_symbols_updated', handleSymbolsUpdated);
+    return () => window.removeEventListener('tv_symbols_updated', handleSymbolsUpdated);
+  }, [currentSymbol.symbol, currentSymbol.price, currentSymbol.change24h, chartLayout, timeframe, layoutPaneSymbols, paneTimeframes]);
+
+  // Load historical candles
+  useEffect(() => {
+    let isMounted = true;
+    const targetKey = `${currentSymbol.symbol}_${timeframe}`;
+
+    if (!candlesCache[targetKey]) {
+      fetchHistoricalCandles(currentSymbol, timeframe).then((data) => {
+        if (isMounted) {
+          setCandlesCache((prev) => ({ ...prev, [targetKey]: data }));
+          if (replayState.isActive) {
+            setReplayState((prev) => ({
+              ...prev,
+              originalCandles: data,
+              currentIndex: Math.max(10, Math.floor(data.length * 0.7)),
+            }));
+          }
+        }
+      });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentSymbol.symbol, timeframe]);
+
+  // Load Compare symbol data if active
+  useEffect(() => {
+    if (!comparedSymbol) {
+      setCompareCandles([]);
+      return;
+    }
+
+    const symObj = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === comparedSymbol);
+    if (symObj) {
+      fetchHistoricalCandles(symObj, timeframe).then((data) => {
+        setCompareCandles(data);
+      });
+    }
+  }, [comparedSymbol, timeframe]);
+
+  // Connect live data feed (Binance WebSocket & DOM stream)
+  useEffect(() => {
+    if (replayState.isActive) return; // Freeze live feed during replay mode
+
+    if (dataFeedRef.current) {
+      dataFeedRef.current.stop();
+      dataFeedRef.current = null;
+    }
+
+    const currentSym = currentSymbol;
+    const streamKey = `${currentSymbol.symbol}_${timeframe}`;
+
+    dataFeedRef.current = new LiveDataFeed(
+      currentSymbol,
+      timeframe,
+      (updatedCandle) => {
+        // Keep shared symbol price synchronized with live Bid/Ask feed
+        const catalogSym = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === currentSym.symbol);
+        if (catalogSym) {
+          catalogSym.price = updatedCandle.close;
+        }
+
+        // Update ALL cached timeframes for this symbol every second according to Bid/Ask price
+        setCandlesCache((cache) => {
+          const { nextCache, changed } = applyTickAcrossSymbolTimeframes(
+            cache,
+            currentSym.symbol,
+            updatedCandle.close,
+            streamKey,
+            updatedCandle
+          );
+          return changed ? nextCache : cache;
+        });
+
+        // Update symbol price
+        setCurrentSymbol((prevSym) => {
+          if (prevSym.symbol !== currentSym.symbol) return prevSym;
+          return {
+            ...prevSym,
+            price: updatedCandle.close,
+          };
+        });
+
+        // Check active Price Alerts
+        setAlerts((prevAlerts) =>
+          prevAlerts.map((alt) => {
+            if (alt.symbol === currentSymbol.symbol && !alt.triggered) {
+              const triggered =
+                (alt.condition === 'crossing_up' && updatedCandle.close >= alt.targetPrice) ||
+                (alt.condition === 'crossing_down' && updatedCandle.close <= alt.targetPrice) ||
+                (alt.condition === 'greater_than' && updatedCandle.close > alt.targetPrice) ||
+                (alt.condition === 'less_than' && updatedCandle.close < alt.targetPrice);
+
+              if (triggered) {
+                if (alt.sound) sounds.playAlertChime();
+                return { ...alt, triggered: true };
+              }
+            }
+            return alt;
+          })
+        );
+
+        // Update Paper Positions Unrealized PnL
+        setPaperPositions((prevPos) =>
+          prevPos.map((pos) => {
+            if (pos.symbol === currentSymbol.symbol) {
+              const diff =
+                pos.side === 'long'
+                  ? updatedCandle.close - pos.entryPrice
+                  : pos.entryPrice - updatedCandle.close;
+              const unrealizedPnL = diff * pos.amount;
+              const unrealizedPnLPercent = (diff / pos.entryPrice) * 100;
+              return {
+                ...pos,
+                currentPrice: updatedCandle.close,
+                unrealizedPnL,
+                unrealizedPnLPercent,
+              };
+            }
+            return pos;
+          })
+        );
+      },
+      (tick) => {
+        setTrades((prev) => [tick, ...prev.slice(0, 40)]);
+      },
+      (newBids, newAsks) => {
+        setBids(newBids);
+        setAsks(newAsks);
+      }
+    );
+
+    return () => {
+      dataFeedRef.current?.stop();
+    };
+  }, [currentSymbol.symbol, timeframe, replayState.isActive, tabReloadNonce]);
+
+  // Recalculate Paper Account Equity when positions change
+  useEffect(() => {
+    const totalUnrealized = paperPositions.reduce((acc, p) => acc + p.unrealizedPnL, 0);
+    const marginUsed = paperPositions.reduce((acc, p) => acc + p.entryPrice * p.amount * 0.1, 0); // 10x leverage margin
+
+    setPaperAccount((prev) => ({
+      ...prev,
+      equity: prev.balance + totalUnrealized,
+      unrealizedPnL: totalUnrealized,
+      marginUsed,
+      freeMargin: Math.max(0, prev.balance + totalUnrealized - marginUsed),
+    }));
+  }, [paperPositions]);
+
+  // Bar Replay Logic
+  const handleToggleReplay = () => {
+    if (!replayState.isActive) {
+      const sliceIdx = Math.max(10, Math.floor(candles.length * 0.7));
+      setReplayState({
+        isActive: true,
+        isPlaying: false,
+        speedMs: 800,
+        originalCandles: candles,
+        currentIndex: sliceIdx,
+      });
+      setCandles(candles.slice(0, sliceIdx));
+    } else {
+      if (replayTimerRef.current) clearInterval(replayTimerRef.current);
+      setCandles(replayState.originalCandles);
+      setReplayState({
+        isActive: false,
+        isPlaying: false,
+        speedMs: 800,
+        originalCandles: [],
+        currentIndex: 0,
+      });
+    }
+  };
+
+  const handleStepReplay = () => {
+    if (!replayState.isActive || replayState.currentIndex >= replayState.originalCandles.length)
+      return;
+    const nextIdx = replayState.currentIndex + 1;
+    setReplayState((prev) => ({ ...prev, currentIndex: nextIdx }));
+    setCandles(replayState.originalCandles.slice(0, nextIdx));
+  };
+
+  const handlePlayReplay = () => {
+    if (replayState.isPlaying) {
+      if (replayTimerRef.current) clearInterval(replayTimerRef.current);
+      setReplayState((prev) => ({ ...prev, isPlaying: false }));
+    } else {
+      setReplayState((prev) => ({ ...prev, isPlaying: true }));
+      replayTimerRef.current = window.setInterval(() => {
+        setReplayState((prev) => {
+          if (prev.currentIndex >= prev.originalCandles.length - 1) {
+            clearInterval(replayTimerRef.current!);
+            return { ...prev, isPlaying: false };
+          }
+          const nextIdx = prev.currentIndex + 1;
+          setCandles(prev.originalCandles.slice(0, nextIdx));
+          return { ...prev, currentIndex: nextIdx };
+        });
+      }, replayState.speedMs);
+    }
+  };
+
+  // Floating flash notification for Ctrl+S local save
+  const [saveFlashMsg, setSaveFlashMsg] = useState<{ text: string; success: boolean } | null>(null);
+
+  // Build complete snapshot of EVERY setting, drawing, indicator, watchlist, and workspace preference
+  const buildFullStatePayload = () => {
+    const readJsonLS = (key: string) => {
+      try {
+        const val = localStorage.getItem(key);
+        return val ? JSON.parse(val) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+
+    return {
+      version: '1.1.0',
+      savedAt: new Date().toISOString(),
+      currentSymbol: currentSymbol.symbol,
+      timeframe,
+      chartLayout,
+      chartType,
+      isDarkMode,
+      siteFont,
+      timezone: currentTimezone,
+      paneTimeframes,
+      layoutPaneSymbols: layoutPaneSymbols.map((s) => s.symbol),
+      favoriteTools,
+      symbolSettings,
+      symbolDrawings,
+      symbolIndicators,
+      drawingsHidden,
+      drawingsLocked,
+      magnetMode,
+      tabs: tabs.map((t) => ({ ...t, symbol: t.symbol })),
+      activeTabId,
+      alerts,
+      pineCode,
+      watchlistSymbols: readJsonLS('tv_watchlist_symbols_v1'),
+      watchlistSort: readJsonLS('tv_watchlist_sort_v1'),
+      watchlistCategory: localStorage.getItem('tv_watchlist_category_v1') || 'all',
+      customSymbols: readJsonLS('tv_custom_symbols_v1'),
+      subPaneHeights: readJsonLS('tv_subpane_heights_map'),
+      collapsedSubPanes: readJsonLS('tv_collapsed_subpanes'),
+      areSubPanesHidden: localStorage.getItem('tv_subpanes_hidden') === 'true',
+      toolPreferences: readJsonLS('tv_tool_settings_v1'),
+      importedIndicators: readJsonLS('tv_imported_indicators_v1'),
+      defaultMultiMaTemplate,
+      globalIndicators,
+    };
+  };
+
+  const latestBuildPayloadRef = useRef(buildFullStatePayload);
+  latestBuildPayloadRef.current = buildFullStatePayload;
+
+  const persistPayloadToLocalStorage = (payload: ReturnType<typeof buildFullStatePayload>) => {
+    try {
+      localStorage.setItem('tv_saved_chart_state', JSON.stringify(payload));
+      localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(payload.symbolSettings));
+      localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(payload.symbolDrawings));
+      localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(payload.symbolIndicators));
+      localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(payload.paneTimeframes));
+      localStorage.setItem('tv_site_font', payload.siteFont);
+      localStorage.setItem('tv_chart_timezone', payload.timezone);
+      localStorage.setItem('tv_theme', payload.isDarkMode ? 'dark' : 'light');
+      localStorage.setItem('tv_favorites_tools_v1', JSON.stringify(payload.favoriteTools));
+      localStorage.setItem('tv_chart_layout_v1', payload.chartLayout);
+      localStorage.setItem('tv_chart_type_v1', payload.chartType);
+      localStorage.setItem('tv_price_alerts_v1', JSON.stringify(payload.alerts));
+      localStorage.setItem('tv_last_autosave_at', payload.savedAt);
+    } catch {}
+  };
+
+  // Load saved state from saved_chart_state.json on initial app mount across any browser
+  useEffect(() => {
+    const applySavedData = (data: any) => {
+      if (!data || typeof data !== 'object') return;
+      if (Array.isArray(data.customSymbols) && data.customSymbols.length > 0) {
+        try {
+          const existing = localStorage.getItem('tv_custom_symbols_v1');
+          if (!existing) {
+            localStorage.setItem('tv_custom_symbols_v1', JSON.stringify(data.customSymbols));
+          }
+          for (const cs of data.customSymbols) {
+            if (cs && cs.symbol && !COMPREHENSIVE_SYMBOLS.some((s) => s.symbol.toUpperCase() === cs.symbol.toUpperCase())) {
+              COMPREHENSIVE_SYMBOLS.push(cs);
+            }
+          }
+          window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
+        } catch {}
+      }
+      if (data.currentSymbol) {
+        const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === data.currentSymbol);
+        if (found) setCurrentSymbol(found);
+      }
+      if (data.timeframe) setTimeframe(data.timeframe);
+      if (data.chartLayout) setChartLayout(data.chartLayout);
+      if (data.chartType) setChartType(data.chartType);
+      if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
+      if (data.timezone) {
+        setCurrentTimezone(data.timezone);
+        try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
+      }
+      if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
+      if (typeof data.drawingsLocked === 'boolean') setDrawingsLocked(data.drawingsLocked);
+      if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
+      if (data.pineCode && typeof data.pineCode === 'string') setPineCode(data.pineCode);
+
+      if (data.symbolSettings && Object.keys(data.symbolSettings).length > 0) {
+        setSymbolSettings((prev) => {
+          const next = { ...data.symbolSettings, ...prev };
+          try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
+      if (data.symbolDrawings && typeof data.symbolDrawings === 'object') {
+        setSymbolDrawings((prev) => {
+          const allKeys = Array.from(new Set([...Object.keys(data.symbolDrawings), ...Object.keys(prev)]));
+          const merged: Record<string, DrawingElement[]> = {};
+          for (const k of allKeys) {
+            merged[k] = (prev[k] && prev[k].length > 0) ? prev[k] : (data.symbolDrawings[k] || []);
+          }
+          try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      }
+      if (data.symbolIndicators && Object.keys(data.symbolIndicators).length > 0) {
+        setSymbolIndicators((prev) => {
+          const next = { ...data.symbolIndicators, ...prev };
+          try { localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
+      if (data.paneTimeframes) {
+        setPaneTimeframes((prev) => {
+          const next = { ...data.paneTimeframes, ...prev };
+          try { localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
+      if (data.siteFont) {
+        setSiteFont(data.siteFont);
+        try { localStorage.setItem('tv_site_font', data.siteFont); } catch {}
+      }
+      if (data.favoriteTools && Array.isArray(data.favoriteTools)) {
+        setFavoriteTools(data.favoriteTools);
+      }
+      if (Array.isArray(data.watchlistSymbols) && data.watchlistSymbols.length > 0) {
+        try {
+          if (!localStorage.getItem('tv_watchlist_symbols_v1')) {
+            localStorage.setItem('tv_watchlist_symbols_v1', JSON.stringify(data.watchlistSymbols));
+            window.dispatchEvent(new CustomEvent('tv_watchlist_updated', { detail: data.watchlistSymbols }));
+          }
+        } catch {}
+      }
+      if (data.watchlistSort && !localStorage.getItem('tv_watchlist_sort_v1')) {
+        try { localStorage.setItem('tv_watchlist_sort_v1', JSON.stringify(data.watchlistSort)); } catch {}
+      }
+      if (data.watchlistCategory && !localStorage.getItem('tv_watchlist_category_v1')) {
+        try { localStorage.setItem('tv_watchlist_category_v1', String(data.watchlistCategory)); } catch {}
+      }
+      if (data.subPaneHeights && !localStorage.getItem('tv_subpane_heights_map')) {
+        try { localStorage.setItem('tv_subpane_heights_map', JSON.stringify(data.subPaneHeights)); } catch {}
+      }
+      if (data.collapsedSubPanes && !localStorage.getItem('tv_collapsed_subpanes')) {
+        try { localStorage.setItem('tv_collapsed_subpanes', JSON.stringify(data.collapsedSubPanes)); } catch {}
+      }
+      if (typeof data.areSubPanesHidden === 'boolean' && localStorage.getItem('tv_subpanes_hidden') === null) {
+        try { localStorage.setItem('tv_subpanes_hidden', String(data.areSubPanesHidden)); } catch {}
+      }
+      if (data.toolPreferences && !localStorage.getItem('tv_tool_settings_v1')) {
+        try { localStorage.setItem('tv_tool_settings_v1', JSON.stringify(data.toolPreferences)); } catch {}
+      }
+      if (data.importedIndicators && !localStorage.getItem('tv_imported_indicators_v1')) {
+        try { localStorage.setItem('tv_imported_indicators_v1', JSON.stringify(data.importedIndicators)); } catch {}
+      }
+      if (data.defaultMultiMaTemplate && data.defaultMultiMaTemplate.type === 'MultiMA' && !localStorage.getItem('tv_multima_default_template_v1')) {
+        setDefaultMultiMaTemplate(data.defaultMultiMaTemplate);
+        try { localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(data.defaultMultiMaTemplate)); } catch {}
+      }
+      if (Array.isArray(data.globalIndicators) && !localStorage.getItem('tv_global_indicators_v1')) {
+        setGlobalIndicators(data.globalIndicators);
+        try { localStorage.setItem('tv_global_indicators_v1', JSON.stringify(data.globalIndicators)); } catch {}
+      }
+    };
+
+    fetch('/api/load-state')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          applySavedData(data);
+        } else {
+          // Fallback to static public file (e.g. on GitHub Pages)
+          fetch('/saved_chart_state.json')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((staticData) => {
+              if (staticData) applySavedData(staticData);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        fetch('/saved_chart_state.json')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((staticData) => {
+            if (staticData) applySavedData(staticData);
+          })
+          .catch(() => {});
+      });
+  }, []);
+
+  // Automatic background auto-sync on change (800ms debounce)
+  const autoSaveTimerRef = useRef<any>(null);
+  const isInitialLoadRef = useRef(true);
+
+  useEffect(() => {
+    if (isInitialLoadRef.current) {
+      isInitialLoadRef.current = false;
+      return;
+    }
+
+    const payload = buildFullStatePayload();
+    persistPayloadToLocalStorage(payload);
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => {
+      fetch('/api/save-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }, 800);
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, [
+    symbolDrawings,
+    symbolSettings,
+    symbolIndicators,
+    currentSymbol.symbol,
+    timeframe,
+    chartLayout,
+    chartType,
+    isDarkMode,
+    siteFont,
+    currentTimezone,
+    paneTimeframes,
+    layoutPaneSymbols,
+    favoriteTools,
+    drawingsHidden,
+    drawingsLocked,
+    magnetMode,
+    alerts,
+    pineCode,
+    activeTabId,
+  ]);
+
+  // Guaranteed periodic auto-save of EVERY setting every 10 seconds + on tab unload
+  useEffect(() => {
+    const runPeriodicSave = () => {
+      const payload = latestBuildPayloadRef.current();
+      persistPayloadToLocalStorage(payload);
+      fetch('/api/save-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    };
+
+    const intervalId = window.setInterval(runPeriodicSave, 10000);
+
+    const handleBeforeUnload = () => {
+      const payload = latestBuildPayloadRef.current();
+      persistPayloadToLocalStorage(payload);
+      try {
+        navigator.sendBeacon(
+          '/api/save-state',
+          new Blob([JSON.stringify(payload)], { type: 'application/json' })
+        );
+      } catch {}
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
+
+  // Save all settings, drawings, indicators for each and every symbol to local PC (saved_chart_state.json)
+  const handleSaveAllSettingsLocally = async () => {
+    const payload = buildFullStatePayload();
+    persistPayloadToLocalStorage(payload);
+
+    // 2. Persist to local PC repository file via Vite backend middleware
+    try {
+      const res = await fetch('/api/save-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        setSaveFlashMsg({
+          text: 'Saved all settings, drawings & indicators to saved_chart_state.json! Ready to git push.',
+          success: true,
+        });
+      } else {
+        throw new Error('Server returned ' + res.status);
+      }
+    } catch {
+      // Fallback: direct browser file download
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'saved_chart_state.json';
+      a.click();
+      URL.revokeObjectURL(url);
+
+      setSaveFlashMsg({
+        text: 'Downloaded saved_chart_state.json to your PC! Ready to git push.',
+        success: true,
+      });
+    }
+
+    setTimeout(() => {
+      setSaveFlashMsg(null);
+    }, 4500);
+  };
+
+  // Keyboard Shortcuts Listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      // Ctrl+Shift+S: Take Screenshot & Copy to Clipboard
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key.toLowerCase() === 's' || e.code === 'KeyS')) {
+        e.preventDefault();
+        handleTakeSnapshot();
+        return;
+      }
+
+      // Ctrl+S: Save all settings to local PC for GitHub push
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key.toLowerCase() === 's' || e.code === 'KeyS')) {
+        e.preventDefault();
+        handleSaveAllSettingsLocally();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.altKey && e.key.toLowerCase() === 't') {
+        setActiveDrawingTool('trendline');
+      } else if (e.altKey && e.key.toLowerCase() === 'h') {
+        setActiveDrawingTool('horizontal');
+      } else if (e.altKey && e.key.toLowerCase() === 'f') {
+        setActiveDrawingTool('fibonacci');
+      } else if (e.altKey && e.key.toLowerCase() === 'c') {
+        setActiveDrawingTool('crosshair');
+      } else if (e.key === 'Escape') {
+        setActiveDrawingTool('crosshair');
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        const symList = symbolDrawings[currentSymbol.symbol] || [];
+        if (symList.length > 0) {
+          handleDeleteDrawing(symList[symList.length - 1].id);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentSymbol.symbol, symbolDrawings, symbolSettings, symbolIndicators, paneTimeframes, siteFont, chartLayout, favoriteTools, handleUndo, handleRedo]);
+
+  // Handlers for Paper Trading execution
+  const handleExecutePaperOrder = (order: PaperOrder) => {
+    setPaperOrders((prev) => [order, ...prev]);
+
+    // Check if symbol already has a position
+    const existingIdx = paperPositions.findIndex((p) => p.symbol === order.symbol);
+    const orderCost = (order.price ?? currentSymbol.price) * order.amount;
+
+    if (existingIdx >= 0) {
+      // Modify position
+      setPaperPositions((prev) =>
+        prev.map((p, idx) =>
+          idx === existingIdx
+            ? {
+                ...p,
+                amount: p.amount + order.amount,
+                entryPrice: (p.entryPrice * p.amount + orderCost) / (p.amount + order.amount),
+              }
+            : p
+        )
+      );
+    } else {
+      // Add position
+      const newPos: PaperPosition = {
+        symbol: order.symbol,
+        side: order.side === 'buy' ? 'long' : 'short',
+        amount: order.amount,
+        entryPrice: order.price ?? currentSymbol.price,
+        currentPrice: currentSymbol.price,
+        unrealizedPnL: 0,
+        unrealizedPnLPercent: 0,
+        time: Math.floor(Date.now() / 1000),
+      };
+      setPaperPositions((prev) => [...prev, newPos]);
+    }
+  };
+
+  const handleClosePaperPosition = (symbol: string) => {
+    const pos = paperPositions.find((p) => p.symbol === symbol);
+    if (!pos) return;
+
+    setPaperAccount((prev) => ({
+      ...prev,
+      balance: prev.balance + pos.unrealizedPnL,
+      realizedPnL: prev.realizedPnL + pos.unrealizedPnL,
+    }));
+
+    setPaperPositions((prev) => prev.filter((p) => p.symbol !== symbol));
+    sounds.playOrderFilledSound();
+  };
+
+  const handleResetPaperAccount = () => {
+    setPaperAccount({
+      balance: 100000,
+      equity: 100000,
+      unrealizedPnL: 0,
+      realizedPnL: 0,
+      marginUsed: 0,
+      freeMargin: 100000,
+    });
+    setPaperPositions([]);
+    setPaperOrders([]);
+  };
+
+  // Handlers for indicators
+  const handleToggleIndicator = (ind: IndicatorConfig) => {
+    setIndicatorsForCurrentSymbol((prev) => {
+      const exists = prev.some((i) => i.type === ind.type && i.period === ind.period);
+      if (exists) {
+        const found = prev.find((i) => i.type === ind.type && i.period === ind.period);
+        if (found) recordAction({ type: 'INDICATOR_REMOVE', indicator: found });
+        return prev.filter((i) => !(i.type === ind.type && i.period === ind.period));
+      } else {
+        recordAction({ type: 'INDICATOR_ADD', indicator: ind });
+        return [...prev, ind];
+      }
+    });
+  };
+
+  // Handlers for drawings (keyed & persisted per symbol)
+  const handleAddDrawingForSymbol = (targetSymbol: string, drawing: DrawingElement) => {
+    if (drawingsHidden) setDrawingsHidden(false);
+    const fullDrawing = { ...drawing, extraData: { ...drawing.extraData, symbol: targetSymbol } };
+    setSymbolDrawings((prev) => {
+      const symList = prev[targetSymbol] || [];
+      const updated = {
+        ...prev,
+        [targetSymbol]: [...symList, fullDrawing],
+      };
+      try {
+        localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    recordAction({
+      type: 'DRAWING_ADD',
+      symbol: targetSymbol,
+      drawing: fullDrawing,
+    });
+  };
+
+  const handleUpdateDrawingForSymbol = (targetSymbol: string, drawing: DrawingElement) => {
+    const prevDrawing = (symbolDrawings[targetSymbol] || []).find((d) => d.id === drawing.id);
+    setSymbolDrawings((prev) => {
+      const symList = prev[targetSymbol] || [];
+      const updated = {
+        ...prev,
+        [targetSymbol]: symList.map((d) => (d.id === drawing.id ? drawing : d)),
+      };
+      try {
+        localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    if (prevDrawing) {
+      recordAction({
+        type: 'DRAWING_UPDATE',
+        symbol: targetSymbol,
+        prevDrawing,
+        newDrawing: drawing,
+      });
+    }
+  };
+
+  const handleDeleteDrawingForSymbol = (targetSymbol: string, id: string) => {
+    const drawing = (symbolDrawings[targetSymbol] || []).find((d) => d.id === id);
+    setSymbolDrawings((prev) => {
+      const symList = prev[targetSymbol] || [];
+      const updated = {
+        ...prev,
+        [targetSymbol]: symList.filter((d) => d.id !== id),
+      };
+      try {
+        localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    if (drawing) {
+      recordAction({
+        type: 'DRAWING_DELETE',
+        symbol: targetSymbol,
+        drawing,
+      });
+    }
+  };
+
+  const handleClearAllDrawingsForSymbol = (targetSymbol: string) => {
+    const currentList = symbolDrawings[targetSymbol] || [];
+    if (currentList.length === 0) return;
+    setSymbolDrawings((prev) => {
+      const updated = {
+        ...prev,
+        [targetSymbol]: [],
+      };
+      try {
+        localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+    recordAction({
+      type: 'DRAWING_CLEAR',
+      symbol: targetSymbol,
+      drawings: currentList,
+    });
+  };
+
+  const handleAddDrawing = (drawing: DrawingElement) =>
+    handleAddDrawingForSymbol(currentSymbol.symbol, drawing);
+
+  const handleUpdateDrawing = (drawing: DrawingElement) =>
+    handleUpdateDrawingForSymbol(currentSymbol.symbol, drawing);
+
+  const handleDeleteDrawing = (id: string) =>
+    handleDeleteDrawingForSymbol(currentSymbol.symbol, id);
+
+  const handleClearAllDrawings = () =>
+    handleClearAllDrawingsForSymbol(currentSymbol.symbol);
+
+  // Handler for Pine Script Strategy execution
+  const handleRunStrategy = () => {
+    if (candles.length > 0) {
+      const result = runPineStrategy(pineCode, candles);
+      setStrategyPerformance(result);
+    }
+  };
+
+  // Take Snapshot & Copy to Clipboard function (Ctrl+Shift+S or Camera button)
+  const handleTakeSnapshot = async () => {
+    const target = chartsAreaRef.current;
+    if (!target) return;
+
+    try {
+      setScreenshotLoading(true);
+
+      const canvas = await html2canvas(target, {
+        backgroundColor: isDarkMode ? '#131722' : '#ffffff',
+        scale: Math.max(2, window.devicePixelRatio || 2),
+        logging: false,
+        useCORS: true,
+        allowTaint: true,
+        onclone: (_clonedDoc, element) => {
+          // Clone all live HTML5 canvases into the cloned DOM so full candlestick charts & indicators are visible
+          const origCanvases = target.querySelectorAll('canvas');
+          const clonedCanvases = element.querySelectorAll('canvas');
+          for (let i = 0; i < origCanvases.length; i++) {
+            const orig = origCanvases[i];
+            const cloned = clonedCanvases[i];
+            if (orig && cloned) {
+              cloned.width = orig.width;
+              cloned.height = orig.height;
+              const ctx = cloned.getContext('2d');
+              if (ctx) {
+                try {
+                  ctx.drawImage(orig, 0, 0);
+                } catch {}
+              }
+            }
+          }
+        },
+      });
+
+      canvas.toBlob(async (blob) => {
+        if (blob) {
+          const dataUrl = canvas.toDataURL('image/png');
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': blob }),
+            ]);
+            setScreenshotToast({
+              visible: true,
+              message: 'Chart image copied to clipboard! (Ctrl+V to paste)',
+              dataUrl,
+            });
+            sounds.playOrderFilledSound();
+          } catch (clipErr) {
+            console.warn('Clipboard write permission denied, providing download fallback', clipErr);
+            const link = document.createElement('a');
+            link.download = `TradeScreener_${currentSymbol.symbol}_${timeframe}.png`;
+            link.href = dataUrl;
+            link.click();
+            setScreenshotToast({
+              visible: true,
+              message: 'Screenshot downloaded (Clipboard write was restricted)',
+              dataUrl,
+            });
+          }
+          setTimeout(() => {
+            setScreenshotToast((prev) => (prev ? { ...prev, visible: false } : null));
+          }, 4500);
+        }
+        setScreenshotLoading(false);
+      }, 'image/png');
+    } catch (err) {
+      console.error('Screenshot failed', err);
+      setScreenshotLoading(false);
+      if (chartApiRef.current) {
+        try {
+          const fallbackCanvas = chartApiRef.current.takeScreenshot();
+          fallbackCanvas.toBlob(async (blob) => {
+            if (blob) {
+              const dataUrl = fallbackCanvas.toDataURL('image/png');
+              try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                setScreenshotToast({
+                  visible: true,
+                  message: 'Chart image copied to clipboard! (Ctrl+V to paste)',
+                  dataUrl,
+                });
+                sounds.playOrderFilledSound();
+              } catch {
+                const link = document.createElement('a');
+                link.download = `TradeScreener_${currentSymbol.symbol}_${timeframe}.png`;
+                link.href = dataUrl;
+                link.click();
+              }
+            }
+          });
+        } catch {}
+      }
+    }
+  };
+
+  return (
+    <div className="tv-app-shell">
+      {/* Top Header */}
+      <Header
+        currentSymbol={currentSymbol}
+        onSelectSymbol={handleSelectSymbol}
+        timeframe={timeframe}
+        onSelectTimeframe={handleSelectHeaderTimeframe}
+        chartType={chartType}
+        onSelectChartType={setChartType}
+        activeIndicators={activeIndicators}
+        onToggleIndicator={handleToggleIndicator}
+        isDarkMode={isDarkMode}
+        onToggleTheme={() => setIsDarkMode(!isDarkMode)}
+        onTakeSnapshot={handleTakeSnapshot}
+        onCompareSymbol={(sym, col) => {
+          setComparedSymbol(sym.symbol);
+          setCompareColor(col);
+        }}
+        comparedSymbol={comparedSymbol}
+        onRemoveCompare={() => setComparedSymbol(null)}
+        alerts={alerts}
+        onAddAlert={(a) => setAlerts((prev) => [...prev, a])}
+        onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
+        chartSettings={chartSettings}
+        onUpdateChartSettings={handleUpdateChartSettings}
+        replayState={replayState}
+        onToggleReplay={handleToggleReplay}
+        onStepReplay={handleStepReplay}
+        onPlayReplay={handlePlayReplay}
+        isSettingsOpen={isSettingsOpen}
+        onOpenSettings={handleOpenSettings}
+        onCloseSettings={() => setIsSettingsOpen(false)}
+        settingsInitialTab={settingsInitialTab}
+        isIndicatorsOpen={isIndicatorsOpen}
+        onOpenIndicators={() => setIsIndicatorsOpen(true)}
+        onCloseIndicators={() => setIsIndicatorsOpen(false)}
+        isAlertsOpen={isAlertModalOpen}
+        onOpenAlerts={() => setIsAlertModalOpen(true)}
+        onCloseAlerts={() => setIsAlertModalOpen(false)}
+        alertPrefilledPrice={alertPrefilledPrice}
+        chartLayout={chartLayout}
+        onSelectChartLayout={setChartLayout}
+        canUndo={undoStack.length > 0}
+        canRedo={redoStack.length > 0}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onSaveLocalState={handleSaveAllSettingsLocally}
+      />
+
+      {/* Main Workspace (Drawing Toolbar + Chart Stage + Right Sidebar) */}
+      <div className="tv-workspace">
+        {/* Left Drawing Toolbar */}
+        <DrawingToolbar
+          activeTool={activeDrawingTool}
+          onSelectTool={setActiveDrawingTool}
+          magnetMode={magnetMode}
+          onToggleMagnet={() => setMagnetMode(!magnetMode)}
+          drawingsLocked={drawingsLocked}
+          onToggleLock={() => setDrawingsLocked(!drawingsLocked)}
+          drawingsHidden={drawingsHidden}
+          onToggleHide={() => setDrawingsHidden(!drawingsHidden)}
+          onClearAllDrawings={handleClearAllDrawings}
+          favoriteTools={favoriteTools}
+          onToggleFavorite={handleToggleFavorite}
+        />
+
+        {/* Floating Draggable Favorites Bar */}
+        <FavoritesToolbar
+          favoriteTools={favoriteTools}
+          activeTool={activeDrawingTool}
+          onSelectTool={setActiveDrawingTool}
+          onRemoveFavorite={handleToggleFavorite}
+        />
+
+        {/* Center Stage: Chart & Bottom Panel */}
+        <div className="tv-center-stage">
+          {/* Multi-Symbol Workspace Tabs */}
+          <WorkspaceTabs
+            tabs={tabs}
+            activeTabId={activeTabId}
+            onSelectTab={handleSelectTab}
+            onCloseTab={handleCloseTab}
+            onAddTab={handleAddTab}
+            onTogglePinTab={handleTogglePinTab}
+            onReloadTab={handleReloadTab}
+            reloadingTabId={reloadingTabId}
+          />
+
+          {/* Charts Area (Single or Multi-Grid) for Screenshot & Layout */}
+          <div
+            ref={chartsAreaRef}
+            className="tv-charts-wrapper"
+            style={{
+              flex: 1,
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative',
+              overflow: 'hidden',
+              minHeight: 0,
+              height: '100%',
+              width: '100%',
+            }}
+          >
+            {chartLayout === '1x1' ? (
+            <TradingViewChart
+              key={currentSymbol.symbol}
+              currentSymbol={currentSymbol}
+              timeframe={timeframe}
+              candles={candles}
+              chartType={chartType}
+              activeIndicators={activeIndicators}
+              activeDrawingTool={activeDrawingTool}
+              drawings={currentDrawings}
+              onAddDrawing={handleAddDrawing}
+              onUpdateDrawing={handleUpdateDrawing}
+              onDeleteDrawing={handleDeleteDrawing}
+              drawingsHidden={drawingsHidden}
+              drawingsLocked={drawingsLocked}
+              isDarkMode={isDarkMode}
+              chartSettings={chartSettings}
+              onUpdateChartSettings={handleUpdateChartSettings}
+              compareCandles={compareCandles}
+              compareSymbolName={comparedSymbol}
+              compareColor={compareColor}
+              onChartReady={(api) => {
+                chartApiRef.current = api;
+              }}
+              onResetTool={() => setActiveDrawingTool('crosshair')}
+              onToggleTheme={() => setIsDarkMode((prev) => !prev)}
+              onOpenSettings={handleOpenSettings}
+              onOpenAlertModal={(price) => {
+                setAlertPrefilledPrice(price);
+                setIsAlertModalOpen(true);
+              }}
+              onOpenIndicatorsModal={() => setIsIndicatorsOpen(true)}
+              onPlaceTrade={handlePlaceTrade}
+              onToggleHideDrawings={() => setDrawingsHidden((prev) => !prev)}
+              onToggleLockDrawings={() => setDrawingsLocked((prev) => !prev)}
+              onClearAllDrawings={handleClearAllDrawings}
+              onClearAllIndicators={() => setIndicatorsForCurrentSymbol([])}
+              onBringToFront={(id) => handleReorderDrawing(id, 'front')}
+              onSendToBack={(id) => handleReorderDrawing(id, 'back')}
+              onConfigureIndicator={handleConfigureIndicator}
+              onToggleIndicatorVisibility={handleToggleIndicatorVisibility}
+              onRemoveIndicator={handleRemoveIndicator}
+              onOpenSymbolSearch={() => handleOpenPaneSymbolSearch(0)}
+              magnetMode={magnetMode}
+              bidPrice={bids[0]?.price}
+              askPrice={asks[0]?.price}
+              onExecutePaperOrder={handleExecutePaperOrder}
+              onOpenDrawingSettings={(d) => setEditingDrawing(d)}
+            />
+          ) : (
+            <div className={`tv-layout-grid tv-layout-grid-${chartLayout}`}>
+              {Array.from({ length: chartLayout === '2x2' ? 4 : 2 }).map((_, idx) => {
+                const paneSymbol = layoutPaneSymbols[idx] || COMPREHENSIVE_SYMBOLS[idx] || currentSymbol;
+                const paneTf = paneTimeframes[idx] || (idx === 1 ? '1h' : idx === 2 ? '15m' : idx === 3 ? '5m' : timeframe);
+                const paneCandles = candlesCache[`${paneSymbol.symbol}_${paneTf}`] || [];
+                const isActivePane = activePaneIndex === idx;
+
+                return (
+                  <div
+                    key={`tv-layout-pane-slot-${idx}`}
+                    className={`tv-layout-pane ${isActivePane ? 'active' : ''}`}
+                    onPointerDownCapture={() => {
+                      if (activePaneIndex !== idx) {
+                        handleSelectPane(idx, paneSymbol);
+                      }
+                    }}
+                    onClick={() => {
+                      handleSelectPane(idx, paneSymbol);
+                    }}
+                  >
+                    {/* Floating Pane Header with Symbol Selector and Timeframe Switcher */}
+                    <div className="tv-pane-header">
+                      <button
+                        className="tv-pane-symbol-pill"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenPaneSymbolSearch(idx);
+                        }}
+                        title={`Change symbol for this chart (${paneSymbol.symbol})`}
+                      >
+                        <Search size={11} />
+                        <span style={{ fontWeight: 700 }}>{paneSymbol.symbol}</span>
+                        <ChevronDown size={10} style={{ opacity: 0.7 }} />
+                      </button>
+
+                      {/* Independent Pane Timeframe Selector */}
+                      <div className="tv-pane-timeframes">
+                        {(['1m', '5m', '15m', '1h', '4h', '1D', '1W'] as Timeframe[]).map((tf) => {
+                          const isTfActive = paneTf === tf;
+                          return (
+                            <button
+                              key={tf}
+                              className={`tv-pane-tf-btn ${isTfActive ? 'active' : ''}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSelectPaneTimeframe(idx, tf);
+                              }}
+                              title={`Set chart to ${tf}`}
+                            >
+                              {tf}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {isActivePane && <span className="tv-pane-active-badge">ACTIVE</span>}
+                    </div>
+
+                    {paneCandles.length > 0 ? (
+                      <TradingViewChart
+                        key={`pane-chart-${idx}-${paneSymbol.symbol}`}
+                        currentSymbol={paneSymbol}
+                        timeframe={paneTf}
+                        candles={paneCandles}
+                        chartType={chartType}
+                        activeIndicators={activeIndicators}
+                        activeDrawingTool={activeDrawingTool}
+                        drawings={symbolDrawings[paneSymbol.symbol] || []}
+                        onAddDrawing={(d) => handleAddDrawingForSymbol(paneSymbol.symbol, d)}
+                        onUpdateDrawing={(d) => handleUpdateDrawingForSymbol(paneSymbol.symbol, d)}
+                        onDeleteDrawing={(id) => handleDeleteDrawingForSymbol(paneSymbol.symbol, id)}
+                        drawingsHidden={drawingsHidden}
+                        drawingsLocked={drawingsLocked}
+                        isDarkMode={isDarkMode}
+                        chartSettings={{
+                          ...(symbolSettings[paneSymbol.symbol] || DEFAULT_CHART_SETTINGS),
+                          timezone: currentTimezone,
+                        }}
+                        onUpdateChartSettings={(s) => {
+                          setSymbolSettings((prev) => {
+                            const updated = { ...prev, [paneSymbol.symbol]: s };
+                            try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated)); } catch {}
+                            return updated;
+                          });
+                        }}
+                        onResetTool={() => setActiveDrawingTool('crosshair')}
+                        onToggleTheme={() => setIsDarkMode((prev) => !prev)}
+                        onOpenSettings={handleOpenSettings}
+                        onOpenAlertModal={(price) => {
+                          setAlertPrefilledPrice(price);
+                          setIsAlertModalOpen(true);
+                        }}
+                        onOpenIndicatorsModal={() => setIsIndicatorsOpen(true)}
+                        onPlaceTrade={handlePlaceTrade}
+                        onToggleHideDrawings={() => setDrawingsHidden((prev) => !prev)}
+                        onToggleLockDrawings={() => setDrawingsLocked((prev) => !prev)}
+                        onClearAllDrawings={() => handleClearAllDrawingsForSymbol(paneSymbol.symbol)}
+                        onClearAllIndicators={() => setIndicatorsForCurrentSymbol([])}
+                        onConfigureIndicator={handleConfigureIndicator}
+                        onToggleIndicatorVisibility={handleToggleIndicatorVisibility}
+                        onRemoveIndicator={handleRemoveIndicator}
+                        onOpenSymbolSearch={() => handleOpenPaneSymbolSearch(idx)}
+                        magnetMode={isActivePane ? magnetMode : false}
+                        bidPrice={
+                          paneSymbol.symbol === currentSymbol.symbol && bids[0]?.price
+                            ? bids[0].price
+                            : getSymbolBidAsk(paneSymbol).bid
+                        }
+                        askPrice={
+                          paneSymbol.symbol === currentSymbol.symbol && asks[0]?.price
+                            ? asks[0].price
+                            : getSymbolBidAsk(paneSymbol).ask
+                        }
+                        onExecutePaperOrder={handleExecutePaperOrder}
+                        onOpenDrawingSettings={(d) => setEditingDrawing(d)}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          height: '100%',
+                          color: 'var(--tv-text-secondary)',
+                          fontSize: 13,
+                        }}
+                      >
+                        Loading {paneSymbol.symbol} ({paneTf})...
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          </div>
+
+          {/* Bottom Panel (Pine Script / Strategy Tester / Paper Trading / Screener) */}
+          <BottomPanel
+            pineCode={pineCode}
+            onChangePineCode={setPineCode}
+            onRunStrategy={handleRunStrategy}
+            strategyPerformance={strategyPerformance}
+            onSelectSymbol={handleSelectSymbol}
+            paperAccount={paperAccount}
+            paperPositions={paperPositions}
+            paperOrders={paperOrders}
+            onClosePosition={handleClosePaperPosition}
+            onResetAccount={handleResetPaperAccount}
+            chartSettings={chartSettings}
+            onUpdateChartSettings={handleUpdateChartSettings}
+            activeDateRange={activeDateRange}
+            onSelectDateRange={handleSelectDateRange}
+            onResetScale={handleResetScale}
+          />
+        </div>
+
+        {/* Right Sidebar (Watchlist, DOM, Trades, Alerts, Technicals, Calendar, Details, News) */}
+        <RightSidebar
+          currentSymbol={currentSymbol}
+          onSelectSymbol={handleSelectSymbol}
+          bids={bids}
+          asks={asks}
+          trades={trades}
+          candles={candles}
+          alerts={alerts}
+          onOpenAlertsModal={() => setIsAlertModalOpen(true)}
+          onExecuteOrder={handleExecutePaperOrder}
+        />
+      </div>
+
+      {/* Floating Alerts Modal */}
+      <AlertsModal
+        isOpen={isAlertModalOpen}
+        onClose={() => setIsAlertModalOpen(false)}
+        currentSymbol={currentSymbol}
+        alerts={alerts}
+        onAddAlert={(a) => setAlerts((prev) => [...prev, a])}
+        onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
+        prefilledPrice={alertPrefilledPrice}
+      />
+
+      {/* Indicator Inputs & Style Settings Modal */}
+      <IndicatorSettingsModal
+        isOpen={isIndicatorSettingsOpen}
+        onClose={() => setIsIndicatorSettingsOpen(false)}
+        indicator={selectedIndicatorForConfig}
+        onSave={handleSaveIndicatorSettings}
+      />
+
+      {/* Vector Drawing Tool Settings Modal */}
+      <DrawingSettingsModal
+        isOpen={editingDrawing !== null}
+        onClose={() => setEditingDrawing(null)}
+        drawing={editingDrawing}
+        onUpdateDrawing={handleUpdateDrawing}
+        onDeleteDrawing={handleDeleteDrawing}
+        onCloneDrawing={handleCloneDrawing}
+      />
+
+      {/* Pane Symbol Search Modal */}
+      <SymbolSearchModal
+        isOpen={isPaneSearchOpen}
+        onClose={() => {
+          setIsPaneSearchOpen(false);
+          setSearchTargetPaneIdx(null);
+        }}
+        onSelectSymbol={handleSelectPaneSymbol}
+        currentSymbol={
+          searchTargetPaneIdx !== null && layoutPaneSymbols[searchTargetPaneIdx]
+            ? layoutPaneSymbols[searchTargetPaneIdx]
+            : currentSymbol
+        }
+      />
+
+      {/* Save Flash Toast Notification */}
+      {saveFlashMsg && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 54,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: saveFlashMsg.success ? '#089981' : '#f23645',
+            color: '#ffffff',
+            padding: '8px 20px',
+            borderRadius: 6,
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.45)',
+            zIndex: 9999,
+            fontWeight: 600,
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+          }}
+        >
+          <Check size={16} strokeWidth={2.5} />
+          <span>{saveFlashMsg.text}</span>
+        </div>
+      )}
+
+      {/* Screenshot Toast Notification */}
+      {screenshotToast && screenshotToast.visible && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 60,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: isDarkMode ? '#1e222d' : '#ffffff',
+            color: isDarkMode ? '#d1d4dc' : '#131722',
+            padding: '10px 16px',
+            borderRadius: 8,
+            boxShadow: '0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.12)',
+            zIndex: 10000,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            minWidth: 320,
+            maxWidth: 480,
+          }}
+        >
+          {screenshotToast.dataUrl && (
+            <img
+              src={screenshotToast.dataUrl}
+              alt="Screenshot Preview"
+              style={{
+                width: 48,
+                height: 32,
+                objectFit: 'cover',
+                borderRadius: 4,
+                border: '1px solid rgba(255, 255, 255, 0.15)',
+                backgroundColor: isDarkMode ? '#131722' : '#f0f3fa',
+              }}
+            />
+          )}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontWeight: 600,
+                fontSize: 13,
+                color: isDarkMode ? '#f0f3fa' : '#131722',
+              }}
+            >
+              <Check size={16} color="#089981" strokeWidth={2.5} />
+              <span>Copied to Clipboard</span>
+            </div>
+            <div style={{ fontSize: 11, color: isDarkMode ? '#787b86' : '#5d606b' }}>
+              {screenshotToast.message}
+            </div>
+          </div>
+          {screenshotToast.dataUrl && (
+            <button
+              onClick={() => {
+                const link = document.createElement('a');
+                link.download = `TradeScreener_${currentSymbol.symbol}_${timeframe}.png`;
+                link.href = screenshotToast.dataUrl!;
+                link.click();
+              }}
+              style={{
+                background: 'rgba(41, 98, 255, 0.12)',
+                border: '1px solid rgba(41, 98, 255, 0.3)',
+                color: '#2962ff',
+                padding: '4px 10px',
+                borderRadius: 4,
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+              title="Download image file"
+            >
+              Save
+            </button>
+          )}
+          <button
+            onClick={() => setScreenshotToast((prev) => (prev ? { ...prev, visible: false } : null))}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: isDarkMode ? '#787b86' : '#5d606b',
+              cursor: 'pointer',
+              padding: 2,
+              display: 'flex',
+              alignItems: 'center',
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {/* Screenshot Loading Indicator */}
+      {screenshotLoading && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 60,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: isDarkMode ? '#1e222d' : '#ffffff',
+            color: isDarkMode ? '#d1d4dc' : '#131722',
+            padding: '8px 16px',
+            borderRadius: 6,
+            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
+            zIndex: 10000,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            fontSize: 12,
+            fontWeight: 600,
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+          }}
+        >
+          <Camera size={14} />
+          <span>Capturing chart screenshot...</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
