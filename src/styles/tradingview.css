@@ -1573,7 +1573,9 @@ body {
   z-index: 1;
 }
 
-.tv-mobile-bottom-nav {
+.tv-mobile-bottom-nav,
+.tv-mobile-chart-bar,
+.tv-mobile-sheet-backdrop {
   display: none;
 }
 
@@ -1620,26 +1622,132 @@ body {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  .tv-header {
+  .tv-mobile-chart-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     height: 44px;
-    padding: 0 6px;
-    gap: 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-  }
-  .tv-header::-webkit-scrollbar {
-    display: none;
-  }
-
-  .tv-header-left,
-  .tv-header-center,
-  .tv-header-right {
+    padding: 0 8px;
+    background-color: var(--tv-bg-secondary);
+    border-top: 1px solid var(--tv-border);
     flex-shrink: 0;
-    gap: 4px;
+    z-index: 140;
   }
 
+  .tv-mobile-bar-symbol {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--tv-border);
+    background-color: var(--tv-bg-tertiary);
+    color: var(--tv-text-primary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .tv-mobile-bar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 30px;
+    min-width: 32px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--tv-text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .tv-mobile-bar-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .tv-mobile-bar-btn.active {
+    background-color: rgba(41, 98, 255, 0.16);
+    color: var(--tv-accent);
+  }
+
+  .tv-mobile-sheet-backdrop {
+    display: flex;
+    align-items: flex-end;
+    position: fixed;
+    inset: 0;
+    bottom: 94px;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 145;
+  }
+
+  .tv-mobile-sheet {
+    width: 100%;
+    background-color: var(--tv-bg-secondary);
+    border-top: 1px solid var(--tv-border);
+    border-radius: 14px 14px 0 0;
+    padding: 12px 14px 16px;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .tv-mobile-sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--tv-text-primary);
+    margin-bottom: 10px;
+  }
+
+  .tv-mobile-sheet-header button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 6px;
+    background: var(--tv-bg-tertiary);
+    color: var(--tv-text-secondary);
+    cursor: pointer;
+  }
+
+  .tv-mobile-tf-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .tv-mobile-tf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid var(--tv-border);
+    background-color: var(--tv-bg-tertiary);
+    color: var(--tv-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tv-mobile-tf-btn.active {
+    border-color: var(--tv-accent);
+    background-color: rgba(41, 98, 255, 0.18);
+    color: var(--tv-accent);
+  }
+
+  .tv-header,
   .tv-brand-title,
   .tv-tabs-bar,
   .tv-favorites-toolbar,
@@ -1657,8 +1765,8 @@ body {
     display: flex !important;
     position: fixed;
     left: 0;
-    top: 44px;
-    bottom: 50px;
+    top: 0;
+    bottom: 94px;
     width: 44px;
     padding: 6px 3px;
     overflow-y: auto;
@@ -1677,7 +1785,7 @@ body {
   .tv-app-shell.mobile-watchlist-open .tv-sidebar {
     display: flex !important;
     position: fixed !important;
-    top: 44px;
+    top: 0;
     left: 0;
     right: 0;
     bottom: 50px;
@@ -1688,12 +1796,19 @@ body {
   .tv-chart-legend {
     top: 6px;
     left: 8px;
-    max-width: calc(100% - 66px);
-    font-size: 11px;
+    max-width: calc(100% - 72px);
+    font-size: 10px;
+    gap: 2px;
   }
 
   .tv-legend-symbol {
     font-size: 12px;
+  }
+
+  .tv-legend-ohlc {
+    font-size: 10px;
+    gap: 5px;
+    flex-wrap: wrap;
   }
 
   .tv-modal,

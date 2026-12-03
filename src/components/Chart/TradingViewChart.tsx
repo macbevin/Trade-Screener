@@ -295,7 +295,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const lastFullDatasetKeyRef = useRef<string>('');
   const prevCandlesLengthRef = useRef<number>(0);
   const [sessionHighLow, setSessionHighLow] = useState<{ high: number; low: number } | null>(null);
-  const [isIndicatorsCollapsed, setIsIndicatorsCollapsed] = useState(false);
+  const [isMobileView, setIsMobileView] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
+  useEffect(() => {
+    const onResize = () => setIsMobileView(window.innerWidth <= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const [isIndicatorsCollapsed, setIsIndicatorsCollapsed] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
 
   // Sub-indicator panes state (supports multiple sub-panes: RSI, MACD, CCI, etc.)
   const subIndicators = activeIndicators.filter((ind) => ind.pane === 'sub');
@@ -362,7 +372,9 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const effectiveDigits = getEffectivePrecision(currentSymbol, chartSettings.precision, currentSymbol.price, candles);
 
   // Quick Trade Floating Widget State
-  const [isQuickTradeOpen, setIsQuickTradeOpen] = useState(true);
+  const [isQuickTradeOpen, setIsQuickTradeOpen] = useState<boolean>(() =>
+    typeof window === 'undefined' ? true : window.innerWidth > 768
+  );
   const [quickTradeQty, setQuickTradeQty] = useState<number>(() =>
     currentSymbol.category === 'crypto' || currentSymbol.category === 'perps' ? 0.1 : 1
   );
@@ -1434,6 +1446,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         showIndScaleLabels &&
         ind.showPriceScaleLabel !== false &&
         ind.showLabelsOnPriceScale !== false;
+      const showAxisTitle = !isMobileView && isIndLabelVisible;
       const isIndPriceLineVisible = ind.showPriceLine ?? false;
       const lwWidth = (ind.lineWidth as any) || 2;
       const lwStyle = toLwStyle(ind.lineStyle);
@@ -1443,7 +1456,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           color: ind.color,
           lineWidth: lwWidth,
           lineStyle: lwStyle,
-          title: isIndLabelVisible ? `SMA ${ind.period}` : '',
+          title: showAxisTitle ? `SMA ${ind.period}` : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
         });
@@ -1455,7 +1468,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           color: ind.color,
           lineWidth: lwWidth,
           lineStyle: lwStyle,
-          title: isIndLabelVisible ? `EMA ${ind.period}` : '',
+          title: showAxisTitle ? `EMA ${ind.period}` : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
         });
@@ -1467,7 +1480,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           color: ind.color,
           lineWidth: lwWidth,
           lineStyle: lwStyle,
-          title: isIndLabelVisible ? `WMA ${ind.period}` : '',
+          title: showAxisTitle ? `WMA ${ind.period}` : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
         });
@@ -1479,7 +1492,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           color: ind.color,
           lineWidth: lwWidth,
           lineStyle: lwStyle,
-          title: isIndLabelVisible ? `${ind.type} ${ind.period ?? 9}` : '',
+          title: showAxisTitle ? `${ind.type} ${ind.period ?? 9}` : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
         });
@@ -1503,8 +1516,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             color: line.color,
             lineWidth: (line.lineWidth as any) || 2,
             lineStyle: toLwStyle(line.lineStyle),
-            title: isIndLabelVisible ? `${line.kind} ${line.period}` : '',
-            lastValueVisible: isIndLabelVisible,
+            title: showAxisTitle ? `${line.kind} ${line.period}` : '',
+            lastValueVisible: !isMobileView && isIndLabelVisible,
             priceLineVisible: isIndPriceLineVisible,
           });
           const data =
@@ -1700,7 +1713,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         indicatorSeriesMap.current.set(ind.id, [convSeries, baseSeries, spanASeries, spanBSeries]);
       }
     });
-  }, [activeIndicators, candles, timeframe, chartSettings.showIndicatorLastValueLabels]);
+  }, [activeIndicators, candles, timeframe, chartSettings.showIndicatorLastValueLabels, isMobileView]);
 
   // Helper to convert drawing Point to Screen coordinates
   const toScreenPoint = (p: Point): { x: number; y: number } => {

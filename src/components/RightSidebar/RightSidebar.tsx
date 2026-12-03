@@ -206,7 +206,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       {/* Main Tab View */}
       <div className="tv-sidebar-content">
         {activeTab === 'watchlist' && (
-          <Watchlist currentSymbol={currentSymbol} onSelectSymbol={onSelectSymbol} />
+          <Watchlist
+            currentSymbol={currentSymbol}
+            onSelectSymbol={(sym) => {
+              onSelectSymbol(sym);
+              if (mobileOpen) onCloseMobile?.();
+            }}
+          />
         )}
 
         {activeTab === 'orderbook' && (

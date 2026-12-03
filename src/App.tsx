@@ -40,7 +40,7 @@ import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
 import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
-import { Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings, Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
 
@@ -55,6 +55,8 @@ export const SITE_FONT_MAP: Record<string, string> = {
 
 export function App() {
   const [mobileTab, setMobileTab] = useState<'chart' | 'watchlist' | 'draw'>('chart');
+  const [isSymbolSearchOpen, setIsSymbolSearchOpen] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState<'none' | 'timeframe' | 'chartType' | 'more'>('none');
 
   // Workspace Multi-Symbol Tabs
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
@@ -2030,6 +2032,9 @@ export function App() {
         isAlertsOpen={isAlertModalOpen}
         onOpenAlerts={() => setIsAlertModalOpen(true)}
         onCloseAlerts={() => setIsAlertModalOpen(false)}
+        isSearchOpen={isSymbolSearchOpen}
+        onOpenSearch={() => setIsSymbolSearchOpen(true)}
+        onCloseSearch={() => setIsSymbolSearchOpen(false)}
         alertPrefilledPrice={alertPrefilledPrice}
         chartLayout={chartLayout}
         onSelectChartLayout={setChartLayout}
@@ -2319,6 +2324,197 @@ export function App() {
           onCloseMobile={() => setMobileTab('chart')}
         />
       </div>
+
+      {/* TradingView-style Mobile Bottom Sheet Popups (<= 768px) */}
+      {mobileSheet !== 'none' && (
+        <div
+          className="tv-mobile-sheet-backdrop"
+          onClick={() => setMobileSheet('none')}
+        >
+          <div className="tv-mobile-sheet" onClick={(e) => e.stopPropagation()}>
+            {mobileSheet === 'timeframe' && (
+              <>
+                <div className="tv-mobile-sheet-header">
+                  <span>Interval</span>
+                  <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
+                </div>
+                <div className="tv-mobile-tf-grid">
+                  {(['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'] as Timeframe[]).map((tf) => (
+                    <button
+                      key={tf}
+                      className={`tv-mobile-tf-btn ${timeframe === tf ? 'active' : ''}`}
+                      onClick={() => {
+                        handleSelectHeaderTimeframe(tf);
+                        setMobileSheet('none');
+                      }}
+                    >
+                      {tf}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {mobileSheet === 'chartType' && (
+              <>
+                <div className="tv-mobile-sheet-header">
+                  <span>Chart Type</span>
+                  <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
+                </div>
+                <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                  {(
+                    [
+                      { id: 'candles', label: 'Candles' },
+                      { id: 'hollow', label: 'Hollow Candles' },
+                      { id: 'bars', label: 'Bars' },
+                      { id: 'line', label: 'Line' },
+                      { id: 'area', label: 'Area' },
+                      { id: 'heikin_ashi', label: 'Heikin Ashi' },
+                    ] as { id: ChartType; label: string }[]
+                  ).map((ct) => (
+                    <button
+                      key={ct.id}
+                      className={`tv-mobile-tf-btn ${chartType === ct.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setChartType(ct.id);
+                        setMobileSheet('none');
+                      }}
+                    >
+                      {ct.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {mobileSheet === 'more' && (
+              <>
+                <div className="tv-mobile-sheet-header">
+                  <span>Chart Actions</span>
+                  <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
+                </div>
+                <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                  <button
+                    className="tv-mobile-tf-btn"
+                    onClick={() => {
+                      setIsDarkMode(!isDarkMode);
+                      setMobileSheet('none');
+                    }}
+                  >
+                    {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
+                    <span>{isDarkMode ? 'Light Theme' : 'Dark Theme'}</span>
+                  </button>
+                  <button
+                    className="tv-mobile-tf-btn"
+                    onClick={() => {
+                      setMobileSheet('none');
+                      handleTakeSnapshot();
+                    }}
+                  >
+                    <Camera size={14} />
+                    <span>Snapshot</span>
+                  </button>
+                  <button
+                    className="tv-mobile-tf-btn"
+                    onClick={() => {
+                      setMobileSheet('none');
+                      setIsAlertModalOpen(true);
+                    }}
+                  >
+                    <Bell size={14} />
+                    <span>Add Alert</span>
+                  </button>
+                  <button
+                    className="tv-mobile-tf-btn"
+                    onClick={() => {
+                      setMobileSheet('none');
+                      handleOpenSettings();
+                    }}
+                  >
+                    <Settings size={14} />
+                    <span>Chart Settings</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TradingView Android-style Mobile Chart Bottom Toolbar (<= 768px) */}
+      {mobileTab !== 'watchlist' && (
+        <div className="tv-mobile-chart-bar" aria-label="Mobile Chart Toolbar">
+          <button
+            className="tv-mobile-bar-symbol"
+            onClick={() => {
+              setMobileSheet('none');
+              setIsSymbolSearchOpen(true);
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                backgroundColor: currentSymbol.change24h >= 0 ? '#089981' : '#f23645',
+                flexShrink: 0,
+              }}
+            />
+            <span>{currentSymbol.symbol}</span>
+            <ChevronDown size={13} color="var(--tv-text-secondary)" />
+          </button>
+
+          <button
+            className={`tv-mobile-bar-btn ${mobileSheet === 'timeframe' ? 'active' : ''}`}
+            onClick={() => setMobileSheet((prev) => (prev === 'timeframe' ? 'none' : 'timeframe'))}
+          >
+            <span>{timeframe}</span>
+            <ChevronDown size={11} />
+          </button>
+
+          <button
+            className={`tv-mobile-bar-btn ${mobileSheet === 'chartType' ? 'active' : ''}`}
+            onClick={() => setMobileSheet((prev) => (prev === 'chartType' ? 'none' : 'chartType'))}
+            title="Chart Type"
+          >
+            <CandlestickChart size={16} />
+          </button>
+
+          <div style={{ flex: 1 }} />
+
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            title="Undo"
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            title="Redo"
+          >
+            <Redo2 size={15} />
+          </button>
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={() => {
+              setMobileSheet('none');
+              setIsAlertModalOpen(true);
+            }}
+            title="Alerts"
+          >
+            <Bell size={15} />
+          </button>
+          <button
+            className={`tv-mobile-bar-btn ${mobileSheet === 'more' ? 'active' : ''}`}
+            onClick={() => setMobileSheet((prev) => (prev === 'more' ? 'none' : 'more'))}
+            title="More"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+        </div>
+      )}
 
       {/* TradingView-style Mobile Bottom Navigation Bar (<= 768px) */}
       <nav className="tv-mobile-bottom-nav" aria-label="Mobile Navigation">

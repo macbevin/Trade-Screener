@@ -70,6 +70,9 @@ interface HeaderProps {
   isAlertsOpen?: boolean;
   onOpenAlerts?: () => void;
   onCloseAlerts?: () => void;
+  isSearchOpen?: boolean;
+  onOpenSearch?: () => void;
+  onCloseSearch?: () => void;
   alertPrefilledPrice?: number;
   settingsInitialTab?: 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading';
   chartLayout?: '1x1' | '2x1' | '1x2' | '2x2';
@@ -116,6 +119,9 @@ export const Header: React.FC<HeaderProps> = ({
   isAlertsOpen,
   onOpenAlerts,
   onCloseAlerts,
+  isSearchOpen: controlledSearchOpen,
+  onOpenSearch,
+  onCloseSearch,
   alertPrefilledPrice,
   settingsInitialTab,
   chartLayout = '1x1',
@@ -126,7 +132,13 @@ export const Header: React.FC<HeaderProps> = ({
   onRedo,
   onSaveLocalState,
 }) => {
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [internalSearchOpen, setInternalSearchOpen] = useState(false);
+  const isSearchOpen = controlledSearchOpen !== undefined ? controlledSearchOpen : internalSearchOpen;
+  const setIsSearchOpen = (open: boolean) => {
+    setInternalSearchOpen(open);
+    if (open) onOpenSearch?.();
+    else onCloseSearch?.();
+  };
   const [internalIndicatorsOpen, setInternalIndicatorsOpen] = useState(false);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [internalAlertsOpen, setInternalAlertsOpen] = useState(false);
