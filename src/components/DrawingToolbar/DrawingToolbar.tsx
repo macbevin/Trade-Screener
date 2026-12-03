@@ -32,6 +32,7 @@ import {
   Activity,
   Bookmark,
   Star,
+  X,
 } from 'lucide-react';
 import { DrawingTool } from '../../types';
 
@@ -47,6 +48,8 @@ interface DrawingToolbarProps {
   onClearAllDrawings: () => void;
   favoriteTools: DrawingTool[];
   onToggleFavorite: (tool: DrawingTool) => void;
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 interface ToolGroupItem {
@@ -132,6 +135,8 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   onClearAllDrawings,
   favoriteTools,
   onToggleFavorite,
+  isMobileOpen = false,
+  onCloseMobile,
 }) => {
   const [openFlyout, setOpenFlyout] = useState<string | null>(null);
   const toolbarRef = useRef<HTMLElement | null>(null);
@@ -278,8 +283,104 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
     );
   };
 
+  const MOBILE_GROUPS: { title: string; items: ToolGroupItem[] }[] = [
+    { title: 'Trend Lines', items: LINE_TOOLS },
+    { title: 'Fib & Gann', items: FIB_TOOLS },
+    { title: 'Shapes & Brush', items: SHAPE_TOOLS },
+    { title: 'Annotations', items: TEXT_TOOLS },
+    { title: 'Forecast & Measure', items: PREDICTION_TOOLS },
+    { title: 'Patterns', items: PATTERN_TOOLS },
+  ];
+
   return (
-    <aside ref={toolbarRef} className="tv-drawing-toolbar">
+    <>
+      {isMobileOpen && (
+        <div
+          className="tv-mobile-draw-sheet-backdrop"
+          onClick={() => onCloseMobile?.()}
+        >
+          <div className="tv-mobile-draw-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="tv-mobile-sheet-header">
+              <span>Drawing tools</span>
+              <button onClick={() => onCloseMobile?.()} title="Close">
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Quick Actions Row */}
+            <div className="tv-mobile-draw-actions">
+              <button
+                className={`tv-mobile-draw-action-btn ${activeTool === 'crosshair' ? 'active' : ''}`}
+                onClick={() => { onSelectTool('crosshair'); onCloseMobile?.(); }}
+              >
+                <Crosshair size={15} />
+                <span>Crosshair</span>
+              </button>
+              <button
+                className={`tv-mobile-draw-action-btn ${activeTool === 'eraser' ? 'active' : ''}`}
+                onClick={() => { onSelectTool('eraser'); onCloseMobile?.(); }}
+              >
+                <Eraser size={15} />
+                <span>Eraser</span>
+              </button>
+              <button
+                className={`tv-mobile-draw-action-btn ${magnetMode ? 'active' : ''}`}
+                onClick={onToggleMagnet}
+              >
+                <Magnet size={15} color={magnetMode ? '#00e676' : undefined} />
+                <span>Magnet</span>
+              </button>
+              <button
+                className={`tv-mobile-draw-action-btn ${drawingsLocked ? 'active' : ''}`}
+                onClick={onToggleLock}
+              >
+                {drawingsLocked ? <Lock size={15} color="#ffb703" /> : <Unlock size={15} />}
+                <span>{drawingsLocked ? 'Locked' : 'Lock'}</span>
+              </button>
+              <button
+                className={`tv-mobile-draw-action-btn ${drawingsHidden ? 'active' : ''}`}
+                onClick={onToggleHide}
+              >
+                {drawingsHidden ? <EyeOff size={15} color="#f23645" /> : <Eye size={15} />}
+                <span>{drawingsHidden ? 'Hidden' : 'Hide'}</span>
+              </button>
+              <button
+                className="tv-mobile-draw-action-btn danger"
+                onClick={() => { onClearAllDrawings(); onCloseMobile?.(); }}
+              >
+                <Trash2 size={15} />
+                <span>Clear</span>
+              </button>
+            </div>
+
+            {/* Categorized Drawing Tools */}
+            <div className="tv-mobile-draw-scroll">
+              {MOBILE_GROUPS.map((grp) => (
+                <div key={grp.title} className="tv-mobile-draw-section">
+                  <div className="tv-mobile-draw-section-title">{grp.title}</div>
+                  <div className="tv-mobile-draw-grid">
+                    {grp.items.map((item) => (
+                      <button
+                        key={item.id}
+                        className={`tv-mobile-draw-item ${activeTool === item.id ? 'active' : ''}`}
+                        onClick={() => {
+                          onSelectTool(item.id);
+                          onCloseMobile?.();
+                        }}
+                      >
+                        {item.icon}
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <aside ref={toolbarRef} className="tv-drawing-toolbar">
       {/* 1. Cursor Tools */}
       {renderGroupButton('cursor', <Crosshair size={18} />, CURSOR_TOOLS)}
 
@@ -350,5 +451,6 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
         <Trash2 size={18} />
       </button>
     </aside>
+    </>
   );
 };

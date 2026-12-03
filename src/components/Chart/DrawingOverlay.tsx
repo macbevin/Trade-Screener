@@ -689,7 +689,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
   // Window-level dragging for line body & endpoint handles
   const startDrag = (
-    e: React.MouseEvent,
+    e: React.PointerEvent | React.MouseEvent,
     drawing: DrawingElement,
     mode: string
   ) => {
@@ -1220,7 +1220,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1232,7 +1232,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
@@ -1252,7 +1252,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   r={16}
                   fill="transparent"
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p1.x}
@@ -1262,7 +1262,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
@@ -1270,7 +1270,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   r={16}
                   fill="transparent"
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
                 <circle
                   cx={p2.x}
@@ -1280,7 +1280,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -1320,7 +1320,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1332,7 +1332,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
@@ -1342,7 +1342,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   r={16}
                   fill="transparent"
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p1.x}
@@ -1352,7 +1352,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
@@ -1360,7 +1360,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   r={16}
                   fill="transparent"
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
                 <circle
                   cx={p2.x}
@@ -1370,7 +1370,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -1394,7 +1394,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1406,7 +1406,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <circle
@@ -1417,7 +1417,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="var(--tv-accent)"
                 strokeWidth={2}
                 style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                onPointerDown={(e) => startDrag(e, d, 'handle_0')}
               />
             )}
             {d.points[0].price !== undefined && (
@@ -1467,7 +1467,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1479,7 +1479,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <circle
@@ -1490,7 +1490,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="var(--tv-accent)"
                 strokeWidth={2}
                 style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                onPointerDown={(e) => startDrag(e, d, 'handle_0')}
               />
             )}
           </g>
@@ -1500,10 +1500,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'cross_line': {
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <line x1={0} y1={p1.y} x2={3000} y2={p1.y} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
-            <line x1={p1.x} y1={0} x2={p1.x} y2={2000} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <line x1={0} y1={p1.y} x2={3000} y2={p1.y} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <line x1={p1.x} y1={0} x2={p1.x} y2={2000} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {isSelected && (
-              <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
+              <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             )}
           </g>
         );
@@ -1516,15 +1516,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={p1.x} y1={p1.y} x2={p1.x + 65} y2={p1.y} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} pointerEvents="none" />
-            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <rect x={p1.x + 22} y={p1.y - 20} width={42} height={18} rx={3} fill="#1e222d" stroke={d.color} strokeWidth={1} pointerEvents="none" />
             <text x={p1.x + 43} y={p1.y - 8} fill="#ffffff" fontSize={10} fontWeight={700} textAnchor="middle" pointerEvents="none">
               {deg}°
             </text>
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -1540,12 +1540,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const a2y = p2.y - headLen * Math.sin(ang + Math.PI / 6);
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <polygon points={`${p2.x},${p2.y} ${a1x},${a1y} ${a2x},${a2y}`} fill={d.color} pointerEvents="none" />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -1571,8 +1571,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const polyStr = avwapPts.length >= 2 ? avwapPts.join(' ') : `${p1.x},${p1.y} ${p1.x + 180},${p1.y}`;
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <polyline points={polyStr} fill="none" stroke={d.color || '#ffeb3b'} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
-            <circle cx={p1.x} cy={p1.y} r={5} fill={d.color || '#ffeb3b'} stroke="#131722" strokeWidth={1.5} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
+            <polyline points={polyStr} fill="none" stroke={d.color || '#ffeb3b'} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <circle cx={p1.x} cy={p1.y} r={5} fill={d.color || '#ffeb3b'} stroke="#131722" strokeWidth={1.5} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             <rect x={p1.x - 24} y={p1.y - 24} width={48} height={16} rx={3} fill="#1e222d" stroke={d.color || '#ffeb3b'} strokeWidth={1} pointerEvents="none" />
             <text x={p1.x} y={p1.y - 12.5} fill={d.color || '#ffeb3b'} fontSize={9.5} fontWeight={700} textAnchor="middle" pointerEvents="none">AVWAP</text>
           </g>
@@ -1592,7 +1592,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             {sp.length >= 5 && (
               <polygon points={`${sp[2].x},${sp[2].y} ${sp[3].x},${sp[3].y} ${sp[4].x},${sp[4].y}`} fill={col} fillOpacity={0.14} stroke="none" />
             )}
-            <polyline points={polyStr} fill="none" stroke={col} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <polyline points={polyStr} fill="none" stroke={col} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
                 <circle cx={p.x} cy={p.y} r={isSelected ? 6 : 4} fill={isSelected ? '#ffffff' : col} stroke={col} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
@@ -1623,7 +1623,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1635,12 +1635,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : d.lineStyle === 'dashed' ? '6 6' : d.lineStyle === 'dotted' ? '2 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -1659,7 +1659,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <line
@@ -1671,10 +1671,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={d.lineWidth}
               strokeDasharray={isPreview ? '4 4' : d.lineStyle === 'dashed' ? '6 6' : d.lineStyle === 'dotted' ? '2 4' : undefined}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
-              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'ns-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
+              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'ns-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             )}
           </g>
         );
@@ -1691,16 +1691,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} />
             <line x1={p1.x} y1={p1.y + offY} x2={p2.x} y2={p2.y + offY} stroke={d.color} strokeWidth={d.lineWidth} />
             <line x1={p1.x} y1={p1.y + offY / 2} x2={p2.x} y2={p2.y + offY / 2} stroke={d.color} strokeWidth={1} strokeDasharray="4 4" />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
-                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'ns-resize', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_2')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'nwse-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'ns-resize', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_2')} />
               </>
             )}
           </g>
@@ -1717,13 +1717,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={d.lineWidth}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
-                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_2')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_2')} />
               </>
             )}
           </g>
@@ -1746,13 +1746,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={1.5}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             <text x={p1.x + 6} y={p1.y} fill={d.color} fontSize={12} fontWeight={600} pointerEvents="none">
               {txt}
             </text>
             {isSelected && (
-              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
+              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             )}
           </g>
         );
@@ -1774,15 +1774,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={1.5}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             <text x={p2.x + 6} y={p2.y} fill="#ffffff" fontSize={11} fontWeight={600} pointerEvents="none">
               {txt}
             </text>
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -1801,13 +1801,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               rx={4}
               fill={d.color}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             <text x={p1.x + 38} y={p1.y + 4} fill="#ffffff" fontSize={11} fontWeight={700} textAnchor="middle" pointerEvents="none">
               {priceVal}
             </text>
             {isSelected && (
-              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
+              <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'move', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             )}
           </g>
         );
@@ -1824,7 +1824,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <path
@@ -1835,7 +1835,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeLinecap="round"
               strokeLinejoin="round"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
           </g>
         );
@@ -1858,7 +1858,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             <polyline
@@ -1870,7 +1870,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeLinejoin="round"
               strokeLinecap="round"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {/* Vertices handles */}
             {sp.map((p, idx) => (
@@ -1930,7 +1930,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 stroke="transparent"
                 strokeWidth={24}
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             {/* Shaded area */}
@@ -1949,7 +1949,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeLinejoin="round"
               strokeLinecap="round"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {/* Neckline between point 1 and 3 if available */}
             {sp.length >= 4 && (
@@ -2044,7 +2044,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 height={height}
                 fill="transparent"
                 style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
             {/* Shaded bands */}
@@ -2095,7 +2095,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'pointer', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
@@ -2105,7 +2105,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'pointer', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -2135,7 +2135,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={d.lineWidth}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
@@ -2147,7 +2147,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
@@ -2157,7 +2157,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'nwse-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -2186,7 +2186,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={d.lineWidth}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {isSelected && (
               <>
@@ -2198,7 +2198,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'pointer', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_0')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
@@ -2208,7 +2208,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="var(--tv-accent)"
                   strokeWidth={2}
                   style={{ cursor: 'pointer', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'handle_1')}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -2291,7 +2291,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={targetColor}
               strokeWidth={1}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
             {/* Stop Loss Area Hitbox & Border (fill rendered behind candles) */}
@@ -2304,7 +2304,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={stopColor}
               strokeWidth={1}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
             {/* Entry Line */}
@@ -2401,7 +2401,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={targetColor}
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'pos_target')}
+                  onPointerDown={(e) => startDrag(e, d, 'pos_target')}
                 />
                 {/* Stop Loss Handle */}
                 <circle
@@ -2412,7 +2412,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={stopColor}
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'pos_stop')}
+                  onPointerDown={(e) => startDrag(e, d, 'pos_stop')}
                 />
                 {/* Right Edge (Width) Handle */}
                 <circle
@@ -2423,7 +2423,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'pos_width')}
+                  onPointerDown={(e) => startDrag(e, d, 'pos_width')}
                 />
                 {/* Left Edge (Entry/Move) Handle */}
                 <circle
@@ -2434,7 +2434,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'move', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'move_body')}
+                  onPointerDown={(e) => startDrag(e, d, 'move_body')}
                 />
               </>
             )}
@@ -2519,7 +2519,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
             {/* Top Boundary Line */}
@@ -2531,7 +2531,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={dirColor}
               strokeWidth={1.5}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'price_top') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_top') : undefined}
             />
 
             {/* Bottom Boundary Line */}
@@ -2543,7 +2543,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={dirColor}
               strokeWidth={1.5}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'price_bottom') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_bottom') : undefined}
             />
 
             {/* Left and Right Subtle Dashed Bounds */}
@@ -2623,7 +2623,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={dirColor}
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_top')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_top')}
                 />
                 <circle
                   cx={centerX}
@@ -2633,7 +2633,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={dirColor}
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_bottom')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_bottom')}
                 />
                 <circle
                   cx={x}
@@ -2643,7 +2643,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={dirColor}
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_left')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_left')}
                 />
                 <circle
                   cx={rightX}
@@ -2653,7 +2653,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke={dirColor}
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_right')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_right')}
                 />
               </>
             )}
@@ -2706,7 +2706,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 strokeWidth={1}
                 strokeDasharray="4 4"
                 style={{ cursor: isPreview ? 'default' : 'grab' }}
-                onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+                onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
               />
               <text
                 x={leftX + rawWidth / 2}
@@ -2767,7 +2767,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 strokeWidth={1}
                 strokeDasharray="3 3"
                 style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+                onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
               />
             )}
 
@@ -2782,7 +2782,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={1}
               strokeDasharray="3 3"
               style={{ cursor: 'ew-resize' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'price_left') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_left') : undefined}
             />
             <line
               x1={rightX}
@@ -2794,7 +2794,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={1}
               strokeDasharray="3 3"
               style={{ cursor: 'ew-resize' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'price_right') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_right') : undefined}
             />
 
             {/* Volume Profile Histogram Bars */}
@@ -3067,7 +3067,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 height={boxHeight}
                 fill="transparent"
                 style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-                onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+                onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
               />
             )}
 
@@ -3082,7 +3082,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_left')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_left')}
                 />
                 <circle
                   cx={rightX}
@@ -3092,7 +3092,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onMouseDown={(e) => startDrag(e, d, 'price_right')}
+                  onPointerDown={(e) => startDrag(e, d, 'price_right')}
                 />
               </>
             )}
@@ -3167,7 +3167,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               strokeWidth={1.5}
               strokeDasharray="4 4"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {/* Horizontal Center Arrow */}
             <line
@@ -3231,7 +3231,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             <line x1={p1.x} y1={p1.y} x2={extX} y2={extY} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : undefined} />
             <line x1={p2.x} y1={p2.y} x2={p3.x} y2={p3.y} stroke={d.color} strokeWidth={1} strokeDasharray="2 2" />
@@ -3239,9 +3239,9 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             <line x1={p3.x} y1={p3.y} x2={lowExtX} y2={lowExtY} stroke={d.color} strokeWidth={d.lineWidth} />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
-                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_2')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p3.x} cy={p3.y} r={7} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_2')} />
               </>
             )}
           </g>
@@ -3281,9 +3281,9 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             })}
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
-                <circle cx={p3.x} cy={p3.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_2')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p3.x} cy={p3.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_2')} />
               </>
             )}
           </g>
@@ -3303,16 +3303,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
             {RATIOS.map((r) => (
               <line key={r} x1={p1.x} y1={p1.y + offY * r} x2={p2.x} y2={p2.y + offY * r} stroke={d.color} strokeWidth={r === 0 || r === 1 ? d.lineWidth : 1} strokeDasharray={r > 0 && r < 1 ? '3 3' : undefined} />
             ))}
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
-                <circle cx={p3.x} cy={p3.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_2')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p3.x} cy={p3.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_2')} />
               </>
             )}
           </g>
@@ -3330,15 +3330,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <rect x={minX} y={minY} width={w} height={h} fill="transparent" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <rect x={minX} y={minY} width={w} height={h} fill="transparent" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <line x1={minX} y1={minY} x2={maxX} y2={maxY} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
             <line x1={minX} y1={maxY} x2={maxX} y2={minY} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
             <line x1={minX + w * 0.5} y1={minY} x2={minX + w * 0.5} y2={maxY} stroke={d.color} strokeWidth={1} opacity={0.4} />
             <line x1={minX} y1={minY + h * 0.5} x2={maxX} y2={minY + h * 0.5} stroke={d.color} strokeWidth={1} opacity={0.4} />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -3355,7 +3355,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon points={polyPoints} fill="transparent" stroke="none" />
-            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <line x1={leftX} y1={neckY} x2={rightX} y2={neckY} stroke="#ff9800" strokeWidth={1.5} strokeDasharray="4 4" />
             <text x={rightX - 6} y={neckY - 4} fill="#ff9800" fontSize={10} fontWeight={700} textAnchor="end">Neckline</text>
             {sp.map((p, idx) => {
@@ -3382,7 +3382,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
                 <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
@@ -3402,7 +3402,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
                 <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
@@ -3424,7 +3424,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         return (
           <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={2} strokeDasharray="4 4" style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={2} strokeDasharray="4 4" style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <rect x={p2.x - 45} y={p2.y - 13} width={90} height={26} rx={4} fill={color} />
             <text x={p2.x} y={p2.y + 4} fill="#ffffff" fontSize={11} fontWeight={700} textAnchor="middle" pointerEvents="none">
               {isBullish ? '+' : ''}{pctDiff}%
@@ -3432,8 +3432,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             <circle cx={p1.x} cy={p1.y} r={5} fill={color} />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke={color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke={color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onMouseDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={7} fill="#ffffff" stroke={color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={7} fill="#ffffff" stroke={color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
@@ -3456,7 +3456,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               stroke={d.color}
               strokeWidth={d.lineWidth}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onMouseDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
           </g>
         );

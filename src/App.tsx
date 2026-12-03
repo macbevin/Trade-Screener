@@ -2073,6 +2073,8 @@ export function App() {
           onClearAllDrawings={handleClearAllDrawings}
           favoriteTools={favoriteTools}
           onToggleFavorite={handleToggleFavorite}
+          isMobileOpen={mobileTab === 'draw'}
+          onCloseMobile={() => setMobileTab('chart')}
         />
 
         {/* Floating Draggable Favorites Bar */}
