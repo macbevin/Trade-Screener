@@ -38,6 +38,8 @@ interface RightSidebarProps {
   alerts: PriceAlert[];
   onOpenAlertsModal: () => void;
   onExecuteOrder: (order: PaperOrder) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 type SidebarTab =
@@ -60,13 +62,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   alerts,
   onOpenAlertsModal,
   onExecuteOrder,
+  mobileOpen,
+  onCloseMobile,
 }) => {
   const [activeTab, setActiveTab] = useState<SidebarTab>('watchlist');
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
   );
 
-  if (isCollapsed) {
+  if (isCollapsed && !mobileOpen) {
     return (
       <div
         style={{

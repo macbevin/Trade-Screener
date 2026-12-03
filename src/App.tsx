@@ -40,7 +40,7 @@ import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
 import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
-import { Search, ChevronDown, Check, X, Camera } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
 
@@ -54,6 +54,8 @@ export const SITE_FONT_MAP: Record<string, string> = {
 };
 
 export function App() {
+  const [mobileTab, setMobileTab] = useState<'chart' | 'watchlist' | 'draw'>('chart');
+
   // Workspace Multi-Symbol Tabs
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
     try {
@@ -1985,7 +1987,11 @@ export function App() {
   };
 
   return (
-    <div className="tv-app-shell">
+    <div
+      className={`tv-app-shell ${
+        mobileTab === 'watchlist' ? 'mobile-watchlist-open' : ''
+      } ${mobileTab === 'draw' ? 'mobile-draw-open' : ''}`}
+    >
       {/* Top Header */}
       <Header
         currentSymbol={currentSymbol}
@@ -2298,7 +2304,10 @@ export function App() {
         {/* Right Sidebar (Watchlist, DOM, Trades, Alerts, Technicals, Calendar, Details, News) */}
         <RightSidebar
           currentSymbol={currentSymbol}
-          onSelectSymbol={handleSelectSymbol}
+          onSelectSymbol={(sym) => {
+            handleSelectSymbol(sym);
+            setMobileTab('chart');
+          }}
           bids={bids}
           asks={asks}
           trades={trades}
@@ -2306,8 +2315,55 @@ export function App() {
           alerts={alerts}
           onOpenAlertsModal={() => setIsAlertModalOpen(true)}
           onExecuteOrder={handleExecutePaperOrder}
+          mobileOpen={mobileTab === 'watchlist'}
+          onCloseMobile={() => setMobileTab('chart')}
         />
       </div>
+
+      {/* TradingView-style Mobile Bottom Navigation Bar (<= 768px) */}
+      <nav className="tv-mobile-bottom-nav" aria-label="Mobile Navigation">
+        <button
+          className={`tv-mobile-nav-btn ${mobileTab === 'watchlist' ? 'active' : ''}`}
+          onClick={() => setMobileTab((prev) => (prev === 'watchlist' ? 'chart' : 'watchlist'))}
+        >
+          <List size={18} />
+          <span>Watchlist</span>
+        </button>
+        <button
+          className={`tv-mobile-nav-btn ${mobileTab === 'chart' ? 'active' : ''}`}
+          onClick={() => setMobileTab('chart')}
+        >
+          <CandlestickChart size={18} />
+          <span>Chart</span>
+        </button>
+        <button
+          className={`tv-mobile-nav-btn ${mobileTab === 'draw' ? 'active' : ''}`}
+          onClick={() => setMobileTab((prev) => (prev === 'draw' ? 'chart' : 'draw'))}
+        >
+          <PenTool size={18} />
+          <span>Draw</span>
+        </button>
+        <button
+          className="tv-mobile-nav-btn"
+          onClick={() => {
+            setMobileTab('chart');
+            setIsIndicatorsOpen(true);
+          }}
+        >
+          <Activity size={18} />
+          <span>Indicators</span>
+        </button>
+        <button
+          className="tv-mobile-nav-btn"
+          onClick={() => {
+            setMobileTab('chart');
+            handleOpenSettings();
+          }}
+        >
+          <Settings size={18} />
+          <span>Settings</span>
+        </button>
+      </nav>
 
       {/* Floating Alerts Modal */}
       <AlertsModal
