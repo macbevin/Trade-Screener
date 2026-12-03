@@ -1605,6 +1605,13 @@ body {
    MOBILE & TABLET RESPONSIVE OPTIMIZATION
    ========================================== */
 @media (max-width: 768px) {
+  [data-theme='dark'] {
+    --tv-bg-primary: #000000;
+    --tv-bg-secondary: #0a0c10;
+    --tv-bg-tertiary: #141720;
+    --tv-border: #1e222d;
+  }
+
   html, body, #root, .tv-app-shell {
     width: 100%;
     height: 100dvh;
@@ -1615,6 +1622,70 @@ body {
     overflow: hidden;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .tv-mobile-legend-clean {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .tv-mobile-legend-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #d1d4dc;
+    max-width: calc(100vw - 84px);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .tv-mobile-legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .tv-mobile-legend-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tv-mobile-legend-price {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tv-mobile-legend-price.up {
+    color: #089981;
+  }
+
+  .tv-mobile-legend-price.down {
+    color: #f23645;
+  }
+
+  .tv-mobile-ind-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    width: fit-content;
+    padding: 2px 8px;
+    margin-top: 2px;
+    border-radius: 6px;
+    background: rgba(24, 28, 38, 0.88);
+    border: 1px solid #2a2e39;
+    cursor: pointer;
+    pointer-events: auto;
+    user-select: none;
+  }
+
+  .tv-quick-trade-widget {
+    display: none !important;
   }
 
   .tv-chart-area,
@@ -1695,17 +1766,34 @@ body {
   .tv-mobile-bar-symbol {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 6px;
-    border: 1px solid var(--tv-border);
-    background-color: var(--tv-bg-tertiary);
+    height: 32px;
+    padding: 0 8px 0 4px;
+    border: none;
+    background: transparent;
     color: var(--tv-text-primary);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
+    letter-spacing: 0.01em;
     cursor: pointer;
     flex-shrink: 0;
+  }
+
+  .tv-mobile-bar-tf {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    background: transparent;
+    color: var(--tv-text-primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .tv-mobile-bar-tf.active {
+    color: var(--tv-accent);
   }
 
   .tv-mobile-bar-btn {

@@ -1195,18 +1195,20 @@ export function App() {
           return changed ? nextCache : cache;
         });
 
-        // Update symbol price
+        // Update symbol price only if changed
         setCurrentSymbol((prevSym) => {
-          if (prevSym.symbol !== currentSym.symbol) return prevSym;
+          if (prevSym.symbol !== currentSym.symbol || prevSym.price === updatedCandle.close) return prevSym;
           return {
             ...prevSym,
             price: updatedCandle.close,
           };
         });
 
-        // Check active Price Alerts
-        setAlerts((prevAlerts) =>
-          prevAlerts.map((alt) => {
+        // Check active Price Alerts (only create new array if an alert triggers)
+        setAlerts((prevAlerts) => {
+          if (prevAlerts.length === 0) return prevAlerts;
+          let changed = false;
+          const next = prevAlerts.map((alt) => {
             if (alt.symbol === currentSymbol.symbol && !alt.triggered) {
               const triggered =
                 (alt.condition === 'crossing_up' && updatedCandle.close >= alt.targetPrice) ||
@@ -1215,18 +1217,23 @@ export function App() {
                 (alt.condition === 'less_than' && updatedCandle.close < alt.targetPrice);
 
               if (triggered) {
+                changed = true;
                 if (alt.sound) sounds.playAlertChime();
                 return { ...alt, triggered: true };
               }
             }
             return alt;
-          })
-        );
+          });
+          return changed ? next : prevAlerts;
+        });
 
-        // Update Paper Positions Unrealized PnL
-        setPaperPositions((prevPos) =>
-          prevPos.map((pos) => {
-            if (pos.symbol === currentSymbol.symbol) {
+        // Update Paper Positions Unrealized PnL (skip if empty)
+        setPaperPositions((prevPos) => {
+          if (prevPos.length === 0) return prevPos;
+          let changed = false;
+          const next = prevPos.map((pos) => {
+            if (pos.symbol === currentSymbol.symbol && pos.currentPrice !== updatedCandle.close) {
+              changed = true;
               const diff =
                 pos.side === 'long'
                   ? updatedCandle.close - pos.entryPrice
@@ -1241,8 +1248,9 @@ export function App() {
               };
             }
             return pos;
-          })
-        );
+          });
+          return changed ? next : prevPos;
+        });
       },
       (tick) => {
         setTrades((prev) => [tick, ...prev.slice(0, 40)]);
@@ -2399,6 +2407,13 @@ export function App() {
                 <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
                   <button
                     className="tv-mobile-tf-btn"
+                    onClick={() => setMobileSheet('chartType')}
+                  >
+                    <CandlestickChart size={14} />
+                    <span>Chart Type</span>
+                  </button>
+                  <button
+                    className="tv-mobile-tf-btn"
                     onClick={() => {
                       setIsDarkMode(!isDarkMode);
                       setMobileSheet('none');
@@ -2470,69 +2485,52 @@ export function App() {
               setIsSymbolSearchOpen(true);
             }}
           >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: currentSymbol.change24h >= 0 ? '#089981' : '#f23645',
-                flexShrink: 0,
-              }}
-            />
             <span>{currentSymbol.symbol}</span>
-            <ChevronDown size={13} color="var(--tv-text-secondary)" />
           </button>
 
           <button
-            className={`tv-mobile-bar-btn ${mobileSheet === 'timeframe' ? 'active' : ''}`}
+            className={`tv-mobile-bar-tf ${mobileSheet === 'timeframe' ? 'active' : ''}`}
             onClick={() => setMobileSheet((prev) => (prev === 'timeframe' ? 'none' : 'timeframe'))}
           >
             <span>{timeframe}</span>
-            <ChevronDown size={11} />
-          </button>
-
-          <button
-            className={`tv-mobile-bar-btn ${mobileSheet === 'chartType' ? 'active' : ''}`}
-            onClick={() => setMobileSheet((prev) => (prev === 'chartType' ? 'none' : 'chartType'))}
-            title="Chart Type"
-          >
-            <CandlestickChart size={16} />
           </button>
 
           <div style={{ flex: 1 }} />
 
           <button
-            className="tv-mobile-bar-btn"
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            title="Undo"
+            className={`tv-mobile-bar-btn ${mobileTab === 'draw' ? 'active' : ''}`}
+            onClick={() => {
+              setMobileSheet('none');
+              setMobileTab((prev) => (prev === 'draw' ? 'chart' : 'draw'));
+            }}
+            title="Draw"
           >
-            <Undo2 size={15} />
-          </button>
-          <button
-            className="tv-mobile-bar-btn"
-            onClick={handleRedo}
-            disabled={redoStack.length === 0}
-            title="Redo"
-          >
-            <Redo2 size={15} />
+            <PenTool size={17} />
           </button>
           <button
             className="tv-mobile-bar-btn"
             onClick={() => {
               setMobileSheet('none');
-              setIsAlertModalOpen(true);
+              setIsIndicatorsOpen(true);
             }}
-            title="Alerts"
+            title="Indicators"
           >
-            <Bell size={15} />
+            <Activity size={17} />
           </button>
           <button
             className={`tv-mobile-bar-btn ${mobileSheet === 'more' ? 'active' : ''}`}
             onClick={() => setMobileSheet((prev) => (prev === 'more' ? 'none' : 'more'))}
             title="More"
           >
-            <MoreHorizontal size={16} />
+            <MoreHorizontal size={18} />
+          </button>
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={handleUndo}
+            disabled={undoStack.length === 0}
+            title="Undo"
+          >
+            <Undo2 size={17} />
           </button>
         </div>
       )}

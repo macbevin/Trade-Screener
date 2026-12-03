@@ -816,6 +816,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       }
     };
 
+    const onWindowTouchMove = (e: TouchEvent) => {
+      if (!dragRef.current.active || e.touches.length !== 1) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      onWindowMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
+    };
+
     const onWindowMouseUp = () => {
       if (dragRef.current.active) {
         dragRef.current.active = false;
@@ -825,9 +832,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
     window.addEventListener('mousemove', onWindowMouseMove);
     window.addEventListener('mouseup', onWindowMouseUp);
+    window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
+    window.addEventListener('touchend', onWindowMouseUp);
     return () => {
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
+      window.removeEventListener('touchmove', onWindowTouchMove);
+      window.removeEventListener('touchend', onWindowMouseUp);
     };
   }, [getScreenPoint, toChartPoint, onUpdateDrawing]);
 

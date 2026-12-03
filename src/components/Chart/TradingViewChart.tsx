@@ -2169,7 +2169,38 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
         {/* TradingView OHLC & Indicator Legend (Top-Left) */}
         <div className="tv-chart-legend">
-          <div className="tv-legend-main">
+          {isMobileView ? (
+            <div className="tv-mobile-legend-clean">
+              {chartSettings.showSymbolLabel && (
+                <div
+                  className="tv-mobile-legend-title"
+                  onClick={onOpenSymbolSearch}
+                >
+                  <span
+                    className="tv-mobile-legend-dot"
+                    style={{
+                      backgroundColor: (legendOHLC?.change ?? currentSymbol.change24h) >= 0 ? '#f7931a' : '#f23645',
+                    }}
+                  />
+                  <span className="tv-mobile-legend-name">
+                    {currentSymbol.name ? `${currentSymbol.name} / ${currentSymbol.symbol}` : currentSymbol.symbol}
+                  </span>
+                </div>
+              )}
+              {legendOHLC && (
+                <div
+                  className={`tv-mobile-legend-price ${(legendOHLC.change >= 0) ? 'up' : 'down'}`}
+                >
+                  <span>{legendOHLC.close.toFixed(effectiveDigits)}</span>
+                  <span style={{ marginLeft: 6 }}>
+                    {legendOHLC.change >= 0 ? '+' : ''}
+                    {legendOHLC.change.toFixed(effectiveDigits)} ({legendOHLC.changePct.toFixed(2)}%)
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="tv-legend-main">
             {chartSettings.showSymbolLabel && (
               <>
                 <span
@@ -2271,6 +2302,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* Quick Trade Floating Widget (Flows inside Legend) */}
           <div
@@ -2445,28 +2477,33 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             <div className="tv-legend-indicators">
               {/* Collapse / Expand Dropdown Toggle */}
               <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  width: 'fit-content',
-                  gap: 4,
-                  cursor: 'pointer',
-                  padding: '2px 0',
-                  userSelect: 'none',
-                }}
+                className={isMobileView ? 'tv-mobile-ind-pill' : undefined}
+                style={
+                  isMobileView
+                    ? undefined
+                    : {
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        width: 'fit-content',
+                        gap: 4,
+                        cursor: 'pointer',
+                        padding: '2px 0',
+                        userSelect: 'none',
+                      }
+                }
                 onClick={() => setIsIndicatorsCollapsed(!isIndicatorsCollapsed)}
                 title={isIndicatorsCollapsed ? 'Expand Indicators Dropdown' : 'Collapse Indicators Dropdown'}
               >
                 <ChevronDown
                   size={12}
                   style={{
-                    transform: isIndicatorsCollapsed ? 'rotate(-90deg)' : 'none',
+                    transform: isIndicatorsCollapsed ? 'none' : 'rotate(180deg)',
                     transition: 'transform 0.15s ease',
                     color: 'var(--tv-text-secondary)',
                   }}
                 />
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--tv-text-secondary)' }}>
-                  Indicators ({activeIndicators.length})
+                <span style={{ fontSize: 11, fontWeight: 600, color: isMobileView ? 'var(--tv-text-primary)' : 'var(--tv-text-secondary)' }}>
+                  {isMobileView ? activeIndicators.length : `Indicators (${activeIndicators.length})`}
                 </span>
               </div>
 
