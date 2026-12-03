@@ -1627,7 +1627,7 @@ body {
     display: none;
   }
 
-  .tv-right-sidebar {
+  .tv-sidebar {
     position: fixed !important;
     top: 44px;
     right: 0;
