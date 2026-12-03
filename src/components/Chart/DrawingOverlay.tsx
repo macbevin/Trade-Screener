@@ -231,9 +231,11 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   const drawingsRef = useRef<DrawingElement[]>(drawings);
   drawingsRef.current = drawings;
 
-  // Creation state
+  // Creation state (with synchronous refs for zero-lag pointer/touch drag)
   const [currentPoints, setCurrentPoints] = useState<Point[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
+  const isDrawingRef = useRef(false);
+  const currentPointsRef = useRef<Point[]>([]);
 
   // Selection state
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
@@ -493,6 +495,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       extraData: activeTool === 'fixed_range_volume_profile' ? { ...DEFAULT_FRVP_OPTIONS } : undefined,
     };
     onAddDrawing(newDrawing);
+    isDrawingRef.current = false;
+    currentPointsRef.current = [];
     setIsDrawing(false);
     setCurrentPoints([]);
     setSelectedId(newDrawing.id);
@@ -586,17 +590,23 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return;
       }
 
-      if (!isDrawing) {
+      if (!isDrawingRef.current) {
+        const initPts = [chartPoint, chartPoint];
+        isDrawingRef.current = true;
+        currentPointsRef.current = initPts;
         setIsDrawing(true);
-        setCurrentPoints([chartPoint, chartPoint]);
+        setCurrentPoints(initPts);
       } else {
-        const updatedPoints = [...currentPoints.slice(0, -1), chartPoint];
+        const prevPts = currentPointsRef.current;
+        const updatedPoints = [...prevPts.slice(0, -1), chartPoint];
 
         if (updatedPoints.length >= required) {
           commitMultiPointDrawing(updatedPoints);
         } else {
           // Add next preview step point
-          setCurrentPoints([...updatedPoints, chartPoint]);
+          const nextPts = [...updatedPoints, chartPoint];
+          currentPointsRef.current = nextPts;
+          setCurrentPoints(nextPts);
         }
       }
     } else {
@@ -607,10 +617,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   };
 
   const endCreateAtClientXY = (clientX: number, clientY: number) => {
-    if (!isCreationMode || !isDrawing || currentPoints.length < 2) return;
+    if (!isCreationMode || !isDrawingRef.current || currentPointsRef.current.length < 2) return;
 
-    if (activeTool === 'brush' && currentPoints.length >= 2) {
-      commitMultiPointDrawing(currentPoints);
+    if (activeTool === 'brush' && currentPointsRef.current.length >= 2) {
+      commitMultiPointDrawing(currentPointsRef.current);
       dragStartPos.current = null;
       return;
     }
@@ -625,13 +635,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     const required = getRequiredPointCount(activeTool);
     if (required === 2 && dist > 15) {
       const chartPoint = toChartPoint(x, y);
-      commitMultiPointDrawing([currentPoints[0], chartPoint]);
+      commitMultiPointDrawing([currentPointsRef.current[0], chartPoint]);
       dragStartPos.current = null;
     }
   };
 
   const moveCreateAtClientXY = (clientX: number, clientY: number) => {
-    if (!isDrawing || currentPoints.length === 0) return;
+    if (!isDrawingRef.current || currentPointsRef.current.length === 0) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = clientX - rect.left;
@@ -639,9 +649,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     const chartPoint = toChartPoint(x, y);
 
     if (activeTool === 'brush') {
-      setCurrentPoints((prev) => [...prev, chartPoint]);
+      const nextPts = [...currentPointsRef.current, chartPoint];
+      currentPointsRef.current = nextPts;
+      setCurrentPoints(nextPts);
     } else {
-      setCurrentPoints([...currentPoints.slice(0, -1), chartPoint]);
+      const nextPts = [...currentPointsRef.current.slice(0, -1), chartPoint];
+      currentPointsRef.current = nextPts;
+      setCurrentPoints(nextPts);
     }
   };
 
@@ -3649,12 +3663,30 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           cursor: isCreationMode ? 'crosshair' : activeTool === 'eraser' ? 'crosshair' : 'default',
           zIndex: 20,
         }}
-        onMouseDown={handleSvgMouseDown}
-        onMouseMove={handleSvgMouseMove}
-        onMouseUp={handleSvgMouseUp}
-        onTouchStart={handleSvgTouchStart}
-        onTouchMove={handleSvgTouchMove}
-        onTouchEnd={handleSvgTouchEnd}
+        onPointerDown={(e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if (isCreationMode) {
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+          }
+          beginCreateAtClientXY(e.clientX, e.clientY, e.target);
+        }}
+        onPointerMove={(e) => {
+          moveCreateAtClientXY(e.clientX, e.clientY);
+        }}
+        onPointerUp={(e) => {
+          try {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            }
+          } catch {}
+          endCreateAtClientXY(e.clientX, e.clientY);
+        }}
+        onPointerCancel={() => {
+          isDrawingRef.current = false;
+          currentPointsRef.current = [];
+          setIsDrawing(false);
+          setCurrentPoints([]);
+        }}
         onDoubleClick={handleSvgDoubleClick}
       >
         {/* Existing committed drawings */}

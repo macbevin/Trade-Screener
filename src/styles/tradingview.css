@@ -1862,11 +1862,16 @@ body {
     display: flex;
     align-items: center;
     height: 50px;
-    background-color: var(--tv-bg-secondary);
-    border-top: 1px solid var(--tv-border);
+    background-color: #000000;
+    border-top: 1px solid #1a1d26;
     z-index: 140;
     flex-shrink: 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .tv-mobile-nav-btn.active {
+    color: #ffffff;
+    font-weight: 600;
   }
 
   .tv-mobile-chart-bar {
@@ -1874,9 +1879,9 @@ body {
     align-items: center;
     gap: 4px;
     height: 44px;
-    padding: 0 8px;
-    background-color: var(--tv-bg-secondary);
-    border-top: 1px solid var(--tv-border);
+    padding: 0 10px;
+    background-color: #000000;
+    border-top: 1px solid #1a1d26;
     flex-shrink: 0;
     z-index: 140;
   }
