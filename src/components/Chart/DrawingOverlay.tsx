@@ -534,12 +534,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     }
   };
 
-  // Background SVG mouse interactions
-  const handleSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+  // Background SVG mouse & touch creation interactions
+  const beginCreateAtClientXY = (clientX: number, clientY: number, target: EventTarget | null) => {
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     dragStartPos.current = { x, y };
     const chartPoint = toChartPoint(x, y);
 
@@ -600,13 +600,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         }
       }
     } else {
-      if (e.target === containerRef.current) {
+      if (target === containerRef.current) {
         setSelectedId(null);
       }
     }
   };
 
-  const handleSvgMouseUp = (e: React.MouseEvent<SVGSVGElement>) => {
+  const endCreateAtClientXY = (clientX: number, clientY: number) => {
     if (!isCreationMode || !isDrawing || currentPoints.length < 2) return;
 
     if (activeTool === 'brush' && currentPoints.length >= 2) {
@@ -618,8 +618,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     if (!dragStartPos.current) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     const dist = Math.hypot(x - dragStartPos.current.x, y - dragStartPos.current.y);
 
     const required = getRequiredPointCount(activeTool);
@@ -630,12 +630,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     }
   };
 
-  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+  const moveCreateAtClientXY = (clientX: number, clientY: number) => {
     if (!isDrawing || currentPoints.length === 0) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     const chartPoint = toChartPoint(x, y);
 
     if (activeTool === 'brush') {
@@ -643,6 +643,40 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     } else {
       setCurrentPoints([...currentPoints.slice(0, -1), chartPoint]);
     }
+  };
+
+  const handleSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    beginCreateAtClientXY(e.clientX, e.clientY, e.target);
+  };
+
+  const handleSvgMouseUp = (e: React.MouseEvent<SVGSVGElement>) => {
+    endCreateAtClientXY(e.clientX, e.clientY);
+  };
+
+  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    moveCreateAtClientXY(e.clientX, e.clientY);
+  };
+
+  const handleSvgTouchStart = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!isCreationMode && activeTool !== 'eraser') return;
+    if (e.touches.length !== 1) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    beginCreateAtClientXY(t.clientX, t.clientY, e.target);
+  };
+
+  const handleSvgTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!isDrawing || e.touches.length !== 1) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    moveCreateAtClientXY(t.clientX, t.clientY);
+  };
+
+  const handleSvgTouchEnd = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!isDrawing) return;
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    if (t) endCreateAtClientXY(t.clientX, t.clientY);
   };
 
   const handleSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -3600,12 +3634,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           width: '100%',
           height: '100%',
           pointerEvents: isCreationMode || activeTool === 'eraser' ? 'all' : 'none',
+          touchAction: isCreationMode || activeTool === 'eraser' ? 'none' : 'auto',
           cursor: isCreationMode ? 'crosshair' : activeTool === 'eraser' ? 'crosshair' : 'default',
           zIndex: 20,
         }}
         onMouseDown={handleSvgMouseDown}
         onMouseMove={handleSvgMouseMove}
         onMouseUp={handleSvgMouseUp}
+        onTouchStart={handleSvgTouchStart}
+        onTouchMove={handleSvgTouchMove}
+        onTouchEnd={handleSvgTouchEnd}
         onDoubleClick={handleSvgDoubleClick}
       >
         {/* Existing committed drawings */}

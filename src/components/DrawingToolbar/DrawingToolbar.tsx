@@ -136,15 +136,19 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   const [openFlyout, setOpenFlyout] = useState<string | null>(null);
   const toolbarRef = useRef<HTMLElement | null>(null);
 
-  // Close flyout when clicking outside
+  // Close flyout when clicking or touching outside
   useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
         setOpenFlyout(null);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
   }, []);
 
   const renderGroupButton = (
@@ -161,8 +165,12 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
         <button
           className={`tv-draw-tool-btn ${isGroupActive ? 'active' : ''}`}
           onClick={() => {
-            onSelectTool(activeItem.id);
-            setOpenFlyout(null);
+            if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+              setOpenFlyout(isOpen ? null : groupId);
+            } else {
+              onSelectTool(activeItem.id);
+              setOpenFlyout(null);
+            }
           }}
           onContextMenu={(e) => {
             e.preventDefault();
@@ -204,6 +212,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
 
         {isOpen && (
           <div
+            className="tv-drawing-flyout"
             style={{
               position: 'absolute',
               left: '100%',

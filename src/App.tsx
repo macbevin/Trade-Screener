@@ -2050,7 +2050,12 @@ export function App() {
         {/* Left Drawing Toolbar */}
         <DrawingToolbar
           activeTool={activeDrawingTool}
-          onSelectTool={setActiveDrawingTool}
+          onSelectTool={(tool) => {
+            setActiveDrawingTool(tool);
+            if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+              setMobileTab('chart');
+            }
+          }}
           magnetMode={magnetMode}
           onToggleMagnet={() => setMagnetMode(!magnetMode)}
           drawingsLocked={drawingsLocked}
@@ -2438,6 +2443,22 @@ export function App() {
           </div>
         </div>
       )}
+
+      {/* Active Drawing Tool Pill on Mobile (<= 768px) */}
+      {mobileTab === 'chart' &&
+        activeDrawingTool !== 'crosshair' &&
+        activeDrawingTool !== 'cursor' &&
+        activeDrawingTool !== 'dot' && (
+          <div className="tv-mobile-active-tool-pill">
+            <span>Drawing: {activeDrawingTool.replace(/_/g, ' ')}</span>
+            <button
+              onClick={() => setActiveDrawingTool('crosshair')}
+              title="Exit Drawing Mode"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
 
       {/* TradingView Android-style Mobile Chart Bottom Toolbar (<= 768px) */}
       {mobileTab !== 'watchlist' && (
