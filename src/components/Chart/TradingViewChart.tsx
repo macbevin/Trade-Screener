@@ -294,6 +294,13 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const askPriceLineRef = useRef<IPriceLine | null>(null);
   const lastFullDatasetKeyRef = useRef<string>('');
   const prevCandlesLengthRef = useRef<number>(0);
+  const prevIndKeyRef = useRef<string>('');
+  const prevIndCandlesLenRef = useRef<number>(0);
+  const prevIndFirstTimeRef = useRef<any>(null);
+  const drawingsCountRef = useRef<number>(drawings.length);
+  drawingsCountRef.current = drawings.length;
+  const hasBidAskRef = useRef<boolean>(Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false));
+  hasBidAskRef.current = Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false);
   const [sessionHighLow, setSessionHighLow] = useState<{ high: number; low: number } | null>(null);
   const [isMobileView, setIsMobileView] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
@@ -672,6 +679,21 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         secondsVisible: false,
         tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
       },
+      kineticScroll: {
+        touch: true,
+        mouse: false,
+      },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: true,
+      },
+      handleScale: {
+        axisPressedMouseMove: true,
+        mouseWheel: true,
+        pinch: true,
+      },
     });
 
     chartRef.current = chart;
@@ -679,6 +701,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
     let rangeRafId: number | null = null;
     const onRangeChanged = () => {
+      if (drawingsCountRef.current === 0 && !hasBidAskRef.current) return;
       if (rangeRafId === null) {
         rangeRafId = requestAnimationFrame(() => {
           rangeRafId = null;
@@ -770,6 +793,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       if (rangeRafId !== null) cancelAnimationFrame(rangeRafId);
       chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChanged);
       ro.disconnect();
+      indicatorSeriesMap.current.clear();
+      prevIndKeyRef.current = '';
       chart.remove();
       chartRef.current = null;
     };
@@ -1423,6 +1448,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   // Update Overlaid Indicators (SMA, EMA, WMA, VWAP, Bollinger Bands, Supertrend, Donchian, Keltner)
   useEffect(() => {
     if (!chartRef.current || candles.length === 0) return;
+
+    const indKey = `${timeframe}_${chartSettings.showIndicatorLastValueLabels}_${isMobileView}_${JSON.stringify(activeIndicators)}`;
+    const firstTime = candles[0]?.time;
+    if (
+      candles.length === prevIndCandlesLenRef.current &&
+      firstTime === prevIndFirstTimeRef.current &&
+      indKey === prevIndKeyRef.current &&
+      indicatorSeriesMap.current.size > 0
+    ) {
+      return;
+    }
+    prevIndKeyRef.current = indKey;
+    prevIndCandlesLenRef.current = candles.length;
+    prevIndFirstTimeRef.current = firstTime;
 
     indicatorSeriesMap.current.forEach((seriesList) => {
       seriesList.forEach((s) => {

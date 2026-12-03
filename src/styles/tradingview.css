@@ -1617,6 +1617,15 @@ body {
     -webkit-tap-highlight-color: transparent;
   }
 
+  .tv-chart-area,
+  .tv-drawing-toolbar,
+  .tv-drawing-flyout,
+  .tv-mobile-sheet,
+  .tv-sidebar {
+    -webkit-overflow-scrolling: touch;
+    transform: translateZ(0);
+  }
+
   .tv-mobile-active-tool-pill {
     display: inline-flex;
     align-items: center;
