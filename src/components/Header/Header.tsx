@@ -73,6 +73,9 @@ interface HeaderProps {
   isSearchOpen?: boolean;
   onOpenSearch?: () => void;
   onCloseSearch?: () => void;
+  isCompareOpen?: boolean;
+  onOpenCompare?: () => void;
+  onCloseCompare?: () => void;
   alertPrefilledPrice?: number;
   settingsInitialTab?: 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading';
   chartLayout?: '1x1' | '2x1' | '1x2' | '2x2';
@@ -122,6 +125,9 @@ export const Header: React.FC<HeaderProps> = ({
   isSearchOpen: controlledSearchOpen,
   onOpenSearch,
   onCloseSearch,
+  isCompareOpen: controlledCompareOpen,
+  onOpenCompare,
+  onCloseCompare,
   alertPrefilledPrice,
   settingsInitialTab,
   chartLayout = '1x1',
@@ -140,7 +146,13 @@ export const Header: React.FC<HeaderProps> = ({
     else onCloseSearch?.();
   };
   const [internalIndicatorsOpen, setInternalIndicatorsOpen] = useState(false);
-  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [internalCompareOpen, setInternalCompareOpen] = useState(false);
+  const isCompareOpen = controlledCompareOpen !== undefined ? controlledCompareOpen : internalCompareOpen;
+  const setIsCompareOpen = (open: boolean) => {
+    setInternalCompareOpen(open);
+    if (open) onOpenCompare?.();
+    else onCloseCompare?.();
+  };
   const [internalAlertsOpen, setInternalAlertsOpen] = useState(false);
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);

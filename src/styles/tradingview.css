@@ -2040,11 +2040,20 @@ body {
 
   .tv-mobile-sheet {
     width: 100%;
+    max-height: 75dvh;
+    display: flex;
+    flex-direction: column;
     background-color: var(--tv-bg-secondary);
     border-top: 1px solid var(--tv-border);
     border-radius: 14px 14px 0 0;
     padding: 12px 14px 16px;
     box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+  }
+
+  .tv-mobile-more-scroll {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
   }
 
   .tv-mobile-sheet-header {

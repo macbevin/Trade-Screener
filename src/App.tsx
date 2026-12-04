@@ -40,7 +40,22 @@ import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
 import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
-import { Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings, Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon } from 'lucide-react';
+import { MarketScreener } from './components/BottomPanel/MarketScreener';
+import { PaperTradingPanel } from './components/BottomPanel/PaperTradingPanel';
+import { StrategyTester } from './components/BottomPanel/StrategyTester';
+import { PineEditor } from './components/BottomPanel/PineEditor';
+import { OrderBook } from './components/RightSidebar/OrderBook';
+import { OrderEntryWidget } from './components/RightSidebar/OrderEntryWidget';
+import { RecentTrades } from './components/RightSidebar/RecentTrades';
+import { TechnicalGauge } from './components/RightSidebar/TechnicalGauge';
+import { EconomicCalendar } from './components/RightSidebar/EconomicCalendar';
+import { MarketNews } from './components/RightSidebar/MarketNews';
+import { SymbolDetails } from './components/RightSidebar/SymbolDetails';
+import {
+  Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings,
+  Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
+  Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward
+} from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
 
@@ -56,7 +71,11 @@ export const SITE_FONT_MAP: Record<string, string> = {
 export function App() {
   const [mobileTab, setMobileTab] = useState<'chart' | 'watchlist' | 'draw'>('chart');
   const [isSymbolSearchOpen, setIsSymbolSearchOpen] = useState(false);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'timeframe' | 'chartType' | 'more'>('none');
+  const [mobileFeatureModal, setMobileFeatureModal] = useState<
+    'none' | 'screener' | 'trading' | 'strategy' | 'pine' | 'orderbook' | 'trades' | 'technicals' | 'calendar' | 'news' | 'details'
+  >('none');
 
   // Workspace Multi-Symbol Tabs
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
@@ -2043,6 +2062,9 @@ export function App() {
         isSearchOpen={isSymbolSearchOpen}
         onOpenSearch={() => setIsSymbolSearchOpen(true)}
         onCloseSearch={() => setIsSymbolSearchOpen(false)}
+        isCompareOpen={isCompareModalOpen}
+        onOpenCompare={() => setIsCompareModalOpen(true)}
+        onCloseCompare={() => setIsCompareModalOpen(false)}
         alertPrefilledPrice={alertPrefilledPrice}
         chartLayout={chartLayout}
         onSelectChartLayout={setChartLayout}
@@ -2403,69 +2425,180 @@ export function App() {
             {mobileSheet === 'more' && (
               <>
                 <div className="tv-mobile-sheet-header">
-                  <span>Chart Actions</span>
+                  <span>All Features & Tools</span>
                   <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
                 </div>
-                <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => setMobileSheet('chartType')}
-                  >
-                    <CandlestickChart size={14} />
-                    <span>Chart Type</span>
-                  </button>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => {
-                      setIsDarkMode(!isDarkMode);
-                      setMobileSheet('none');
-                    }}
-                  >
-                    {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
-                    <span>{isDarkMode ? 'Light Theme' : 'Dark Theme'}</span>
-                  </button>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => {
-                      setMobileSheet('none');
-                      handleTakeSnapshot();
-                    }}
-                  >
-                    <Camera size={14} />
-                    <span>Snapshot</span>
-                  </button>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => {
-                      setMobileSheet('none');
-                      setIsAlertModalOpen(true);
-                    }}
-                  >
-                    <Bell size={14} />
-                    <span>Add Alert</span>
-                  </button>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => {
-                      setMobileSheet('none');
-                      handleOpenSettings();
-                    }}
-                  >
-                    <Settings size={14} />
-                    <span>Chart Settings</span>
-                  </button>
-                  <button
-                    className="tv-mobile-tf-btn"
-                    onClick={() => {
-                      handleRedo();
-                      setMobileSheet('none');
-                    }}
-                    disabled={redoStack.length === 0}
-                    style={{ opacity: redoStack.length === 0 ? 0.45 : 1 }}
-                  >
-                    <Redo2 size={14} />
-                    <span>Redo</span>
-                  </button>
+                <div className="tv-mobile-more-scroll">
+                  <div className="tv-mobile-draw-section-title">Chart</div>
+                  <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
+                    <button className="tv-mobile-tf-btn" onClick={() => setMobileSheet('chartType')}>
+                      <CandlestickChart size={14} /><span>Chart Type</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setIsCompareModalOpen(true);
+                      }}
+                    >
+                      <GitCompare size={14} /><span>Compare</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        handleToggleReplay();
+                      }}
+                    >
+                      <FastForward size={14} /><span>{replayState.isActive ? 'Stop Replay' : 'Bar Replay'}</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setIsDarkMode(!isDarkMode);
+                        setMobileSheet('none');
+                      }}
+                    >
+                      {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
+                      <span>{isDarkMode ? 'Light Theme' : 'Dark Theme'}</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        handleTakeSnapshot();
+                      }}
+                    >
+                      <Camera size={14} /><span>Snapshot</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        handleOpenSettings();
+                      }}
+                    >
+                      <Settings size={14} /><span>Chart Settings</span>
+                    </button>
+                  </div>
+
+                  <div className="tv-mobile-draw-section-title">Trading & Alerts</div>
+                  <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('trading');
+                      }}
+                    >
+                      <ShoppingBag size={14} /><span>Paper Trading</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('orderbook');
+                      }}
+                    >
+                      <Layers size={14} /><span>Order Book</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('trades');
+                      }}
+                    >
+                      <ArrowDownUp size={14} /><span>Recent Trades</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setIsAlertModalOpen(true);
+                      }}
+                    >
+                      <Bell size={14} /><span>Alerts</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        handleRedo();
+                        setMobileSheet('none');
+                      }}
+                      disabled={redoStack.length === 0}
+                      style={{ opacity: redoStack.length === 0 ? 0.45 : 1 }}
+                    >
+                      <Redo2 size={14} /><span>Redo</span>
+                    </button>
+                  </div>
+
+                  <div className="tv-mobile-draw-section-title">Screener, Analysis & Pine</div>
+                  <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('screener');
+                      }}
+                    >
+                      <SlidersHorizontal size={14} /><span>Market Screener</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('technicals');
+                      }}
+                    >
+                      <Gauge size={14} /><span>Technicals</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('calendar');
+                      }}
+                    >
+                      <Calendar size={14} /><span>Calendar</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('news');
+                      }}
+                    >
+                      <Newspaper size={14} /><span>Market News</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('details');
+                      }}
+                    >
+                      <Info size={14} /><span>Symbol Info</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('strategy');
+                      }}
+                    >
+                      <TrendingUp size={14} /><span>Strategy Tester</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('pine');
+                      }}
+                    >
+                      <Code2 size={14} /><span>Pine Editor</span>
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -2546,6 +2679,75 @@ export function App() {
           >
             <Undo2 size={17} />
           </button>
+        </div>
+      )}
+
+      {/* Full-Screen Mobile Feature Modal (Screener, Paper Trading, DOM, Technicals, Calendar, News, Pine, Strategy) */}
+      {mobileFeatureModal !== 'none' && (
+        <div className="tv-modal-backdrop" onClick={() => setMobileFeatureModal('none')}>
+          <div className="tv-modal tv-mobile-feature-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="tv-modal-header">
+              <div className="tv-modal-title" style={{ textTransform: 'capitalize' }}>
+                {mobileFeatureModal === 'orderbook'
+                  ? 'Order Book (DOM)'
+                  : mobileFeatureModal === 'trading'
+                  ? 'Paper Trading'
+                  : mobileFeatureModal === 'screener'
+                  ? 'Market Screener'
+                  : mobileFeatureModal === 'strategy'
+                  ? 'Strategy Tester'
+                  : mobileFeatureModal === 'pine'
+                  ? 'Pine Editor'
+                  : mobileFeatureModal === 'trades'
+                  ? 'Recent Trades'
+                  : mobileFeatureModal === 'details'
+                  ? 'Symbol Info'
+                  : mobileFeatureModal}
+              </div>
+              <button className="tv-btn tv-btn-icon" onClick={() => setMobileFeatureModal('none')}>
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              {mobileFeatureModal === 'screener' && (
+                <MarketScreener
+                  onSelectSymbol={(sym) => {
+                    handleSelectSymbol(sym);
+                    setMobileFeatureModal('none');
+                  }}
+                />
+              )}
+              {mobileFeatureModal === 'trading' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 8 }}>
+                  <OrderEntryWidget currentSymbol={currentSymbol} onExecuteOrder={handleExecutePaperOrder} />
+                  <PaperTradingPanel
+                    account={paperAccount}
+                    positions={paperPositions}
+                    orders={paperOrders}
+                    onClosePosition={handleClosePaperPosition}
+                    onResetAccount={handleResetPaperAccount}
+                  />
+                </div>
+              )}
+              {mobileFeatureModal === 'orderbook' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 8 }}>
+                  <OrderEntryWidget currentSymbol={currentSymbol} onExecuteOrder={handleExecutePaperOrder} />
+                  <OrderBook currentSymbol={currentSymbol} bids={bids} asks={asks} />
+                </div>
+              )}
+              {mobileFeatureModal === 'trades' && <RecentTrades currentSymbol={currentSymbol} trades={trades} />}
+              {mobileFeatureModal === 'technicals' && <TechnicalGauge candles={candles} />}
+              {mobileFeatureModal === 'calendar' && <EconomicCalendar />}
+              {mobileFeatureModal === 'news' && <MarketNews />}
+              {mobileFeatureModal === 'details' && <SymbolDetails symbol={currentSymbol} />}
+              {mobileFeatureModal === 'strategy' && (
+                <StrategyTester performance={strategyPerformance} />
+              )}
+              {mobileFeatureModal === 'pine' && (
+                <PineEditor code={pineCode} onChangeCode={setPineCode} onRunStrategy={handleRunStrategy} />
+              )}
+            </div>
+          </div>
         </div>
       )}
 
