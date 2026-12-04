@@ -882,14 +882,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     const currentFillOpacity = selectedDrawing.fillOpacity ?? getDefaultFillOpacity(selectedDrawing.tool);
     const toolbarWidth = showFillOpacity ? 620 : 460;
     const containerW = containerRef.current?.clientWidth || 1000;
+    const containerH = containerRef.current?.clientHeight || 600;
     const isNarrow = containerW <= 768;
     const foWidth = isNarrow ? Math.max(200, containerW - 16) : (showFillOpacity ? 640 : 480);
     const clampedX = isNarrow ? 8 : Math.max(10, Math.min(minX, Math.max(10, containerW - toolbarWidth - 16)));
+    const clampedY = isNarrow ? Math.max(88, containerH - 48) : Math.max(10, minY - 48);
 
     return (
       <foreignObject
         x={clampedX}
-        y={Math.max(10, minY - 48)}
+        y={clampedY}
         width={foWidth}
         height={42}
         style={{ overflow: 'visible', pointerEvents: 'all' }}

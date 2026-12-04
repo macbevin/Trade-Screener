@@ -1537,6 +1537,20 @@ export function App() {
       }
     };
 
+    const isLocalDev =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+    if (!isLocalDev) {
+      fetch('/saved_chart_state.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((staticData) => {
+          if (staticData) applySavedData(staticData);
+        })
+        .catch(() => {});
+      return;
+    }
+
     fetch('/api/load-state')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -1576,13 +1590,18 @@ export function App() {
     persistPayloadToLocalStorage(payload);
 
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    autoSaveTimerRef.current = setTimeout(() => {
-      fetch('/api/save-state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
-    }, 800);
+    const isLocalDev =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (isLocalDev) {
+      autoSaveTimerRef.current = setTimeout(() => {
+        fetch('/api/save-state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      }, 800);
+    }
 
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
@@ -1611,14 +1630,20 @@ export function App() {
 
   // Guaranteed periodic auto-save of EVERY setting every 10 seconds + on tab unload
   useEffect(() => {
+    const isLocalDev =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
     const runPeriodicSave = () => {
       const payload = latestBuildPayloadRef.current();
       persistPayloadToLocalStorage(payload);
-      fetch('/api/save-state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }).catch(() => {});
+      if (isLocalDev) {
+        fetch('/api/save-state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }).catch(() => {});
+      }
     };
 
     const intervalId = window.setInterval(runPeriodicSave, 10000);
@@ -1626,12 +1651,14 @@ export function App() {
     const handleBeforeUnload = () => {
       const payload = latestBuildPayloadRef.current();
       persistPayloadToLocalStorage(payload);
-      try {
-        navigator.sendBeacon(
-          '/api/save-state',
-          new Blob([JSON.stringify(payload)], { type: 'application/json' })
-        );
-      } catch {}
+      if (isLocalDev) {
+        try {
+          navigator.sendBeacon(
+            '/api/save-state',
+            new Blob([JSON.stringify(payload)], { type: 'application/json' })
+          );
+        } catch {}
+      }
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);

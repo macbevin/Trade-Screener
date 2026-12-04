@@ -409,6 +409,9 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   };
 
   // Price scale hover (+) button state
+  const [isScrolledBack, setIsScrolledBack] = useState(false);
+  const candlesLengthRef = useRef(candles.length);
+  candlesLengthRef.current = candles.length;
   const [scaleAddBtn, setScaleAddBtn] = useState<{
     visible: boolean;
     y: number;
@@ -420,6 +423,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   });
 
   const handleViewportMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isMobileView) {
+      if (scaleAddBtn.visible) setScaleAddBtn((prev) => ({ ...prev, visible: false }));
+      return;
+    }
     const rect = chartContainerRef.current?.getBoundingClientRect();
     if (!rect) return;
     const x = e.clientX - rect.left;
@@ -706,6 +713,11 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
     let rangeRafId: number | null = null;
     const onRangeChanged = () => {
+      try {
+        const logical = chart.timeScale().getVisibleLogicalRange();
+        const scrolled = logical ? logical.to < candlesLengthRef.current - 6 : false;
+        setIsScrolledBack((prev) => (prev !== scrolled ? scrolled : prev));
+      } catch {}
       if (drawingsCountRef.current === 0 && !hasBidAskRef.current) return;
       if (rangeRafId === null) {
         rangeRafId = requestAnimationFrame(() => {
@@ -2754,7 +2766,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         )}
 
         {/* Price Scale Hover (+) Button - positioned NEXT TO the price scale on the canvas */}
-        {scaleAddBtn.visible && (
+        {!isMobileView && scaleAddBtn.visible && (
           <button
             className="tv-scale-add-button"
             style={{
@@ -2769,6 +2781,24 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           >
             <Plus size={12} strokeWidth={2.5} />
             <span className="tv-scale-add-price">{scaleAddBtn.price.toFixed(effectiveDigits)}</span>
+          </button>
+        )}
+
+        {/* Jump to Latest Candle (>>) button when scrolled back in history */}
+        {isScrolledBack && (
+          <button
+            className="tv-scroll-to-latest-btn"
+            style={{
+              right: (chartRef.current ? chartRef.current.priceScale('right').width() : 68) + 12,
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              chartRef.current?.timeScale().scrollToRealTime();
+              setIsScrolledBack(false);
+            }}
+            title="Scroll to Latest Candle"
+          >
+            »
           </button>
         )}
 
