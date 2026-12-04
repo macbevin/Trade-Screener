@@ -8,7 +8,7 @@ interface MarketScreenerProps {
 
 export const MarketScreener: React.FC<MarketScreenerProps> = ({ onSelectSymbol }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: 8 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, padding: 8, overflowX: 'auto' }}>
       <div
         style={{
           display: 'flex',
@@ -17,6 +17,8 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({ onSelectSymbol }
           color: 'var(--tv-text-secondary)',
           borderBottom: '1px solid var(--tv-border)',
           fontWeight: 600,
+          minWidth: 620,
+          whiteSpace: 'nowrap',
         }}
       >
         <span style={{ width: 140 }}>Symbol</span>
@@ -29,7 +31,7 @@ export const MarketScreener: React.FC<MarketScreenerProps> = ({ onSelectSymbol }
         <span style={{ width: 100, textAlign: 'center' }}>Action</span>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <div style={{ flex: 1, overflowY: 'auto', minWidth: 620, whiteSpace: 'nowrap' }}>
         {COMPREHENSIVE_SYMBOLS.map((s: MarketSymbol) => {
           const isUp = s.change24h >= 0;
 
