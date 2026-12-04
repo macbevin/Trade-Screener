@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'Trade Screener',
   webDir: 'dist',
   server: {
-    url: 'https://macbevin.github.io/Trade-Screener/',
+    url: 'https://trade-screener.mttalpharadar.workers.dev/',
     cleartext: false,
   },
 };
