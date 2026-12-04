@@ -1615,6 +1615,22 @@ body {
   font-weight: 700;
 }
 
+@media (max-width: 1100px) and (min-width: 769px) {
+  .tv-header {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .tv-header::-webkit-scrollbar {
+    display: none;
+  }
+  .tv-header-left,
+  .tv-header-center,
+  .tv-header-right {
+    flex-shrink: 0;
+  }
+}
+
 /* ==========================================
    MOBILE & TABLET RESPONSIVE OPTIMIZATION
    ========================================== */
@@ -2155,6 +2171,22 @@ body {
     max-height: 100dvh !important;
     border-radius: 0 !important;
     overflow-x: hidden !important;
+  }
+
+  .tv-modal-list {
+    overflow-x: hidden !important;
+  }
+
+  .tv-ind-body {
+    max-height: none !important;
+    flex: 1 !important;
+    overflow-x: hidden !important;
+    padding: 12px 14px !important;
+  }
+
+  .tv-ind-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
   }
 
   .tv-settings-body {

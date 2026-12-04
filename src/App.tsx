@@ -2454,6 +2454,18 @@ export function App() {
                     <Settings size={14} />
                     <span>Chart Settings</span>
                   </button>
+                  <button
+                    className="tv-mobile-tf-btn"
+                    onClick={() => {
+                      handleRedo();
+                      setMobileSheet('none');
+                    }}
+                    disabled={redoStack.length === 0}
+                    style={{ opacity: redoStack.length === 0 ? 0.45 : 1 }}
+                  >
+                    <Redo2 size={14} />
+                    <span>Redo</span>
+                  </button>
                 </div>
               </>
             )}

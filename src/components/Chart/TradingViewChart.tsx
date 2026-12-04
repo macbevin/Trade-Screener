@@ -965,6 +965,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     chartSettings.timezone,
     timeframe,
     isDarkMode,
+    isMobileView,
   ]);
 
   // Effect 2: Dynamic Visible Frame High & Low (markers, legend, and price lines)
