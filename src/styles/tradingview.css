@@ -1683,6 +1683,29 @@ body {
     color: #f23645;
   }
 
+  .tv-mobile-legend-ohlc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 10px;
+    color: #787b86;
+    font-variant-numeric: tabular-nums;
+    max-width: calc(100vw - 76px);
+  }
+
+  .tv-mobile-legend-ohlc b {
+    font-weight: 500;
+    color: #d1d4dc;
+  }
+
+  .tv-mobile-legend-ohlc b.up {
+    color: #089981;
+  }
+
+  .tv-mobile-legend-ohlc b.down {
+    color: #f23645;
+  }
+
   .tv-mobile-ind-pill {
     display: inline-flex;
     align-items: center;

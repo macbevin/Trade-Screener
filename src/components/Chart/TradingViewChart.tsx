@@ -2215,6 +2215,19 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                   </span>
                 </div>
               )}
+              {legendOHLC && chartSettings.showOHLC && (
+                <div className="tv-mobile-legend-ohlc">
+                  <span>O <b>{legendOHLC.open.toFixed(effectiveDigits)}</b></span>
+                  <span>H <b>{legendOHLC.high.toFixed(effectiveDigits)}</b></span>
+                  <span>L <b>{legendOHLC.low.toFixed(effectiveDigits)}</b></span>
+                  <span>
+                    C <b className={legendOHLC.change >= 0 ? 'up' : 'down'}>{legendOHLC.close.toFixed(effectiveDigits)}</b>
+                  </span>
+                  {chartSettings.showVolume && (
+                    <span>Vol <b>{legendOHLC.volume >= 1000 ? `${(legendOHLC.volume / 1000).toFixed(2)}K` : legendOHLC.volume.toLocaleString()}</b></span>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="tv-legend-main">
