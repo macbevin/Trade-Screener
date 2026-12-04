@@ -1693,6 +1693,13 @@ body {
     touch-action: none;
   }
 
+  .tv-floating-draw-toolbar {
+    scrollbar-width: none;
+  }
+  .tv-floating-draw-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .tv-mobile-draw-sheet-backdrop {
     display: flex;
     align-items: flex-end;

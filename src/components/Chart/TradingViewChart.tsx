@@ -640,13 +640,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       grid: {
         vertLines: {
           color: chartSettings.showGridLines
-            ? chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            ? (isMobileView && isDarkMode && (!chartSettings.vertGridColor || chartSettings.vertGridColor === '#1e222d')
+                ? '#12151e'
+                : chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa'))
             : 'transparent',
           style: vertLineStyle,
         },
         horzLines: {
           color: chartSettings.showGridLines
-            ? chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            ? (isMobileView && isDarkMode && (!chartSettings.horzGridColor || chartSettings.horzGridColor === '#1e222d')
+                ? '#12151e'
+                : chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa'))
             : 'transparent',
           style: vertLineStyle,
         },
@@ -851,13 +855,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       grid: {
         vertLines: {
           color: chartSettings.showGridLines
-            ? chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            ? (isMobileView && isDarkMode && (!chartSettings.vertGridColor || chartSettings.vertGridColor === '#1e222d')
+                ? '#12151e'
+                : chartSettings.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa'))
             : 'transparent',
           style: vertLineStyle,
         },
         horzLines: {
           color: chartSettings.showGridLines
-            ? chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            ? (isMobileView && isDarkMode && (!chartSettings.horzGridColor || chartSettings.horzGridColor === '#1e222d')
+                ? '#12151e'
+                : chartSettings.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa'))
             : 'transparent',
           style: vertLineStyle,
         },
@@ -2047,8 +2055,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           overflow: 'hidden',
           background:
             chartSettings.backgroundType === 'gradient'
-              ? `linear-gradient(180deg, ${chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff')} 0%, ${chartSettings.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa')} 100%)`
-              : chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff'),
+              ? `linear-gradient(180deg, ${chartSettings.backgroundColor || (isDarkMode ? (isMobileView ? '#000000' : '#131722') : '#ffffff')} 0%, ${chartSettings.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa')} 100%)`
+              : (isMobileView && isDarkMode && (!chartSettings.backgroundColor || chartSettings.backgroundColor === '#131722')
+                  ? '#000000'
+                  : chartSettings.backgroundColor || (isDarkMode ? '#131722' : '#ffffff')),
         }}
           onContextMenu={handleViewportContextMenu}
           onMouseMove={handleViewportMouseMove}
