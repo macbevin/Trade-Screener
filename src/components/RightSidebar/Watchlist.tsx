@@ -70,6 +70,13 @@ export function saveWatchlistSymbols(symbols: string[]) {
   } catch {}
 }
 
+const BADGE_COLORS = ['#f7931a', '#2962ff', '#089981', '#ab47bc', '#00bcd4', '#e91e63', '#ff9800'];
+function getBadgeColor(sym: string): string {
+  let hash = 0;
+  for (let i = 0; i < sym.length; i++) hash = sym.charCodeAt(i) + ((hash << 5) - hash);
+  return BADGE_COLORS[Math.abs(hash) % BADGE_COLORS.length];
+}
+
 export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSymbol }) => {
   const [watchlistOrder, setWatchlistOrder] = useState<string[]>(() => getSavedWatchlistSymbols());
   const [, setLiveTick] = useState(0);
@@ -564,12 +571,20 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
                 onMouseLeave={() => setHoveredSymbol((prev) => (prev === item.symbol ? null : prev))}
                 style={{ position: 'relative' }}
               >
-                <div style={{ flex: 1.5, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: 13, textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                    {item.symbol}
+                <div style={{ flex: 1.5, minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
+                  <div
+                    className="tv-watchlist-badge"
+                    style={{ backgroundColor: getBadgeColor(item.symbol) }}
+                  >
+                    {item.symbol.replace(/[^A-Z0-9]/g, '').slice(0, 2)}
                   </div>
-                  <div style={{ fontSize: 10, color: 'var(--tv-text-secondary)' }}>
-                    {item.exchange}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 13, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                      {item.symbol}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--tv-text-secondary)', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                      {item.name || item.exchange}
+                    </div>
                   </div>
                 </div>
 

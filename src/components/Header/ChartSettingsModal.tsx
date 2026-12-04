@@ -69,7 +69,6 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
       <div
         className="tv-settings-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{ minWidth: 680 }}
       >
         {/* Modal Header */}
         <div className="tv-modal-header">

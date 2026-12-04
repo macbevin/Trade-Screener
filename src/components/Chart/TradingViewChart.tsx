@@ -1389,7 +1389,14 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       }
 
       if (isTfOrSymChanged) {
-        chartRef.current.timeScale().fitContent();
+        if (isMobileView && seriesData.length > 75) {
+          chartRef.current.timeScale().setVisibleLogicalRange({
+            from: seriesData.length - 75,
+            to: seriesData.length + 3,
+          });
+        } else {
+          chartRef.current.timeScale().fitContent();
+        }
         prevTimeframeRef.current = timeframe;
         prevSymbolRef.current = currentSymbol.symbol;
       }
