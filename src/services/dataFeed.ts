@@ -304,7 +304,187 @@ function resolveBinancePairSymbol(symbolObj: MarketSymbol): string {
   return clean;
 }
 
-// Fetch historical candles from Binance or synthesize correlated/simulated candles
+function resolveYahooSymbol(symbolObj: MarketSymbol): string | null {
+  const sym = symbolObj.symbol.toUpperCase().trim();
+  const ex = (symbolObj.exchange || '').toUpperCase();
+  if (symbolObj.category === 'crypto' || symbolObj.category === 'perps') return null;
+
+  const SPECIAL_MAP: Record<string, string> = {
+    XAUUSD: 'GC=F',
+    XAGUSD: 'SI=F',
+    USOIL: 'CL=F',
+    WTI: 'CL=F',
+    'CL1!': 'CL=F',
+    UKOIL: 'BZ=F',
+    BRENT: 'BZ=F',
+    'NG1!': 'NG=F',
+    'ES1!': 'ES=F',
+    'NQ1!': 'NQ=F',
+    'YM1!': 'YM=F',
+    'RTY1!': 'RTY=F',
+    'BTC1!': 'BTC=F',
+    SPX: '^GSPC',
+    SP500: '^GSPC',
+    NDX: '^IXIC',
+    NASDAQ: '^IXIC',
+    IXIC: '^IXIC',
+    DJI: '^DJI',
+    US30: '^DJI',
+    RUT: '^RUT',
+    VIX: '^VIX',
+    DXY: 'DX-Y.NYB',
+    NIFTY: '^NSEI',
+    NIFTY50: '^NSEI',
+    BANKNIFTY: '^NSEBANK',
+    SENSEX: '^BSESN',
+    UK100: '^FTSE',
+    FTSE: '^FTSE',
+    DE40: '^GDAXI',
+    DAX: '^GDAXI',
+    JP225: '^N225',
+    NIKKEI: '^N225',
+    HSI: '^HSI',
+    US10Y: '^TNX',
+    US30Y: '^TYX',
+    US02Y: '^IRX',
+  };
+  if (SPECIAL_MAP[sym]) return SPECIAL_MAP[sym];
+
+  if (symbolObj.category === 'forex' && sym.length === 6 && /^[A-Z]{6}$/.test(sym)) {
+    return `${sym}=X`;
+  }
+  if (ex === 'NSE' && !sym.endsWith('.NS')) return `${sym}.NS`;
+  if (ex === 'BSE' && !sym.endsWith('.BO')) return `${sym}.BO`;
+  if (ex === 'LSE' && !sym.endsWith('.L')) return `${sym}.L`;
+  if (ex === 'TSX' && !sym.endsWith('.TO')) return `${sym}.TO`;
+
+  return sym.replace(/!/g, '=F');
+}
+
+function mapTimeframeToYahoo(tf: Timeframe): { interval: string; range: string } {
+  switch (tf) {
+    case '1s':
+    case '1m':
+      return { interval: '1m', range: '5d' };
+    case '3m':
+      return { interval: '2m', range: '1mo' };
+    case '5m':
+      return { interval: '5m', range: '1mo' };
+    case '15m':
+      return { interval: '15m', range: '60d' };
+    case '30m':
+      return { interval: '30m', range: '60d' };
+    case '1h':
+    case '2h':
+      return { interval: '60m', range: '730d' };
+    case '4h':
+      return { interval: '60m', range: '730d' };
+    case '1D':
+      return { interval: '1d', range: '20y' };
+    case '1W':
+      return { interval: '1wk', range: '20y' };
+    case '1M':
+      return { interval: '1mo', range: '20y' };
+    default:
+      return { interval: '1d', range: '5y' };
+  }
+}
+
+async function fetchYahooChartRaw(yahooSym: string, interval: string, range: string): Promise<any | null> {
+  const qs = `symbol=${encodeURIComponent(yahooSym)}&interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`;
+  const endpoints = [
+    `/api/yahoo?${qs}`,
+    `https://trade-screener.mttalpharadar.workers.dev/api/yahoo?${qs}`,
+  ];
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) continue;
+      const json = await res.json();
+      const result = json?.chart?.result?.[0];
+      if (result && Array.isArray(result.timestamp) && result.timestamp.length > 0) {
+        return result;
+      }
+    } catch {
+      // try next endpoint
+    }
+  }
+  return null;
+}
+
+async function fetchForexLiveRate(symbolObj: MarketSymbol): Promise<number | null> {
+  const sym = symbolObj.symbol.toUpperCase();
+  if (sym.length !== 6 || !/^[A-Z]{6}$/.test(sym)) return null;
+  const base = sym.slice(0, 3);
+  const quote = sym.slice(3, 6);
+  try {
+    const res = await fetch(`https://open.er-api.com/v6/latest/${base}`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const rate = json?.rates?.[quote];
+      if (typeof rate === 'number' && rate > 0) return rate;
+    }
+  } catch {}
+  return null;
+}
+
+async function fetchForexFallbackCandles(symbolObj: MarketSymbol, timeframe: Timeframe): Promise<Candle[] | null> {
+  const sym = symbolObj.symbol.toUpperCase();
+  if (sym.length !== 6 || !/^[A-Z]{6}$/.test(sym)) return null;
+  const base = sym.slice(0, 3);
+  const quote = sym.slice(3, 6);
+  const digits = symbolObj.digits ?? (quote === 'JPY' ? 3 : 5);
+  try {
+    const end = new Date();
+    const start = new Date(end.getTime() - 365 * 86400 * 1000);
+    const fmt = (d: Date) => d.toISOString().slice(0, 10);
+    const res = await fetch(
+      `https://api.frankfurter.dev/v1/${fmt(start)}..${fmt(end)}?base=${base}&symbols=${quote}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    const ratesObj = json?.rates || {};
+    const dates = Object.keys(ratesObj).sort();
+    if (dates.length < 5) return null;
+    const candles: Candle[] = [];
+    let prevClose = ratesObj[dates[0]]?.[quote];
+    for (const dStr of dates) {
+      const val = ratesObj[dStr]?.[quote];
+      if (typeof val !== 'number' || val <= 0) continue;
+      const t = Math.floor(new Date(`${dStr}T00:00:00Z`).getTime() / 1000);
+      const o = prevClose || val;
+      const c = val;
+      const spread = Math.abs(c - o) * 0.35 + val * 0.0012;
+      candles.push({
+        time: t,
+        open: Number(o.toFixed(digits)),
+        high: Number((Math.max(o, c) + spread).toFixed(digits)),
+        low: Number(Math.max(0.00001, Math.min(o, c) - spread).toFixed(digits)),
+        close: Number(c.toFixed(digits)),
+        volume: 1000,
+      });
+      prevClose = c;
+    }
+    const liveRate = await fetchForexLiveRate(symbolObj);
+    if (liveRate && candles.length > 0) {
+      const last = candles[candles.length - 1];
+      last.close = Number(liveRate.toFixed(digits));
+      last.high = Math.max(last.high, last.close);
+      last.low = Math.min(last.low, last.close);
+      symbolObj.price = last.close;
+      const shared = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === symbolObj.symbol);
+      if (shared) shared.price = last.close;
+    }
+    return extendCandlesTo20Years(candles, timeframe, digits);
+  } catch {
+    return null;
+  }
+}
+
+// Fetch historical candles from Binance or Yahoo Finance / Forex feeds
 export async function fetchHistoricalCandles(
   symbolObj: MarketSymbol,
   timeframe: Timeframe
@@ -377,7 +557,77 @@ export async function fetchHistoricalCandles(
     } catch {
       // Fall back cleanly to simulated candles
     }
-    return generateSimulatedCandles(
+    // 3. Real Stocks, Forex, Indices, Futures & Bonds via Yahoo Finance / Frankfurter
+  const yahooSym = resolveYahooSymbol(symbolObj);
+  if (yahooSym) {
+    try {
+      const { interval, range } = mapTimeframeToYahoo(timeframe);
+      const result = await fetchYahooChartRaw(yahooSym, interval, range);
+      if (result) {
+        const timestamps: number[] = result.timestamp;
+        const quote = result.indicators?.quote?.[0] || {};
+        const opens: (number | null)[] = quote.open || [];
+        const highs: (number | null)[] = quote.high || [];
+        const lows: (number | null)[] = quote.low || [];
+        const closes: (number | null)[] = quote.close || [];
+        const volumes: (number | null)[] = quote.volume || [];
+        const digits = symbolObj.digits ?? (symbolObj.category === 'forex' ? 4 : 2);
+
+        const parsed: Candle[] = [];
+        for (let i = 0; i < timestamps.length; i++) {
+          const c = closes[i];
+          if (c === null || c === undefined || isNaN(c)) continue;
+          const o = opens[i] ?? c;
+          const h = highs[i] ?? Math.max(o, c);
+          const l = lows[i] ?? Math.min(o, c);
+          const v = volumes[i] ?? 0;
+          parsed.push({
+            time: timestamps[i],
+            open: Number(o.toFixed(digits)),
+            high: Number(Math.max(h, o, c).toFixed(digits)),
+            low: Number(Math.min(l, o, c).toFixed(digits)),
+            close: Number(c.toFixed(digits)),
+            volume: Math.round(v),
+          });
+        }
+
+        const metaPrice = result.meta?.regularMarketPrice;
+        const prevClose = result.meta?.chartPreviousClose || result.meta?.previousClose;
+        if (typeof metaPrice === 'number' && metaPrice > 0) {
+          const rounded = Number(metaPrice.toFixed(digits));
+          symbolObj.price = rounded;
+          const shared = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === symbolObj.symbol);
+          if (shared) {
+            shared.price = rounded;
+            if (typeof prevClose === 'number' && prevClose > 0) {
+              shared.change24h = Number((((metaPrice - prevClose) / prevClose) * 100).toFixed(2));
+              symbolObj.change24h = shared.change24h;
+            }
+          }
+          if (parsed.length > 0) {
+            const last = parsed[parsed.length - 1];
+            last.close = rounded;
+            last.high = Math.max(last.high, rounded);
+            last.low = Math.min(last.low, rounded);
+          }
+          window.dispatchEvent(new CustomEvent('tv_symbols_updated'));
+        }
+
+        if (parsed.length > 0) {
+          return extendCandlesTo20Years(parsed, timeframe, digits);
+        }
+      }
+    } catch {
+      // Fall through to Forex or simulated fallback
+    }
+  }
+
+  if (symbolObj.category === 'forex') {
+    const fxCandles = await fetchForexFallbackCandles(symbolObj, timeframe);
+    if (fxCandles && fxCandles.length > 0) return fxCandles;
+  }
+
+  return generateSimulatedCandles(
       symbolObj.price,
       timeframe,
       get20YearBarCount(timeframe),
@@ -437,6 +687,76 @@ export async function fetchHistoricalCandles(
     } catch {
       // Fallback to generator
     }
+  }
+
+  // 3. Real Stocks, Forex, Indices, Futures & Bonds via Yahoo Finance / Frankfurter
+  const yahooSym = resolveYahooSymbol(symbolObj);
+  if (yahooSym) {
+    try {
+      const { interval, range } = mapTimeframeToYahoo(timeframe);
+      const result = await fetchYahooChartRaw(yahooSym, interval, range);
+      if (result) {
+        const timestamps: number[] = result.timestamp;
+        const quote = result.indicators?.quote?.[0] || {};
+        const opens: (number | null)[] = quote.open || [];
+        const highs: (number | null)[] = quote.high || [];
+        const lows: (number | null)[] = quote.low || [];
+        const closes: (number | null)[] = quote.close || [];
+        const volumes: (number | null)[] = quote.volume || [];
+        const digits = symbolObj.digits ?? (symbolObj.category === 'forex' ? 4 : 2);
+
+        const parsed: Candle[] = [];
+        for (let i = 0; i < timestamps.length; i++) {
+          const c = closes[i];
+          if (c === null || c === undefined || isNaN(c)) continue;
+          const o = opens[i] ?? c;
+          const h = highs[i] ?? Math.max(o, c);
+          const l = lows[i] ?? Math.min(o, c);
+          const v = volumes[i] ?? 0;
+          parsed.push({
+            time: timestamps[i],
+            open: Number(o.toFixed(digits)),
+            high: Number(Math.max(h, o, c).toFixed(digits)),
+            low: Number(Math.min(l, o, c).toFixed(digits)),
+            close: Number(c.toFixed(digits)),
+            volume: Math.round(v),
+          });
+        }
+
+        const metaPrice = result.meta?.regularMarketPrice;
+        const prevClose = result.meta?.chartPreviousClose || result.meta?.previousClose;
+        if (typeof metaPrice === 'number' && metaPrice > 0) {
+          const rounded = Number(metaPrice.toFixed(digits));
+          symbolObj.price = rounded;
+          const shared = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === symbolObj.symbol);
+          if (shared) {
+            shared.price = rounded;
+            if (typeof prevClose === 'number' && prevClose > 0) {
+              shared.change24h = Number((((metaPrice - prevClose) / prevClose) * 100).toFixed(2));
+              symbolObj.change24h = shared.change24h;
+            }
+          }
+          if (parsed.length > 0) {
+            const last = parsed[parsed.length - 1];
+            last.close = rounded;
+            last.high = Math.max(last.high, rounded);
+            last.low = Math.min(last.low, rounded);
+          }
+          window.dispatchEvent(new CustomEvent('tv_symbols_updated'));
+        }
+
+        if (parsed.length > 0) {
+          return extendCandlesTo20Years(parsed, timeframe, digits);
+        }
+      }
+    } catch {
+      // Fall through to Forex or simulated fallback
+    }
+  }
+
+  if (symbolObj.category === 'forex') {
+    const fxCandles = await fetchForexFallbackCandles(symbolObj, timeframe);
+    if (fxCandles && fxCandles.length > 0) return fxCandles;
   }
 
   return generateSimulatedCandles(
@@ -630,10 +950,76 @@ export class LiveDataFeed {
     if (isBinanceStreamable(this.currentSymbol)) {
       this.startBinanceWebSocket();
       this.startOneSecondHeartbeat();
+    } else if (resolveYahooSymbol(this.currentSymbol)) {
+      this.startYahooLivePolling();
     } else {
       this.startSimulatedFeed();
     }
     this.startOrderBookGenerator();
+  }
+
+  private startYahooLivePolling() {
+    if (this.isStopped) return;
+    const yahooSym = resolveYahooSymbol(this.currentSymbol);
+    const digits = this.currentSymbol.digits ?? (this.currentSymbol.category === 'forex' ? 4 : 2);
+
+    const pollOnce = async () => {
+      if (this.isStopped || !yahooSym) return;
+      let livePrice: number | null = null;
+      let liveVol = 100;
+
+      const result = await fetchYahooChartRaw(yahooSym, '1m', '1d');
+      if (result) {
+        const metaPrice = result.meta?.regularMarketPrice;
+        const quote = result.indicators?.quote?.[0] || {};
+        const closes: (number | null)[] = quote.close || [];
+        const vols: (number | null)[] = quote.volume || [];
+        const lastValidClose = [...closes].reverse().find((v) => typeof v === 'number' && v > 0);
+        livePrice = typeof metaPrice === 'number' && metaPrice > 0 ? metaPrice : lastValidClose ?? null;
+        const lastVol = [...vols].reverse().find((v) => typeof v === 'number' && v >= 0);
+        if (typeof lastVol === 'number') liveVol = Math.max(1, Math.round(lastVol));
+      }
+
+      if (livePrice === null && this.currentSymbol.category === 'forex') {
+        livePrice = await fetchForexLiveRate(this.currentSymbol);
+      }
+
+      if (this.isStopped || livePrice === null || livePrice <= 0) return;
+
+      const prev = this.lastPrice;
+      const halfSpread = this.getSpreadStep();
+      this.lastPrice = Number(livePrice.toFixed(digits));
+      this.bestBid = Number(Math.max(0.00000001, this.lastPrice - halfSpread).toFixed(digits));
+      this.bestAsk = Number((this.lastPrice + halfSpread).toFixed(digits));
+
+      const shared = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === this.currentSymbol.symbol);
+      if (shared) shared.price = this.lastPrice;
+
+      const now = Math.floor(Date.now() / 1000);
+      const step = getTimeframeSeconds(this.currentTimeframe);
+      const candleTime = Math.floor(now / step) * step;
+
+      this.emitOrderBookFromBidAsk();
+      this.onCandleUpdate({
+        time: candleTime,
+        open: this.lastPrice,
+        high: this.lastPrice,
+        low: this.lastPrice,
+        close: this.lastPrice,
+        volume: liveVol,
+      });
+
+      this.onTradeUpdate({
+        id: Math.random().toString(36).substring(7),
+        price: this.lastPrice,
+        amount: Number((Math.random() * 5 + 1).toFixed(2)),
+        time: now,
+        side: this.lastPrice >= prev ? 'buy' : 'sell',
+      });
+    };
+
+    pollOnce();
+    this.timer = window.setInterval(pollOnce, 5000);
   }
 
   private startBinanceWebSocket() {

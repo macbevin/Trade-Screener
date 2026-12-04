@@ -10,6 +10,38 @@ function localPersistencePlugin(): Plugin {
   const handleMiddleware = (req: any, res: any, next: any) => {
     const url = req.url ? req.url.split('?')[0] : ''
 
+    if (url === '/api/yahoo' && req.method === 'GET') {
+      const reqUrl = new URL(req.url || '', 'http://localhost')
+      const sym = reqUrl.searchParams.get('symbol') || ''
+      const interval = reqUrl.searchParams.get('interval') || '1d'
+      const range = reqUrl.searchParams.get('range') || '1y'
+      if (!sym) {
+        res.statusCode = 400
+        res.end(JSON.stringify({ error: 'Missing symbol' }))
+        return
+      }
+      const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=${encodeURIComponent(interval)}&range=${encodeURIComponent(range)}`
+      fetch(target, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: 'application/json',
+        },
+      })
+        .then(async (yfRes) => {
+          const text = await yfRes.text()
+          res.statusCode = yfRes.status
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Access-Control-Allow-Origin', '*')
+          res.end(text)
+        })
+        .catch((err: any) => {
+          res.statusCode = 502
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ error: err?.message || 'Proxy error' }))
+        })
+      return
+    }
+
     if (url === '/api/save-state' && req.method === 'POST') {
       let body = ''
       req.on('data', (chunk: any) => {
@@ -80,6 +112,5 @@ function localPersistencePlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: './',
   plugins: [react(), localPersistencePlugin()],
 })
