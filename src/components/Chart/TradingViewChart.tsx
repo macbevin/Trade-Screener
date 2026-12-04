@@ -18,6 +18,7 @@ import {
   UTCTimestamp,
 } from 'lightweight-charts';
 import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap, Activity } from 'lucide-react';
+import { useDoubleTap } from '../../utils/doubleTap';
 import {
   Candle,
   ChartSettings,
@@ -2039,6 +2040,76 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     return false;
   };
 
+  const handleViewportDoubleAction = (clientX: number, clientY: number) => {
+    const rect = chartContainerRef.current?.getBoundingClientRect();
+    if (!rect || !chartRef.current || !mainSeriesRef.current) return;
+    const clickX = clientX - rect.left;
+    const clickY = clientY - rect.top;
+    const scaleWidth = chartRef.current.priceScale('right').width() || 75;
+
+    // 1. Double click/tap on right price scale
+    if (clickX >= rect.width - scaleWidth) {
+      for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+        const arrays = getIndicatorSeriesArrays(ind);
+        for (const data of arrays) {
+          if (data.length > 0) {
+            const lastVal = data[data.length - 1].value;
+            const tagY = mainSeriesRef.current.priceToCoordinate(lastVal);
+            if (tagY !== null && Math.abs(clickY - tagY) <= 18) {
+              onConfigureIndicator?.(ind);
+              return;
+            }
+          }
+        }
+      }
+      chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+      window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+      return;
+    }
+
+    // 2. Check if double-clicked/tapped near ANY existing drawing
+    for (const d of drawings) {
+      if (drawingsHidden) continue;
+      const dist = getDrawingDistance(d, clickX, clickY);
+      if (dist <= 18) {
+        onOpenDrawingSettings?.(d);
+        return;
+      }
+    }
+
+    // 3. Check if double-clicked/tapped near ANY indicator curve
+    for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+      const indDist = getIndicatorCurveDistance(ind, clickX, clickY);
+      if (indDist <= 18) {
+        onConfigureIndicator?.(ind);
+        return;
+      }
+    }
+
+    // 4. Check if double-clicked/tapped directly on a candlestick bar
+    const candleHit = isClickOnCandle(clickX, clickY);
+    if (candleHit) {
+      onOpenSettings?.('symbol');
+      return;
+    }
+
+    // 5. Blank background canvas -> toggles indicator subpanes or opens canvas settings
+    if (subIndicators.length > 0) {
+      handleToggleSubPanesHidden();
+    } else {
+      onOpenSettings?.('canvas');
+    }
+  };
+
+  const viewportDoubleTap = useDoubleTap<HTMLDivElement>((cx, cy) => {
+    handleViewportDoubleAction(cx, cy);
+  });
+
+  const legendDoubleTap = useDoubleTap<HTMLDivElement>((_cx, _cy, e) => {
+    e.stopPropagation();
+    onOpenSettings?.('symbol');
+  });
+
   return (
     <div
       ref={containerWrapperRef}
@@ -2097,66 +2168,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             }
           }}
           onMouseLeave={() => setScaleAddBtn((prev) => ({ ...prev, visible: false }))}
-          onDoubleClick={(e) => {
-            const rect = chartContainerRef.current?.getBoundingClientRect();
-            if (!rect || !chartRef.current || !mainSeriesRef.current) return;
-            const clickX = e.clientX - rect.left;
-            const clickY = e.clientY - rect.top;
-            const scaleWidth = chartRef.current.priceScale('right').width() || 75;
-
-            // 1. Double click on right price scale
-            if (clickX >= rect.width - scaleWidth) {
-              for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
-                const arrays = getIndicatorSeriesArrays(ind);
-                for (const data of arrays) {
-                  if (data.length > 0) {
-                    const lastVal = data[data.length - 1].value;
-                    const tagY = mainSeriesRef.current.priceToCoordinate(lastVal);
-                    if (tagY !== null && Math.abs(clickY - tagY) <= 18) {
-                      onConfigureIndicator?.(ind);
-                      return;
-                    }
-                  }
-                }
-              }
-              chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
-              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
-              return;
-            }
-
-            // 2. Check if double-clicked near ANY existing drawing (trendline, ray, rect, etc.)
-            for (const d of drawings) {
-              if (drawingsHidden) continue;
-              const dist = getDrawingDistance(d, clickX, clickY);
-              if (dist <= 16) {
-                onOpenDrawingSettings?.(d);
-                return;
-              }
-            }
-
-            // 3. Check if double-clicked near ANY indicator curve (SMA, EMA, WMA, VWAP, etc.)
-            for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
-              const indDist = getIndicatorCurveDistance(ind, clickX, clickY);
-              if (indDist <= 16) {
-                onConfigureIndicator?.(ind);
-                return;
-              }
-            }
-
-            // 4. Check if double-clicked directly on a candlestick bar
-            const candleHit = isClickOnCandle(clickX, clickY);
-            if (candleHit) {
-              onOpenSettings?.('symbol');
-              return;
-            }
-
-            // 5. Blank background canvas click -> toggles indicator subpanes (RSI, MACD, etc.) show/unshow!
-            if (subIndicators.length > 0) {
-              handleToggleSubPanesHidden();
-            } else {
-              onOpenSettings?.('canvas');
-            }
-          }}
+          onDoubleClick={(e) => handleViewportDoubleAction(e.clientX, e.clientY)}
+          {...viewportDoubleTap}
         >
         {/* Watermark in background */}
         {chartSettings.showWatermark && (
@@ -2188,7 +2201,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         {/* TradingView OHLC & Indicator Legend (Top-Left) */}
         <div className="tv-chart-legend">
           {isMobileView ? (
-            <div className="tv-mobile-legend-clean">
+            <div className="tv-mobile-legend-clean" {...legendDoubleTap}>
               {chartSettings.showSymbolLabel && (
                 <div
                   className="tv-mobile-legend-title"

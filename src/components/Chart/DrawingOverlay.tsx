@@ -1182,6 +1182,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     );
   };
 
+  const drawingTapRef = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
+
   // Helper for drawing interaction handlers (right click context menu & double click settings)
   const getDrawingHandlers = (d: DrawingElement, isPreview: boolean) => ({
     onClick: activeTool === 'eraser' && !isPreview
@@ -1205,6 +1207,27 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           e.stopPropagation();
           setSelectedId(d.id);
           onOpenDrawingSettings?.(d);
+        }
+      : undefined,
+    onTouchEnd: !isPreview
+      ? (e: React.TouchEvent) => {
+          if (e.changedTouches.length !== 1) return;
+          const t = e.changedTouches[0];
+          const now = Date.now();
+          const prev = drawingTapRef.current;
+          if (
+            prev &&
+            prev.id === d.id &&
+            now - prev.time < 350 &&
+            Math.hypot(t.clientX - prev.x, t.clientY - prev.y) < 32
+          ) {
+            drawingTapRef.current = null;
+            e.stopPropagation();
+            setSelectedId(d.id);
+            onOpenDrawingSettings?.(d);
+          } else {
+            drawingTapRef.current = { id: d.id, time: now, x: t.clientX, y: t.clientY };
+          }
         }
       : undefined,
   });

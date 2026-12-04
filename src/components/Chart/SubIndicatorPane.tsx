@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { useDoubleTap } from '../../utils/doubleTap';
 import {
   createChart,
   IChartApi,
@@ -753,6 +754,11 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
     document.addEventListener('touchend', onTouchEnd);
   };
 
+  const paneDoubleTap = useDoubleTap<HTMLDivElement>((_cx, _cy, e) => {
+    e.stopPropagation();
+    onConfigureIndicator?.(indicator);
+  });
+
   return (
     <div
       ref={chartWrapperRef}
@@ -967,6 +973,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
             e.stopPropagation();
             onConfigureIndicator?.(indicator);
           }}
+          {...paneDoubleTap}
           style={{
             width: '100%',
             height: '100%',
