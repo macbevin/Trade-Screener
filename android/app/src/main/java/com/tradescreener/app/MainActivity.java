@@ -34,12 +34,20 @@ public class MainActivity extends BridgeActivity {
             content.setBackgroundColor(Color.BLACK);
             ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
-                        WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                        WindowInsetsCompat.Type.systemBars()
+                                | WindowInsetsCompat.Type.displayCutout()
+                                | WindowInsetsCompat.Type.ime()
                 );
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(content);
+        }
+
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().getSettings().setTextZoom(100);
+            getBridge().getWebView().getSettings().setUseWideViewPort(true);
+            getBridge().getWebView().getSettings().setLoadWithOverviewMode(true);
         }
     }
 }
