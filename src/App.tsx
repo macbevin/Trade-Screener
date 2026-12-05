@@ -77,6 +77,14 @@ export function App() {
     'none' | 'screener' | 'trading' | 'strategy' | 'pine' | 'orderbook' | 'trades' | 'technicals' | 'calendar' | 'news' | 'details'
   >('none');
 
+  const androidBackHandlerRef = useRef<() => boolean>(() => false);
+  useEffect(() => {
+    (window as any).__tvHandleAndroidBack = () => androidBackHandlerRef.current();
+    return () => {
+      delete (window as any).__tvHandleAndroidBack;
+    };
+  }, []);
+
   // Workspace Multi-Symbol Tabs
   const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
     try {
@@ -2040,6 +2048,54 @@ export function App() {
         } catch {}
       }
     }
+  };
+
+  androidBackHandlerRef.current = () => {
+    if (editingDrawing !== null) {
+      setEditingDrawing(null);
+      return true;
+    }
+    if (isIndicatorSettingsOpen) {
+      setIsIndicatorSettingsOpen(false);
+      return true;
+    }
+    if (isSettingsOpen) {
+      setIsSettingsOpen(false);
+      return true;
+    }
+    if (isIndicatorsOpen) {
+      setIsIndicatorsOpen(false);
+      return true;
+    }
+    if (isAlertModalOpen) {
+      setIsAlertModalOpen(false);
+      return true;
+    }
+    if (isSymbolSearchOpen) {
+      setIsSymbolSearchOpen(false);
+      return true;
+    }
+    if (isCompareModalOpen) {
+      setIsCompareModalOpen(false);
+      return true;
+    }
+    if (mobileFeatureModal !== 'none') {
+      setMobileFeatureModal('none');
+      return true;
+    }
+    if (mobileSheet !== 'none') {
+      setMobileSheet('none');
+      return true;
+    }
+    if (mobileTab !== 'chart') {
+      setMobileTab('chart');
+      return true;
+    }
+    if (activeDrawingTool !== 'crosshair' && activeDrawingTool !== 'cursor' && activeDrawingTool !== 'dot') {
+      setActiveDrawingTool('crosshair');
+      return true;
+    }
+    return false;
   };
 
   return (

@@ -13,6 +13,7 @@ import {
   HistogramSeries,
   ColorType,
   CrosshairMode,
+  TrackingModeExitMode,
   LineStyle,
   PriceScaleMode,
   UTCTimestamp,
@@ -694,6 +695,9 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       kineticScroll: {
         touch: true,
         mouse: false,
+      },
+      trackingMode: {
+        exitMode: TrackingModeExitMode.OnNextTap,
       },
       handleScroll: {
         mouseWheel: true,
