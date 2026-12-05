@@ -288,7 +288,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
   const currentChartTypeRef = useRef<ChartType | null>(null);
   const prevTimeframeRef = useRef<Timeframe>(timeframe);
-  const prevSymbolRef = useRef<string>(currentSymbol.symbol);
+  const prevSymbolRef = useRef<string>('');
 
   const markersPluginRef = useRef<any>(null);
   const highPriceLineRef = useRef<IPriceLine | null>(null);

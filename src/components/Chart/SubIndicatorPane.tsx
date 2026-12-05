@@ -173,11 +173,19 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         vertLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
         horzLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
       },
-      rightPriceScale: { borderColor: border },
+      rightPriceScale: {
+        borderColor: border,
+        autoScale: true,
+        scaleMargins: { top: 0.12, bottom: 0.12 },
+      },
       timeScale: {
         borderColor: border,
         timeVisible: true,
         tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
+      },
+      kineticScroll: {
+        touch: true,
+        mouse: false,
       },
     });
 
@@ -459,12 +467,14 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
 
     if (mainChart) {
       mainChart.timeScale().subscribeVisibleLogicalRangeChange(onMainRangeChange);
-      const currRange = mainChart.timeScale().getVisibleLogicalRange();
-      if (currRange) {
+      requestAnimationFrame(() => {
         try {
-          subChart.timeScale().setVisibleLogicalRange(currRange);
+          const currRange = mainChart.timeScale().getVisibleLogicalRange();
+          if (currRange && subChartRef.current) {
+            subChartRef.current.timeScale().setVisibleLogicalRange(currRange);
+          }
         } catch {}
-      }
+      });
     }
 
     let isSyncing = false;
