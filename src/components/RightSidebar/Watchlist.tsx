@@ -78,7 +78,7 @@ function MiniSparkline({ symbol, isUp }: { symbol: string; isUp: boolean }) {
   }, [symbol, isUp]);
 
   return (
-    <svg width="42" height="20" viewBox="0 0 42 20" style={{ flexShrink: 0, opacity: 0.9 }}>
+    <svg width="32" height="18" viewBox="0 0 42 20" style={{ flexShrink: 0, opacity: 0.9, marginRight: 4 }}>
       <polyline
         fill="none"
         stroke={color}

@@ -2155,26 +2155,9 @@ body {
     display: none !important;
   }
 
-  /* Full-width chart on mobile; Drawing Toolbar & Watchlist open via Bottom Nav */
+  /* Full-width chart on mobile; Drawing tools open via Mobile Draw Bottom Sheet */
   .tv-drawing-toolbar {
     display: none !important;
-  }
-
-  .tv-app-shell.mobile-draw-open .tv-drawing-toolbar {
-    display: flex !important;
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 94px;
-    width: 44px;
-    padding: 6px 3px;
-    overflow-y: auto;
-    scrollbar-width: none;
-    z-index: 130;
-    box-shadow: 4px 0 20px rgba(0, 0, 0, 0.55);
-  }
-  .tv-app-shell.mobile-draw-open .tv-drawing-toolbar::-webkit-scrollbar {
-    display: none;
   }
 
   .tv-sidebar {

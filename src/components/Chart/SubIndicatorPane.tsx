@@ -885,7 +885,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
             position: 'absolute',
             top: 4,
             left: 8,
-            right: 8,
+            right: 68,
             zIndex: 10,
             fontSize: 11,
             display: 'flex',

@@ -1420,7 +1420,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             to: seriesData.length + rightPad,
           });
         } else {
-          chartRef.current.timeScale().fitContent();
+          chartRef.current.timeScale().setVisibleLogicalRange({
+            from: -2,
+            to: seriesData.length + rightPad,
+          });
         }
         chartRef.current.priceScale('right').applyOptions({ autoScale: true });
         prevTimeframeRef.current = timeframe;
