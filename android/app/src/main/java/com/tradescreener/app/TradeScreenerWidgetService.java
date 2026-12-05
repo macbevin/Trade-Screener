@@ -5,13 +5,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +12,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class TradeScreenerWidgetService extends RemoteViewsService {
+    public static final Map<String, double[]> CACHE = new ConcurrentHashMap<>();
+
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
         return new WidgetRemoteViewsFactory(this.getApplicationContext());
@@ -27,16 +22,12 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
     static class QuoteEntry {
         final String symbol;
         final String label;
-        final String yahooTicker;
-        final boolean isCrypto;
         double price;
         double pct;
 
-        QuoteEntry(String symbol, String label, String yahooTicker, boolean isCrypto, double defaultPrice, double defaultPct) {
+        QuoteEntry(String symbol, String label, double defaultPrice, double defaultPct) {
             this.symbol = symbol;
             this.label = label;
-            this.yahooTicker = yahooTicker;
-            this.isCrypto = isCrypto;
             this.price = defaultPrice;
             this.pct = defaultPct;
         }
@@ -45,7 +36,6 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
     static class WidgetRemoteViewsFactory implements RemoteViewsFactory {
         private final Context context;
         private final List<QuoteEntry> items = new ArrayList<>();
-        private static final Map<String, double[]> CACHE = new ConcurrentHashMap<>();
 
         WidgetRemoteViewsFactory(Context context) {
             this.context = context;
@@ -54,20 +44,20 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
 
         private void initItems() {
             items.clear();
-            items.add(new QuoteEntry("BTCUSDT", "BINANCE", "BTCUSDT", true, 96500.0, 1.25));
-            items.add(new QuoteEntry("ETHUSDT", "BINANCE", "ETHUSDT", true, 3650.0, 0.85));
-            items.add(new QuoteEntry("SOLUSDT", "BINANCE", "SOLUSDT", true, 232.0, 2.10));
-            items.add(new QuoteEntry("AAPL", "NASDAQ · Apple", "AAPL", false, 242.50, 0.65));
-            items.add(new QuoteEntry("NVDA", "NASDAQ · NVIDIA", "NVDA", false, 145.20, 1.90));
-            items.add(new QuoteEntry("TSLA", "NASDAQ · Tesla", "TSLA", false, 355.80, -0.45));
-            items.add(new QuoteEntry("MSFT", "NASDAQ · Microsoft", "MSFT", false, 438.10, 0.55));
-            items.add(new QuoteEntry("GOOGL", "NASDAQ · Alphabet", "GOOGL", false, 176.40, 0.72));
-            items.add(new QuoteEntry("AMZN", "NASDAQ · Amazon", "AMZN", false, 218.60, 1.12));
-            items.add(new QuoteEntry("RELIANCE.NS", "NSE · Reliance", "RELIANCE.NS", false, 1315.40, 0.48));
-            items.add(new QuoteEntry("TCS.NS", "NSE · TCS", "TCS.NS", false, 4420.00, 0.34));
-            items.add(new QuoteEntry("INFY.NS", "NSE · Infosys", "INFY.NS", false, 1920.50, -0.28));
-            items.add(new QuoteEntry("EURUSD", "FX · EUR/USD", "EURUSD=X", false, 1.0562, 0.14));
-            items.add(new QuoteEntry("XAUUSD", "COMEX · Gold", "GC=F", false, 2648.50, 0.42));
+            items.add(new QuoteEntry("BTCUSDT", "BINANCE", 96500.0, 1.25));
+            items.add(new QuoteEntry("ETHUSDT", "BINANCE", 3650.0, 0.85));
+            items.add(new QuoteEntry("SOLUSDT", "BINANCE", 232.0, 2.10));
+            items.add(new QuoteEntry("AAPL", "NASDAQ · Apple", 242.50, 0.65));
+            items.add(new QuoteEntry("NVDA", "NASDAQ · NVIDIA", 145.20, 1.90));
+            items.add(new QuoteEntry("TSLA", "NASDAQ · Tesla", 355.80, -0.45));
+            items.add(new QuoteEntry("MSFT", "NASDAQ · Microsoft", 438.10, 0.55));
+            items.add(new QuoteEntry("GOOGL", "NASDAQ · Alphabet", 176.40, 0.72));
+            items.add(new QuoteEntry("AMZN", "NASDAQ · Amazon", 218.60, 1.12));
+            items.add(new QuoteEntry("RELIANCE.NS", "NSE · Reliance", 1315.40, 0.48));
+            items.add(new QuoteEntry("TCS.NS", "NSE · TCS", 4420.00, 0.34));
+            items.add(new QuoteEntry("INFY.NS", "NSE · Infosys", 1920.50, -0.28));
+            items.add(new QuoteEntry("EURUSD", "FX · EUR/USD", 1.0562, 0.14));
+            items.add(new QuoteEntry("XAUUSD", "COMEX · Gold", 2648.50, 0.42));
         }
 
         @Override
@@ -75,8 +65,6 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
 
         @Override
         public void onDataSetChanged() {
-            fetchBinanceQuotes();
-            fetchYahooQuotes();
             for (QuoteEntry entry : items) {
                 double[] cached = CACHE.get(entry.symbol);
                 if (cached != null) {
@@ -84,71 +72,6 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
                     entry.pct = cached[1];
                 }
             }
-        }
-
-        private void fetchBinanceQuotes() {
-            try {
-                URL url = new URL("https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22%5D");
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(3500);
-                conn.setReadTimeout(3500);
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) sb.append(line);
-                    reader.close();
-                    JSONArray arr = new JSONArray(sb.toString());
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject obj = arr.getJSONObject(i);
-                        CACHE.put(obj.getString("symbol"), new double[]{
-                                Double.parseDouble(obj.getString("lastPrice")),
-                                Double.parseDouble(obj.getString("priceChangePercent"))
-                        });
-                    }
-                }
-                conn.disconnect();
-            } catch (Exception ignored) {}
-        }
-
-        private void fetchYahooQuotes() {
-            try {
-                StringBuilder syms = new StringBuilder();
-                for (QuoteEntry e : items) {
-                    if (!e.isCrypto) {
-                        if (syms.length() > 0) syms.append(",");
-                        syms.append(e.yahooTicker);
-                    }
-                }
-                URL url = new URL("https://query1.finance.yahoo.com/v7/finance/quote?symbols=" + URLEncoder.encode(syms.toString(), "UTF-8"));
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-                conn.setConnectTimeout(3500);
-                conn.setReadTimeout(3500);
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = reader.readLine()) != null) sb.append(line);
-                    reader.close();
-                    JSONObject root = new JSONObject(sb.toString());
-                    JSONArray results = root.getJSONObject("quoteResponse").getJSONArray("result");
-                    for (int i = 0; i < results.length(); i++) {
-                        JSONObject q = results.getJSONObject(i);
-                        String ySym = q.optString("symbol");
-                        double price = q.optDouble("regularMarketPrice", Double.NaN);
-                        double pct = q.optDouble("regularMarketChangePercent", 0.0);
-                        if (!Double.isNaN(price)) {
-                            for (QuoteEntry e : items) {
-                                if (e.yahooTicker.equalsIgnoreCase(ySym)) {
-                                    CACHE.put(e.symbol, new double[]{price, pct});
-                                }
-                            }
-                        }
-                    }
-                }
-                conn.disconnect();
-            } catch (Exception ignored) {}
         }
 
         @Override
