@@ -128,10 +128,13 @@ export function App() {
   }, [isChartFullscreen]);
 
   const androidBackHandlerRef = useRef<() => boolean>(() => false);
+  const openSymbolFromWidgetRef = useRef<(sym: string) => void>(() => {});
   useEffect(() => {
     (window as any).__tvHandleAndroidBack = () => androidBackHandlerRef.current();
+    (window as any).__tvOpenSymbol = (sym: string) => openSymbolFromWidgetRef.current(sym);
     return () => {
       delete (window as any).__tvHandleAndroidBack;
+      delete (window as any).__tvOpenSymbol;
     };
   }, []);
 
@@ -2139,6 +2142,18 @@ export function App() {
           });
         } catch {}
       }
+    }
+  };
+
+  openSymbolFromWidgetRef.current = (symStr: string) => {
+    const clean = symStr.trim().toUpperCase();
+    const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol.toUpperCase() === clean);
+    if (found) {
+      handleSelectSymbol(found);
+      setIsOverviewOpen(false);
+      setMobileFeatureModal('none');
+      setMobileSheet('none');
+      setMobileTab('chart');
     }
   };
 

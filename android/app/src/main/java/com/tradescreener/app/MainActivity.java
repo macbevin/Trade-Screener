@@ -1,7 +1,10 @@
 package com.tradescreener.app;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Toast;
@@ -54,6 +57,8 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().getSettings().setLoadWithOverviewMode(true);
         }
 
+        handleWidgetIntent(getIntent());
+
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -88,5 +93,38 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetIntent(intent);
+    }
+
+    private void handleWidgetIntent(Intent intent) {
+        if (intent == null) return;
+        String sym = intent.getStringExtra("widget_symbol");
+        if (sym == null || sym.isEmpty()) return;
+        String safeSym = sym.replace("'", "");
+        Handler h = new Handler(Looper.getMainLooper());
+        Runnable tryOpen = new Runnable() {
+            int attempts = 0;
+            @Override
+            public void run() {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript(
+                            "(function(){ if (window.__tvOpenSymbol) { window.__tvOpenSymbol('" + safeSym + "'); return 'ok'; } return 'wait'; })()",
+                            val -> {
+                                if (!"\"ok\"".equals(val) && attempts < 20) {
+                                    attempts++;
+                                    h.postDelayed(this, 350L);
+                                }
+                            }
+                    );
+                }
+            }
+        };
+        h.postDelayed(tryOpen, 250L);
     }
 }

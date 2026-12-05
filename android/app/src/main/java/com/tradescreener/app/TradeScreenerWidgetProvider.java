@@ -6,119 +6,100 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.RemoteViews;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.util.HashMap;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.Executors;
 
 public class TradeScreenerWidgetProvider extends AppWidgetProvider {
     private static final String ACTION_REFRESH = "com.tradescreener.app.WIDGET_REFRESH";
-    private static final String[] SYMBOLS = {"BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"};
-    private static final int[] PRICE_IDS = {R.id.price_1, R.id.price_2, R.id.price_3, R.id.price_4};
-    private static final int[] CHG_IDS = {R.id.chg_1, R.id.chg_2, R.id.chg_3, R.id.chg_4};
+    private static final Handler TICK_HANDLER = new Handler(Looper.getMainLooper());
+    private static Runnable tickRunnable = null;
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        updateWidgetsAsync(context, appWidgetManager, appWidgetIds);
+        bindAllWidgets(context, appWidgetManager, appWidgetIds);
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list);
+        ensureLiveTickerLoop(context.getApplicationContext());
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (ACTION_REFRESH.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (ACTION_REFRESH.equals(action) || Intent.ACTION_USER_PRESENT.equals(action) || Intent.ACTION_SCREEN_ON.equals(action)) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
-            updateWidgetsAsync(context, mgr, ids);
+            if (ids != null && ids.length > 0) {
+                bindAllWidgets(context, mgr, ids);
+                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
+                ensureLiveTickerLoop(context.getApplicationContext());
+            }
         }
     }
 
-    private void updateWidgetsAsync(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
-        // Attach click intents immediately
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        if (tickRunnable != null) {
+            TICK_HANDLER.removeCallbacks(tickRunnable);
+            tickRunnable = null;
+        }
+    }
+
+    private void bindAllWidgets(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.trade_screener_widget);
+
+            Intent serviceIntent = new Intent(context, TradeScreenerWidgetService.class);
+            serviceIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+            serviceIntent.setData(Uri.parse(serviceIntent.toUri(Intent.URI_INTENT_SCHEME)));
+            views.setRemoteAdapter(R.id.widget_list, serviceIntent);
+
+            // Tap header to launch app
             Intent launchIntent = new Intent(context, MainActivity.class);
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent launchPending = PendingIntent.getActivity(
                     context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            views.setOnClickPendingIntent(R.id.widget_root, launchPending);
+            views.setOnClickPendingIntent(R.id.widget_header, launchPending);
 
+            // Tap Refresh badge
             Intent refreshIntent = new Intent(context, TradeScreenerWidgetProvider.class);
             refreshIntent.setAction(ACTION_REFRESH);
             PendingIntent refreshPending = PendingIntent.getBroadcast(
                     context, 1, refreshIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending);
 
+            // Tap any equity/crypto row -> open MainActivity with widget_symbol extra
+            Intent itemClickIntent = new Intent(context, MainActivity.class);
+            itemClickIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent itemClickPending = PendingIntent.getActivity(
+                    context, 2, itemClickIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+            views.setPendingIntentTemplate(R.id.widget_list, itemClickPending);
+
             mgr.updateAppWidget(appWidgetId, views);
         }
-
-        // Fetch live prices in background
-        Executors.newSingleThreadExecutor().execute(() -> {
-            Map<String, double[]> quotes = fetchBinanceQuotes();
-            if (quotes.isEmpty()) return;
-
-            for (int appWidgetId : appWidgetIds) {
-                RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.trade_screener_widget);
-                Intent launchIntent = new Intent(context, MainActivity.class);
-                PendingIntent launchPending = PendingIntent.getActivity(
-                        context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                views.setOnClickPendingIntent(R.id.widget_root, launchPending);
-
-                Intent refreshIntent = new Intent(context, TradeScreenerWidgetProvider.class);
-                refreshIntent.setAction(ACTION_REFRESH);
-                PendingIntent refreshPending = PendingIntent.getBroadcast(
-                        context, 1, refreshIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                views.setOnClickPendingIntent(R.id.widget_refresh, refreshPending);
-
-                for (int i = 0; i < SYMBOLS.length; i++) {
-                    double[] vals = quotes.get(SYMBOLS[i]);
-                    if (vals != null) {
-                        double price = vals[0];
-                        double pct = vals[1];
-                        String priceStr = price >= 1000
-                                ? String.format(Locale.US, "$%,.2f", price)
-                                : String.format(Locale.US, "$%.2f", price);
-                        String pctStr = String.format(Locale.US, "%s%.2f%%", pct >= 0 ? "+" : "", pct);
-                        views.setTextViewText(PRICE_IDS[i], priceStr);
-                        views.setTextViewText(CHG_IDS[i], pctStr);
-                        views.setTextColor(CHG_IDS[i], pct >= 0 ? Color.parseColor("#089981") : Color.parseColor("#F23645"));
-                    }
-                }
-                mgr.updateAppWidget(appWidgetId, views);
-            }
-        });
     }
 
-    private Map<String, double[]> fetchBinanceQuotes() {
-        Map<String, double[]> result = new HashMap<>();
-        try {
-            URL url = new URL("https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22BNBUSDT%22%5D");
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(6000);
-            if (conn.getResponseCode() == 200) {
-                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) sb.append(line);
-                reader.close();
-                JSONArray arr = new JSONArray(sb.toString());
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject obj = arr.getJSONObject(i);
-                    String sym = obj.getString("symbol");
-                    double price = Double.parseDouble(obj.getString("lastPrice"));
-                    double pct = Double.parseDouble(obj.getString("priceChangePercent"));
-                    result.put(sym, new double[]{price, pct});
+    private void ensureLiveTickerLoop(Context appContext) {
+        if (tickRunnable != null) return;
+        tickRunnable = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(appContext);
+                    int[] ids = mgr.getAppWidgetIds(new ComponentName(appContext, TradeScreenerWidgetProvider.class));
+                    if (ids != null && ids.length > 0) {
+                        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
+                        TICK_HANDLER.postDelayed(this, 1000L);
+                    } else {
+                        tickRunnable = null;
+                    }
+                } catch (Exception ignored) {
+                    TICK_HANDLER.postDelayed(this, 2000L);
                 }
             }
-            conn.disconnect();
-        } catch (Exception ignored) {}
-        return result;
+        };
+        TICK_HANDLER.postDelayed(tickRunnable, 1000L);
     }
 }
