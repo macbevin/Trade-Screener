@@ -303,17 +303,11 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="tv-header-left">
           {/* Brand Logo */}
           <div className="tv-brand" title="Trade Screener Platform">
-            <div className="tv-brand-logo" style={{ background: 'linear-gradient(180deg, #0b0e14 0%, #131a29 100%)', border: '1px solid rgba(41, 98, 255, 0.35)' }}>
+            <div className="tv-brand-logo" style={{ background: 'linear-gradient(180deg, #0a0e20 0%, #182650 100%)', border: '1px solid #00d4ff' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <line x1="5.8" y1="11" x2="5.8" y2="18.5" stroke="#2962ff" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="4.4" y="12.7" width="2.8" height="4" rx="0.7" fill="#2962ff" />
-                <line x1="11.8" y1="7.2" x2="11.8" y2="18.8" stroke="#00d4ff" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="10.4" y="9.4" width="2.8" height="6.8" rx="0.7" fill="#00d4ff" />
-                <line x1="17.8" y1="4.8" x2="17.8" y2="15.4" stroke="#089981" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="16.4" y="6.7" width="2.8" height="6.3" rx="0.7" fill="#089981" />
-                <path d="M3.6 17.3L9.4 11.5L13.9 13.9L20.2 5.3" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="20.2" cy="5.3" r="1.5" fill="#08dcaf" />
-                <circle cx="20.2" cy="5.3" r="0.75" fill="#ffffff" />
+                <path d="M4.3 7.2H12M8.2 7.2V17.3" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M11 16.3L13.9 11.5L16.3 13.9L19.9 6.7" stroke="#00e6b4" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="19.9" cy="6.7" r="1.4" fill="#ffffff" />
               </svg>
             </div>
             <span className="tv-brand-title">
