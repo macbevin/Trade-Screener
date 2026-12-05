@@ -89,11 +89,11 @@ export const ChartContextMenu: React.FC<ChartContextMenuProps> = ({
 }) => {
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  // Close when clicking outside or pressing Escape
+  // Close when clicking/tapping outside or pressing Escape
   useEffect(() => {
     if (!isOpen) return;
 
-    const handleMouseDown = (e: MouseEvent) => {
+    const handleOutside = (e: Event) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         onClose();
       }
@@ -105,10 +105,14 @@ export const ChartContextMenu: React.FC<ChartContextMenuProps> = ({
       }
     };
 
-    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('touchstart', handleOutside, true);
+    document.addEventListener('mousedown', handleOutside, true);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('touchstart', handleOutside, true);
+      document.removeEventListener('mousedown', handleOutside, true);
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
