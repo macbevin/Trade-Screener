@@ -9,7 +9,7 @@ import {
   isFillOpacityTool,
   Point,
 } from '../../types';
-import { Trash2, X, Lock, Unlock, Copy, Settings } from 'lucide-react';
+import { Trash2, X, Lock, Unlock, Copy, Settings, GripVertical } from 'lucide-react';
 import {
   calculateFixedRangeVolumeProfile,
   formatCompactVolume,
@@ -859,8 +859,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   if (drawingsHidden && !isCreationMode) return null;
 
   const selectedDrawing = drawings.find((d) => d.id === selectedId);
+  const [floatingToolbarPos, setFloatingToolbarPos] = useState<{ x: number; y: number } | null>(() => {
+    try {
+      const saved = localStorage.getItem('tv_floating_draw_toolbar_pos');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+  const toolbarDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
 
-  // Floating Quick Toolbar above selected drawing
+  // Floating Draggable Quick Toolbar over chart when a drawing is selected
   const renderFloatingToolbar = () => {
     if (!selectedDrawing || selectedDrawing.points.length === 0) return null;
     const sp = selectedDrawing.points.map((p) => getScreenPoint(p));
@@ -884,37 +892,92 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     const containerW = containerRef.current?.clientWidth || 1000;
     const containerH = containerRef.current?.clientHeight || 600;
     const isNarrow = containerW <= 768;
-    const foWidth = isNarrow ? Math.max(200, containerW - 16) : (showFillOpacity ? 640 : 480);
-    const clampedX = isNarrow ? 8 : Math.max(10, Math.min(minX, Math.max(10, containerW - toolbarWidth - 16)));
-    const clampedY = isNarrow ? Math.max(88, containerH - 48) : Math.max(10, minY - 48);
+    const defaultX = isNarrow
+      ? 8
+      : Math.max(10, Math.min(minX, Math.max(10, containerW - toolbarWidth - 16)));
+    const defaultY = isNarrow
+      ? Math.max(58, Math.min(minY - 52, containerH - 56))
+      : Math.max(10, Math.min(minY - 48, containerH - 54));
+
+    const posX = floatingToolbarPos
+      ? Math.max(8, Math.min(floatingToolbarPos.x, Math.max(8, containerW - (isNarrow ? 220 : 320))))
+      : defaultX;
+    const posY = floatingToolbarPos
+      ? Math.max(8, Math.min(floatingToolbarPos.y, Math.max(8, containerH - 48)))
+      : defaultY;
 
     return (
-      <foreignObject
-        x={clampedX}
-        y={clampedY}
-        width={foWidth}
-        height={42}
-        style={{ overflow: 'visible', pointerEvents: 'all' }}
+      <div
+        className="tv-floating-draw-toolbar"
+        style={{
+          position: 'absolute',
+          left: posX,
+          top: posY,
+          zIndex: 55,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '5px 8px',
+          width: 'max-content',
+          maxWidth: isNarrow ? 'calc(100% - 16px)' : 'calc(100% - 20px)',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          backgroundColor: 'rgba(30, 34, 45, 0.94)',
+          backdropFilter: 'blur(8px)',
+          border: '1px solid var(--tv-accent)',
+          borderRadius: 8,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+          pointerEvents: 'all',
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
+        {/* Drag Handle */}
         <div
-          className="tv-floating-draw-toolbar"
+          title="Drag Floating Toolbar"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            gap: 6,
-            padding: '4px 8px',
-            width: isNarrow ? 'max-content' : 'max-content',
-            maxWidth: isNarrow ? '100%' : undefined,
-            overflowX: isNarrow ? 'auto' : undefined,
-            WebkitOverflowScrolling: 'touch',
-            backgroundColor: 'var(--tv-bg-secondary)',
-            border: '1px solid var(--tv-accent)',
-            borderRadius: 6,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+            justifyContent: 'center',
+            cursor: 'grab',
+            color: 'var(--tv-text-secondary)',
+            padding: '2px 2px',
+            touchAction: 'none',
+            flexShrink: 0,
           }}
-          onMouseDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            toolbarDragRef.current = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origX: posX,
+              origY: posY,
+            };
+          }}
+          onPointerMove={(e) => {
+            if (!toolbarDragRef.current) return;
+            const nextPos = {
+              x: toolbarDragRef.current.origX + (e.clientX - toolbarDragRef.current.startX),
+              y: toolbarDragRef.current.origY + (e.clientY - toolbarDragRef.current.startY),
+            };
+            setFloatingToolbarPos(nextPos);
+          }}
+          onPointerUp={(e) => {
+            if (!toolbarDragRef.current) return;
+            const finalPos = {
+              x: Math.max(8, Math.min(toolbarDragRef.current.origX + (e.clientX - toolbarDragRef.current.startX), Math.max(8, containerW - 220))),
+              y: Math.max(8, Math.min(toolbarDragRef.current.origY + (e.clientY - toolbarDragRef.current.startY), Math.max(8, containerH - 48))),
+            };
+            toolbarDragRef.current = null;
+            setFloatingToolbarPos(finalPos);
+            try {
+              localStorage.setItem('tv_floating_draw_toolbar_pos', JSON.stringify(finalPos));
+            } catch {}
+          }}
         >
+          <GripVertical size={14} />
+        </div>
           {PALETTE.map((c) => (
             <div
               key={c}
@@ -1180,7 +1243,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             <X size={13} />
           </button>
         </div>
-      </foreignObject>
     );
   };
 
@@ -3726,10 +3788,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         {/* Live in-progress preview */}
         {previewDrawing && renderDrawing(previewDrawing, true)}
-
-        {/* Floating Toolbar for active selected drawing */}
-        {!drawingsLocked && renderFloatingToolbar()}
       </svg>
+
+      {/* Floating Draggable Toolbar for active selected drawing */}
+      {!drawingsLocked && renderFloatingToolbar()}
     </>
   );
 };
