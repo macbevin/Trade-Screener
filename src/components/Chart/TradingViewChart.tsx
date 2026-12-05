@@ -2859,6 +2859,33 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           </div>
         )}
 
+        {/* Bottom-left Small Brand Logo (TradingView-style chart badge) */}
+        <div
+          title="Trade Screener"
+          style={{
+            position: 'absolute',
+            left: 10,
+            bottom: 32,
+            zIndex: 22,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            padding: '3px 6px',
+            borderRadius: 6,
+            background: isDarkMode ? 'rgba(10, 14, 32, 0.58)' : 'rgba(255, 255, 255, 0.72)',
+            border: '1px solid rgba(0, 212, 255, 0.25)',
+            opacity: 0.78,
+            pointerEvents: 'none',
+            userSelect: 'none',
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4.3 7.2H12M8.2 7.2V17.3" stroke={isDarkMode ? '#ffffff' : '#0a0e20'} strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M11 16.3L13.9 11.5L16.3 13.9L19.9 6.7" stroke="#00e6b4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            <circle cx="19.9" cy="6.7" r="1.5" fill={isDarkMode ? '#ffffff' : '#00d4ff'} />
+          </svg>
+        </div>
+
         {/* Bottom-right A / L / % Scale Mode Quick Pills */}
         <div
           style={{
