@@ -28,6 +28,7 @@ import {
   Grid2X2,
   Star,
   MonitorDown,
+  Code2,
 } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
 import { SymbolSearchModal } from './SymbolSearchModal';
@@ -88,6 +89,7 @@ interface HeaderProps {
   onSaveLocalState?: () => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onOpenWidgetModal?: () => void;
 }
 
 const TIMEFRAMES: Timeframe[] = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'];
@@ -142,6 +144,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSaveLocalState,
   isFullscreen = false,
   onToggleFullscreen,
+  onOpenWidgetModal,
 }) => {
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const isSearchOpen = controlledSearchOpen !== undefined ? controlledSearchOpen : internalSearchOpen;
@@ -788,6 +791,17 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Embeddable Widget Builder */}
+          {onOpenWidgetModal && (
+            <button
+              className="tv-btn tv-btn-icon"
+              onClick={onOpenWidgetModal}
+              title="Create Embeddable Widget"
+            >
+              <Code2 size={15} />
+            </button>
           )}
 
           {/* Save to Local PC / GitHub */}

@@ -23,6 +23,7 @@ import {
 import {
   COMPREHENSIVE_SYMBOLS,
   fetchHistoricalCandles,
+  formatSymbolPrice,
   getSymbolBidAsk,
   getTimeframeSeconds,
   LiveDataFeed,
@@ -40,6 +41,8 @@ import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
 import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
 import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
+import { WidgetEmbedModal } from './components/Header/WidgetEmbedModal';
+import { SymbolLogo } from './components/Common/SymbolLogo';
 import { ObjectTreeModal } from './components/Chart/ObjectTreeModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
 import { MarketScreener } from './components/BottomPanel/MarketScreener';
@@ -83,7 +86,13 @@ export function App() {
   >('none');
   const [isOverviewOpen, setIsOverviewOpen] = useState(false);
   const [isObjectTreeOpen, setIsObjectTreeOpen] = useState(false);
+  const [isWidgetModalOpen, setIsWidgetModalOpen] = useState(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
+
+  const widgetParams =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+  const isWidgetMode = widgetParams?.get('widget') === '1';
+  const widgetType = widgetParams?.get('type') === 'ticker' ? 'ticker' : 'chart';
 
   const toggleChartFullscreen = () => {
     setIsChartFullscreen((prev) => {
@@ -2166,6 +2175,10 @@ export function App() {
       setIsObjectTreeOpen(false);
       return true;
     }
+    if (isWidgetModalOpen) {
+      setIsWidgetModalOpen(false);
+      return true;
+    }
     if (isOverviewOpen) {
       setIsOverviewOpen(false);
       return true;
@@ -2192,6 +2205,92 @@ export function App() {
     }
     return false;
   };
+
+  if (isWidgetMode) {
+    const paramSym = widgetParams?.get('symbol');
+    const paramTf = widgetParams?.get('tf') as Timeframe | null;
+    const paramTheme = widgetParams?.get('theme');
+    const widgetDark = paramTheme ? paramTheme === 'dark' : isDarkMode;
+    const activeWidgetSym =
+      (paramSym && COMPREHENSIVE_SYMBOLS.find((s) => s.symbol.toUpperCase() === paramSym.toUpperCase())) ||
+      currentSymbol;
+
+    if (widgetType === 'ticker') {
+      const tickerItems = COMPREHENSIVE_SYMBOLS.slice(0, 12);
+      return (
+        <div
+          style={{
+            width: '100vw',
+            height: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            padding: '0 14px',
+            overflowX: 'auto',
+            backgroundColor: widgetDark ? '#0b0e14' : '#ffffff',
+            color: widgetDark ? '#e2e8f0' : '#131722',
+            fontFamily: 'var(--tv-font)',
+          }}
+        >
+          {tickerItems.map((sym) => {
+            const up = sym.change24h >= 0;
+            return (
+              <a
+                key={sym.symbol}
+                href={`${window.location.origin}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  flexShrink: 0,
+                  padding: '4px 8px',
+                  borderRadius: 6,
+                  backgroundColor: widgetDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+                }}
+              >
+                <SymbolLogo symbol={sym} size={20} />
+                <span style={{ fontWeight: 700, fontSize: 12 }}>{sym.symbol}</span>
+                <span style={{ fontFamily: 'var(--tv-mono-font)', fontSize: 12 }}>{formatSymbolPrice(sym)}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: up ? '#089981' : '#f23645' }}>
+                  {up ? '+' : ''}
+                  {sym.change24h.toFixed(2)}%
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      );
+    }
+
+    return (
+      <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: widgetDark ? '#0b0e14' : '#ffffff' }}>
+        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <TradingViewChart
+            key={`widget_${activeWidgetSym.symbol}`}
+            currentSymbol={activeWidgetSym}
+            timeframe={paramTf || timeframe}
+            candles={candlesCache[`${activeWidgetSym.symbol}_${paramTf || timeframe}`] || candles}
+            chartType={chartType}
+            activeIndicators={activeIndicators}
+            activeDrawingTool="crosshair"
+            drawings={[]}
+            onAddDrawing={() => {}}
+            onUpdateDrawing={() => {}}
+            onDeleteDrawing={() => {}}
+            drawingsHidden={true}
+            drawingsLocked={true}
+            isDarkMode={widgetDark}
+            chartSettings={chartSettings}
+            onUpdateChartSettings={handleUpdateChartSettings}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -2260,6 +2359,7 @@ export function App() {
         onSaveLocalState={handleSaveAllSettingsLocally}
         isFullscreen={isChartFullscreen}
         onToggleFullscreen={toggleChartFullscreen}
+        onOpenWidgetModal={() => setIsWidgetModalOpen(true)}
       />
 
       {/* Main Workspace (Drawing Toolbar + Chart Stage + Right Sidebar) */}
@@ -2764,6 +2864,15 @@ export function App() {
                     <button
                       className="tv-mobile-tf-btn"
                       onClick={() => {
+                        setMobileSheet('none');
+                        setIsWidgetModalOpen(true);
+                      }}
+                    >
+                      <Code2 size={14} /><span>Embed Widget</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
                         const order: ('1x1' | '2x1' | '1x2' | '2x2')[] = ['1x1', '2x1', '1x2', '2x2'];
                         setChartLayout(order[(order.indexOf(chartLayout) + 1) % order.length]);
                         setMobileSheet('none');
@@ -3115,6 +3224,14 @@ export function App() {
         onRemoveIndicator={handleRemoveIndicator}
         onDeleteDrawing={handleDeleteDrawing}
         onClearAllDrawings={handleClearAllDrawings}
+      />
+
+      {/* Embeddable Widget Generator Modal */}
+      <WidgetEmbedModal
+        isOpen={isWidgetModalOpen}
+        onClose={() => setIsWidgetModalOpen(false)}
+        currentSymbol={currentSymbol}
+        timeframe={timeframe}
       />
 
       {/* Floating Alerts Modal */}

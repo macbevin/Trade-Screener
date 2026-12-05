@@ -37,6 +37,19 @@
 
         </activity>
 
+        <receiver
+            android:name=".TradeScreenerWidgetProvider"
+            android:exported="true"
+            android:label="Trade Screener Watchlist">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.tradescreener.app.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/trade_screener_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
