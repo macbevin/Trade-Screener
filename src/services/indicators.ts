@@ -608,16 +608,24 @@ export interface IchimokuPoint {
   base: number | null;
   spanA: number | null;
   spanB: number | null;
+  lagging: number | null;
 }
 
-// Ichimoku Cloud
+// Ichimoku Cloud (exact TradingView Pine Script 9, 26, 52, 26 displacement + Kumo + Chikou)
 export function calculateIchimokuCloud(
   candles: Candle[],
   conversionPeriod: number = 9,
   basePeriod: number = 26,
-  spanBPeriod: number = 52
+  spanBPeriod: number = 52,
+  displacement: number = 26
 ): IchimokuPoint[] {
-  const result: IchimokuPoint[] = [];
+  if (candles.length === 0) return [];
+  const offset = Math.max(0, displacement - 1);
+  const stepSec =
+    candles.length >= 2
+      ? Math.max(1, candles[candles.length - 1].time - candles[candles.length - 2].time)
+      : 86400;
+
   const midpoint = (endIdx: number, len: number): number | null => {
     if (endIdx < len - 1) return null;
     let hi = -Infinity;
@@ -626,16 +634,49 @@ export function calculateIchimokuCloud(
       if (candles[j].high > hi) hi = candles[j].high;
       if (candles[j].low < lo) lo = candles[j].low;
     }
-    return Number(((hi + lo) / 2).toFixed(4));
+    return (hi + lo) / 2;
   };
+
+  const totalLen = candles.length + offset;
+  const result: IchimokuPoint[] = new Array(totalLen);
+  for (let i = 0; i < totalLen; i++) {
+    const t =
+      i < candles.length
+        ? candles[i].time
+        : candles[candles.length - 1].time + (i - candles.length + 1) * stepSec;
+    result[i] = {
+      time: t,
+      conversion: null,
+      base: null,
+      spanA: null,
+      spanB: null,
+      lagging: null,
+    };
+  }
 
   for (let i = 0; i < candles.length; i++) {
     const conv = midpoint(i, conversionPeriod);
     const base = midpoint(i, basePeriod);
-    const spanA = conv !== null && base !== null ? Number(((conv + base) / 2).toFixed(4)) : null;
+    const spanA = conv !== null && base !== null ? (conv + base) / 2 : null;
     const spanB = midpoint(i, spanBPeriod);
-    result.push({ time: candles[i].time, conversion: conv, base, spanA, spanB });
+
+    result[i].conversion = conv;
+    result[i].base = base;
+
+    // Leading Spans projected forward by (displacement - 1) bars
+    const fwdIdx = i + offset;
+    if (fwdIdx < totalLen) {
+      result[fwdIdx].spanA = spanA;
+      result[fwdIdx].spanB = spanB;
+    }
+
+    // Lagging Span (Chikou) projected backward by (displacement - 1) bars
+    const bwdIdx = i - offset;
+    if (bwdIdx >= 0) {
+      result[bwdIdx].lagging = candles[i].close;
+    }
   }
+
   return result;
 }
 

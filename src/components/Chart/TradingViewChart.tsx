@@ -1798,7 +1798,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           candles,
           ind.tenkanPeriod ?? 9,
           ind.kijunPeriod ?? 26,
-          ind.senkouBPeriod ?? 52
+          ind.senkouBPeriod ?? 52,
+          ind.displacement ?? 26
         );
         const convSeries = chartRef.current!.addSeries(LineSeries, {
           color: ind.color || '#2962ff',
@@ -1814,25 +1815,31 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: false,
         });
+        const laggingSeries = chartRef.current!.addSeries(LineSeries, {
+          color: '#43a047',
+          lineWidth: 1,
+          title: isIndLabelVisible ? 'Chikou' : '',
+          lastValueVisible: false,
+          priceLineVisible: false,
+        });
         const spanASeries = chartRef.current!.addSeries(LineSeries, {
           color: ind.upperColor || '#26a69a',
           lineWidth: 1,
-          lineStyle: LineStyle.Dotted,
           lastValueVisible: false,
           priceLineVisible: false,
         });
         const spanBSeries = chartRef.current!.addSeries(LineSeries, {
           color: ind.lowerColor || '#ef5350',
           lineWidth: 1,
-          lineStyle: LineStyle.Dotted,
           lastValueVisible: false,
           priceLineVisible: false,
         });
         convSeries.setData(ichiData.filter((d) => d.conversion !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.conversion! })));
         baseSeries.setData(ichiData.filter((d) => d.base !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.base! })));
+        laggingSeries.setData(ichiData.filter((d) => d.lagging !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.lagging! })));
         spanASeries.setData(ichiData.filter((d) => d.spanA !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.spanA! })));
         spanBSeries.setData(ichiData.filter((d) => d.spanB !== null).map((d) => ({ time: d.time as UTCTimestamp, value: d.spanB! })));
-        indicatorSeriesMap.current.set(ind.id, [convSeries, baseSeries, spanASeries, spanBSeries]);
+        indicatorSeriesMap.current.set(ind.id, [convSeries, baseSeries, laggingSeries, spanASeries, spanBSeries]);
       }
     });
   }, [activeIndicators, candles, timeframe, chartSettings.showIndicatorLastValueLabels, isMobileView]);
@@ -3010,6 +3017,82 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             %
           </button>
         </div>
+
+        {/* Ichimoku Kumo Cloud Shaded Fill (Green/Red between Span A and Span B) */}
+        {(() => {
+          const ichiInd = activeIndicators.find(
+            (i) => i.type === 'IchimokuCloud' && i.pane === 'main' && i.visible && i.showFill !== false
+          );
+          if (!ichiInd || !chartRef.current || !mainSeriesRef.current || candles.length < 2) return null;
+          const ichi = calculateIchimokuCloud(
+            candles,
+            ichiInd.tenkanPeriod ?? 9,
+            ichiInd.kijunPeriod ?? 26,
+            ichiInd.senkouBPeriod ?? 52,
+            ichiInd.displacement ?? 26
+          );
+          const timeScale = chartRef.current.timeScale();
+          const series = mainSeriesRef.current;
+          const x0 = timeScale.timeToCoordinate(candles[0].time as any);
+          const xLast = timeScale.timeToCoordinate(candles[candles.length - 1].time as any);
+          const barPx =
+            candles.length >= 2 && x0 !== null && xLast !== null
+              ? (xLast - x0) / Math.max(1, candles.length - 1)
+              : null;
+          const lastTime = candles[candles.length - 1].time;
+          const stepSec = Math.max(1, lastTime - candles[candles.length - 2].time);
+
+          const getX = (t: number) => {
+            const c = timeScale.timeToCoordinate(t as any);
+            if (c !== null && !isNaN(c)) return c;
+            if (t > lastTime && xLast !== null && barPx !== null) {
+              return xLast + ((t - lastTime) / stepSec) * barPx;
+            }
+            return null;
+          };
+
+          const polys: { points: string; fill: string }[] = [];
+          for (let i = 0; i < ichi.length - 1; i++) {
+            const p1 = ichi[i];
+            const p2 = ichi[i + 1];
+            if (p1.spanA === null || p1.spanB === null || p2.spanA === null || p2.spanB === null) continue;
+            const x1 = getX(p1.time);
+            const x2 = getX(p2.time);
+            const yA1 = series.priceToCoordinate(p1.spanA);
+            const yB1 = series.priceToCoordinate(p1.spanB);
+            const yA2 = series.priceToCoordinate(p2.spanA);
+            const yB2 = series.priceToCoordinate(p2.spanB);
+            if (
+              x1 === null || x2 === null ||
+              yA1 === null || yB1 === null || yA2 === null || yB2 === null ||
+              isNaN(x1) || isNaN(x2) || isNaN(yA1) || isNaN(yB1) || isNaN(yA2) || isNaN(yB2)
+            ) {
+              continue;
+            }
+            const isBull = (p1.spanA + p2.spanA) >= (p1.spanB + p2.spanB);
+            polys.push({
+              points: `${x1.toFixed(1)},${yA1.toFixed(1)} ${x2.toFixed(1)},${yA2.toFixed(1)} ${x2.toFixed(1)},${yB2.toFixed(1)} ${x1.toFixed(1)},${yB1.toFixed(1)}`,
+              fill: isBull ? 'rgba(38, 166, 154, 0.16)' : 'rgba(239, 83, 80, 0.16)',
+            });
+          }
+          if (polys.length === 0) return null;
+          return (
+            <svg
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 1,
+              }}
+            >
+              {polys.map((poly, idx) => (
+                <polygon key={idx} points={poly.points} fill={poly.fill} />
+              ))}
+            </svg>
+          );
+        })()}
 
         {/* Jump to Latest Candle (>>) button when scrolled back in history */}
         {isScrolledBack && (
