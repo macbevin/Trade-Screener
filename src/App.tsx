@@ -984,10 +984,23 @@ export function App() {
     return () => window.removeEventListener('tv_timezone_changed', handleTzChanged);
   }, []);
 
+  const [globalBackground, setGlobalBackground] = useState<{
+    backgroundType: 'solid' | 'gradient';
+    backgroundColor: string;
+    backgroundColor2: string;
+  } | null>(() => {
+    try {
+      const saved = localStorage.getItem('tv_canvas_background_v1');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+
   const rawChartSettings = symbolSettings[currentSymbol.symbol] || DEFAULT_CHART_SETTINGS;
   const chartSettings: ChartSettings = {
     ...DEFAULT_CHART_SETTINGS,
     ...rawChartSettings,
+    ...(globalBackground || {}),
     timezone: currentTimezone || rawChartSettings.timezone || 'UTC',
     fontFamily: rawChartSettings.fontFamily || siteFont,
   };
@@ -1007,10 +1020,23 @@ export function App() {
         localStorage.setItem('tv_chart_timezone', newSettings.timezone);
       } catch {}
     }
+    const nextBg = {
+      backgroundType: newSettings.backgroundType,
+      backgroundColor: newSettings.backgroundColor,
+      backgroundColor2: newSettings.backgroundColor2,
+    };
+    setGlobalBackground(nextBg);
+    try {
+      localStorage.setItem('tv_canvas_background_v1', JSON.stringify(nextBg));
+    } catch {}
     setSymbolSettings((prev) => {
       const updated: Record<string, ChartSettings> = {};
       for (const k in prev) {
-        updated[k] = { ...prev[k], timezone: newSettings.timezone || currentTimezone };
+        updated[k] = {
+          ...prev[k],
+          timezone: newSettings.timezone || currentTimezone,
+          ...nextBg,
+        };
       }
       updated[currentSymbol.symbol] = newSettings;
       try {

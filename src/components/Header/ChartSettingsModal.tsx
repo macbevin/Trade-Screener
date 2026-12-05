@@ -592,6 +592,53 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                       )}
                     </div>
                   </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                    {[
+                      { label: 'Obsidian', type: 'solid' as const, c1: '#0b0e14', c2: '#131a29' },
+                      { label: 'Midnight Gradient', type: 'gradient' as const, c1: '#090d16', c2: '#162447' },
+                      { label: 'Emerald Depth', type: 'gradient' as const, c1: '#071312', c2: '#0d2b26' },
+                      { label: 'Royal Indigo', type: 'gradient' as const, c1: '#0e0b1a', c2: '#241b4b' },
+                      { label: 'Carbon Slate', type: 'gradient' as const, c1: '#131722', c2: '#222838' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() =>
+                          updateDraft({
+                            backgroundType: preset.type,
+                            backgroundColor: preset.c1,
+                            backgroundColor2: preset.c2,
+                          })
+                        }
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '4px 8px',
+                          borderRadius: 6,
+                          border: '1px solid var(--tv-border)',
+                          background: 'var(--tv-bg-tertiary)',
+                          color: 'var(--tv-text-primary)',
+                          fontSize: 11,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 12,
+                            height: 12,
+                            borderRadius: 3,
+                            background:
+                              preset.type === 'gradient'
+                                ? `linear-gradient(180deg, ${preset.c1}, ${preset.c2})`
+                                : preset.c1,
+                            border: '1px solid rgba(255,255,255,0.2)',
+                          }}
+                        />
+                        <span>{preset.label}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
