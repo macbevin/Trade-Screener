@@ -485,6 +485,40 @@ async function fetchForexFallbackCandles(symbolObj: MarketSymbol, timeframe: Tim
 }
 
 // Fetch historical candles from Binance or Yahoo Finance / Forex feeds
+// Cache CoinGecko global dominance percentages (BTC.D, ETH.D, USDT.D, TOTAL)
+let globalDominanceCache: {
+  ts: number;
+  btcPct?: number;
+  ethPct?: number;
+  usdtPct?: number;
+  totalUsdB?: number;
+} = { ts: 0 };
+
+async function getGlobalCryptoDominance() {
+  if (Date.now() - globalDominanceCache.ts < 60_000 && globalDominanceCache.btcPct) {
+    return globalDominanceCache;
+  }
+  try {
+    const res = await fetch('https://api.coingecko.com/api/v3/global', {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const d = json?.data;
+      if (d?.market_cap_percentage?.btc) {
+        globalDominanceCache = {
+          ts: Date.now(),
+          btcPct: Number(d.market_cap_percentage.btc),
+          ethPct: Number(d.market_cap_percentage.eth || 0),
+          usdtPct: Number(d.market_cap_percentage.usdt || 0),
+          totalUsdB: d.total_market_cap?.usd ? Number(d.total_market_cap.usd) / 1e9 : undefined,
+        };
+      }
+    }
+  } catch {}
+  return globalDominanceCache;
+}
+
 export async function fetchHistoricalCandles(
   symbolObj: MarketSymbol,
   timeframe: Timeframe
@@ -492,58 +526,108 @@ export async function fetchHistoricalCandles(
   const isFutures =
     symbolObj.category === 'perps' || symbolObj.symbol.endsWith('.P');
 
-  // 1. CRYPTOCAP dominance & market cap indices (BTC.D, USDT.D, TOTAL, TOTAL2, TOTAL3, etc.)
+  // 1. CRYPTOCAP dominance & market cap indices (BTC.D, ETH.D, USDT.D, TOTAL, TOTAL2, TOTAL3, etc.)
   if (isCryptocapIndex(symbolObj)) {
     try {
       const interval = mapTimeframeToBinance(timeframe, false);
-      const res = await fetch(
-        `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`,
-        { signal: AbortSignal.timeout(4000) }
-      );
-      if (res.ok) {
-        const raw = await res.json();
-        if (Array.isArray(raw) && raw.length > 0) {
+      const [btcRes, ethRes, globalDom] = await Promise.all([
+        fetch(`https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=1000`, {
+          signal: AbortSignal.timeout(4500),
+        }),
+        fetch(`https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=${interval}&limit=1000`, {
+          signal: AbortSignal.timeout(4500),
+        }),
+        getGlobalCryptoDominance(),
+      ]);
+
+      if (btcRes.ok) {
+        const btcRaw = await btcRes.json();
+        const ethRaw = ethRes.ok ? await ethRes.json() : [];
+        if (Array.isArray(btcRaw) && btcRaw.length > 0) {
           const digits = symbolObj.digits ?? 2;
-          const anchorPrice = symbolObj.price;
-          const lastBtcClose = parseFloat(raw[raw.length - 1][4]) || 1;
           const symUpper = symbolObj.symbol.toUpperCase();
 
-          // Determine beta sensitivity relative to BTCUSDT
-          const isInverse =
-            symUpper === 'USDT.D' ||
-            symUpper === 'USDC.D' ||
-            symUpper === 'STABLE.C.D';
-          const beta = isInverse
-            ? -0.58
-            : symUpper === 'BTC.D'
-            ? 0.24
-            : symUpper.endsWith('.D')
-            ? -0.22
-            : 0.95; // TOTAL, TOTAL2, TOTAL3, OTHERS, etc.
+          // Use live CoinGecko dominance when available
+          let anchorPrice = symbolObj.price;
+          if (symUpper === 'BTC.D' && globalDom.btcPct) anchorPrice = Number(globalDom.btcPct.toFixed(digits));
+          else if (symUpper === 'ETH.D' && globalDom.ethPct) anchorPrice = Number(globalDom.ethPct.toFixed(digits));
+          else if (symUpper === 'USDT.D' && globalDom.usdtPct) anchorPrice = Number(globalDom.usdtPct.toFixed(digits));
+          else if (symUpper === 'TOTAL' && globalDom.totalUsdB) anchorPrice = Number(globalDom.totalUsdB.toFixed(digits));
 
-          const scaled: Candle[] = raw.map((item: any, idx: number) => {
-            const btcOpen = parseFloat(item[1]);
-            const btcHigh = parseFloat(item[2]);
-            const btcLow = parseFloat(item[3]);
-            const btcClose = parseFloat(item[4]);
+          if (anchorPrice !== symbolObj.price) {
+            symbolObj.price = anchorPrice;
+          }
 
-            // Mild deterministic rotation wave so dominance trends realistically
-            const wave = Math.sin(idx * 0.045) * 0.015;
-            const transform = (btcVal: number) => {
-              const relReturn = (btcVal - lastBtcClose) / lastBtcClose;
-              const rawVal = anchorPrice * (1 + relReturn * beta + wave * (1 - idx / raw.length));
-              return Number(Math.max(0.01, rawVal).toFixed(digits));
+          const ethMap = new Map<number, [number, number, number, number]>();
+          if (Array.isArray(ethRaw)) {
+            for (const er of ethRaw) {
+              ethMap.set(Math.floor(er[0] / 1000), [
+                parseFloat(er[1]),
+                parseFloat(er[2]),
+                parseFloat(er[3]),
+                parseFloat(er[4]),
+              ]);
+            }
+          }
+
+          const lastBtcClose = parseFloat(btcRaw[btcRaw.length - 1][4]) || 1;
+          const lastEthArr = ethMap.get(Math.floor(btcRaw[btcRaw.length - 1][0] / 1000));
+          const lastEthClose = lastEthArr ? lastEthArr[3] : 1;
+
+          // Compute real relative BTC/ETH dominance ratio anchored to live CoinGecko dominance
+          const scaled: Candle[] = btcRaw.map((item: any, idx: number) => {
+            const tSec = Math.floor(item[0] / 1000);
+            const bO = parseFloat(item[1]);
+            const bH = parseFloat(item[2]);
+            const bL = parseFloat(item[3]);
+            const bC = parseFloat(item[4]);
+
+            const eArr = ethMap.get(tSec);
+            const eO = eArr ? eArr[0] : lastEthClose;
+            const eH = eArr ? eArr[1] : lastEthClose;
+            const eL = eArr ? eArr[2] : lastEthClose;
+            const eC = eArr ? eArr[3] : lastEthClose;
+
+            const calcDom = (bVal: number, eVal: number) => {
+              if (symUpper === 'BTC.D') {
+                // BTC dominance rises when BTC outperforms ETH/alts: D = 1 / (1 + k * (ETH/BTC))
+                const ratioNow = lastEthClose / lastBtcClose;
+                const k = ratioNow > 0 ? (100 / anchorPrice - 1) / ratioNow : 1;
+                const ratioT = eVal / Math.max(1e-9, bVal);
+                return Number(Math.min(99, Math.max(1, 100 / (1 + k * ratioT))).toFixed(digits));
+              }
+              if (symUpper === 'ETH.D') {
+                const ratioNow = lastBtcClose / lastEthClose;
+                const k = ratioNow > 0 ? (100 / anchorPrice - 1) / ratioNow : 1;
+                const ratioT = bVal / Math.max(1e-9, eVal);
+                return Number(Math.min(99, Math.max(0.5, 100 / (1 + k * ratioT))).toFixed(digits));
+              }
+              if (symUpper === 'USDT.D' || symUpper === 'USDC.D' || symUpper === 'STABLE.C.D') {
+                // Inverse to total crypto cap
+                const capIndex = (bVal / lastBtcClose) * 0.6 + (eVal / lastEthClose) * 0.4;
+                return Number(Math.max(0.1, anchorPrice / Math.max(0.1, capIndex)).toFixed(digits));
+              }
+              if (symUpper.endsWith('.D')) {
+                const rel = (eVal / lastEthClose) / Math.max(0.1, bVal / lastBtcClose);
+                return Number(Math.max(0.05, anchorPrice * rel).toFixed(digits));
+              }
+              // TOTAL / TOTAL2 / TOTAL3 / OTHERS
+              const basket =
+                symUpper === 'TOTAL'
+                  ? (bVal / lastBtcClose) * 0.58 + (eVal / lastEthClose) * 0.42
+                  : (eVal / lastEthClose) * 0.7 + (bVal / lastBtcClose) * 0.3;
+              return Number(Math.max(1, anchorPrice * basket).toFixed(digits));
             };
 
-            const o = transform(btcOpen);
-            const c = idx === raw.length - 1 ? anchorPrice : transform(btcClose);
-            const tH = transform(btcHigh);
-            const tL = transform(btcLow);
-            const hi = Math.max(o, c, tH, tL);
-            const lo = Math.min(o, c, tH, tL);
+            const o = calcDom(bO, eO);
+            const c = idx === btcRaw.length - 1 ? anchorPrice : calcDom(bC, eC);
+            const cand1 = calcDom(bH, eL);
+            const cand2 = calcDom(bL, eH);
+            const hi = Math.max(o, c, cand1, cand2);
+            const lo = Math.min(o, c, cand1, cand2);
 
             return {
-              time: Math.floor(item[0] / 1000),
+              time: tSec,
               open: o,
               high: Number(hi.toFixed(digits)),
               low: Number(lo.toFixed(digits)),

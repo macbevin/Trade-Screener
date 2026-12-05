@@ -155,9 +155,9 @@ function getBadgeColor(sym: string): string {
 }
 
 function getCleanBase(symbol: Pick<MarketSymbol, 'symbol' | 'baseAsset'>): string {
-  if (symbol.baseAsset) return symbol.baseAsset.toUpperCase();
-  return symbol.symbol
-    .replace(/\.(NS|BO|L|TO|AX|HK|DE|PA)$/i, '')
+  const raw = (symbol.baseAsset || symbol.symbol).toUpperCase();
+  return raw
+    .replace(/\.(D|NS|BO|L|TO|AX|HK|DE|PA)$/i, '')
     .replace(/(USDT|USDC|BUSD|USD|PERP|\.P)$/i, '')
     .replace(/[^A-Z0-9]/gi, '')
     .toUpperCase();
