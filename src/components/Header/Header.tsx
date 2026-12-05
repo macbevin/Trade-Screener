@@ -303,20 +303,17 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="tv-header-left">
           {/* Brand Logo */}
           <div className="tv-brand" title="Trade Screener Platform">
-            <div className="tv-brand-logo">
+            <div className="tv-brand-logo" style={{ background: 'linear-gradient(180deg, #0b0e14 0%, #131a29 100%)', border: '1px solid rgba(41, 98, 255, 0.35)' }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                {/* Candlestick 1 */}
-                <line x1="5.5" y1="9" x2="5.5" y2="19" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="4" y="11" width="3" height="6" rx="0.75" fill="#ffffff" />
-                {/* Candlestick 2 */}
-                <line x1="12" y1="4" x2="12" y2="20" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="10.5" y="7" width="3" height="9" rx="0.75" fill="#ffffff" />
-                {/* Candlestick 3 */}
-                <line x1="18.5" y1="3" x2="18.5" y2="16" stroke="#ffffff" strokeWidth="1.2" strokeLinecap="round" />
-                <rect x="17" y="5" width="3" height="8" rx="0.75" fill="#ffffff" />
-                {/* Screener scan ray */}
-                <path d="M2.5 15.5L9.5 10.5L14.5 13.5L21.5 4.5" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="21.5" cy="4.5" r="1.5" fill="#ffffff" />
+                <line x1="5.8" y1="11" x2="5.8" y2="18.5" stroke="#2962ff" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="4.4" y="12.7" width="2.8" height="4" rx="0.7" fill="#2962ff" />
+                <line x1="11.8" y1="7.2" x2="11.8" y2="18.8" stroke="#00d4ff" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="10.4" y="9.4" width="2.8" height="6.8" rx="0.7" fill="#00d4ff" />
+                <line x1="17.8" y1="4.8" x2="17.8" y2="15.4" stroke="#089981" strokeWidth="1.2" strokeLinecap="round" />
+                <rect x="16.4" y="6.7" width="2.8" height="6.3" rx="0.7" fill="#089981" />
+                <path d="M3.6 17.3L9.4 11.5L13.9 13.9L20.2 5.3" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx="20.2" cy="5.3" r="1.5" fill="#08dcaf" />
+                <circle cx="20.2" cy="5.3" r="0.75" fill="#ffffff" />
               </svg>
             </div>
             <span className="tv-brand-title">
