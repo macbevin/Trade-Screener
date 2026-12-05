@@ -10,6 +10,8 @@ import {
   X,
   Check,
   RotateCcw,
+  Flag,
+  ChevronDown,
 } from 'lucide-react';
 import { MarketCategory, MarketSymbol } from '../../types';
 import {
@@ -38,6 +40,56 @@ interface SortConfig {
 const WATCHLIST_STORAGE_KEY = 'tv_watchlist_symbols_v1';
 const WATCHLIST_SORT_KEY = 'tv_watchlist_sort_v1';
 const WATCHLIST_CATEGORY_KEY = 'tv_watchlist_category_v1';
+const WATCHLIST_FLAGS_KEY = 'tv_watchlist_flags_v1';
+const WATCHLIST_LISTS_KEY = 'tv_watchlist_lists_v1';
+
+export type FlagColor = 'none' | 'red' | 'blue' | 'green' | 'orange' | 'purple';
+
+const FLAG_HEX: Record<FlagColor, string> = {
+  none: 'transparent',
+  red: '#f23645',
+  blue: '#2962ff',
+  green: '#089981',
+  orange: '#ff9800',
+  purple: '#ab47bc',
+};
+
+const FLAG_CYCLE: FlagColor[] = ['none', 'red', 'blue', 'green', 'orange', 'purple'];
+
+interface NamedWatchlist {
+  id: string;
+  name: string;
+  symbols: string[];
+}
+
+function MiniSparkline({ symbol, isUp }: { symbol: string; isUp: boolean }) {
+  const color = isUp ? '#089981' : '#f23645';
+  const points = useMemo(() => {
+    let seed = symbol.split('').reduce((a, b) => a + b.charCodeAt(0), 0);
+    const vals: string[] = [];
+    let y = isUp ? 14 : 6;
+    for (let i = 0; i < 12; i++) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const d = (seed / 233280 - (isUp ? 0.42 : 0.58)) * 4;
+      y = Math.max(2, Math.min(18, y - d));
+      vals.push(`${(i * (42 / 11)).toFixed(1)},${y.toFixed(1)}`);
+    }
+    return vals.join(' ');
+  }, [symbol, isUp]);
+
+  return (
+    <svg width="42" height="20" viewBox="0 0 42 20" style={{ flexShrink: 0, opacity: 0.9 }}>
+      <polyline
+        fill="none"
+        stroke={color}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={points}
+      />
+    </svg>
+  );
+}
 
 const WATCHLIST_CATEGORIES: { id: MarketCategory; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -83,6 +135,55 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
     return 'all';
   });
   const [hoveredSymbol, setHoveredSymbol] = useState<string | null>(null);
+  const [symbolFlags, setSymbolFlags] = useState<Record<string, FlagColor>>(() => {
+    try {
+      const saved = localStorage.getItem(WATCHLIST_FLAGS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+  const [flagFilter, setFlagFilter] = useState<FlagColor>('none');
+  const [namedLists, setNamedLists] = useState<NamedWatchlist[]>(() => {
+    try {
+      const saved = localStorage.getItem(WATCHLIST_LISTS_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      { id: 'main', name: 'Main Watchlist', symbols: [] },
+      { id: 'us_tech', name: 'US Tech & AI', symbols: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AMD'] },
+      { id: 'india_nse', name: 'India NSE', symbols: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS'] },
+      { id: 'fx_gold', name: 'Forex & Gold', symbols: ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD', 'USDINR'] },
+    ];
+  });
+  const [activeListId, setActiveListId] = useState<string>('main');
+  const [isListMenuOpen, setIsListMenuOpen] = useState(false);
+
+  const cycleSymbolFlag = (sym: string) => {
+    const upper = sym.toUpperCase();
+    setSymbolFlags((prev) => {
+      const current = prev[upper] || 'none';
+      const nextColor = FLAG_CYCLE[(FLAG_CYCLE.indexOf(current) + 1) % FLAG_CYCLE.length];
+      const next = { ...prev, [upper]: nextColor };
+      if (nextColor === 'none') delete next[upper];
+      try {
+        localStorage.setItem(WATCHLIST_FLAGS_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const handleCreateCustomList = () => {
+    const name = window.prompt('New Watchlist Name:');
+    if (!name || !name.trim()) return;
+    const id = `list_${Date.now()}`;
+    const next = [...namedLists, { id, name: name.trim(), symbols: [currentSymbol.symbol] }];
+    setNamedLists(next);
+    setActiveListId(id);
+    setIsListMenuOpen(false);
+    try {
+      localStorage.setItem(WATCHLIST_LISTS_KEY, JSON.stringify(next));
+    } catch {}
+  };
 
   // Sort state (persisted)
   const [sortConfig, setSortConfig] = useState<SortConfig>(() => {
@@ -196,7 +297,17 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
   // Filter + Sort
   const displayedItems = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const activeList = namedLists.find((l) => l.id === activeListId);
+    const activeListSet =
+      activeList && activeList.id !== 'main'
+        ? new Set(activeList.symbols.map((sym) => sym.toUpperCase()))
+        : null;
+
     const filtered = watchlistItems.filter((s) => {
+      if (activeListSet && !activeListSet.has(s.symbol.toUpperCase())) return false;
+      if (flagFilter !== 'none' && (symbolFlags[s.symbol.toUpperCase()] || 'none') !== flagFilter) {
+        return false;
+      }
       const matchesCat =
         activeCategory === 'all' ||
         s.category === activeCategory ||
@@ -227,7 +338,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
     });
 
     return sorted;
-  }, [watchlistItems, search, activeCategory, sortConfig]);
+  }, [watchlistItems, search, activeCategory, sortConfig, namedLists, activeListId, flagFilter, symbolFlags]);
 
   const watchlistSet = useMemo(
     () => new Set(watchlistOrder.map((s) => s.toUpperCase())),
@@ -257,11 +368,89 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
       {/* Header & Controls */}
       <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--tv-border-subtle)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>Watchlist</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
+            <button
+              className="tv-btn"
+              onClick={() => setIsListMenuOpen((prev) => !prev)}
+              style={{
+                padding: '2px 6px',
+                height: 24,
+                fontSize: 12.5,
+                fontWeight: 700,
+                gap: 4,
+              }}
+              title="Switch Watchlist"
+            >
+              <span>{namedLists.find((l) => l.id === activeListId)?.name || 'Watchlist'}</span>
+              <ChevronDown size={12} />
+            </button>
             <span style={{ fontSize: 10, color: 'var(--tv-text-secondary)' }}>
               ({displayedItems.length})
             </span>
+
+            {isListMenuOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  marginTop: 4,
+                  width: 190,
+                  backgroundColor: 'var(--tv-bg-secondary)',
+                  border: '1px solid var(--tv-border)',
+                  borderRadius: 6,
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+                  zIndex: 1000,
+                  padding: 4,
+                }}
+              >
+                {namedLists.map((list) => (
+                  <div
+                    key={list.id}
+                    className={`tv-menu-item ${activeListId === list.id ? 'active' : ''}`}
+                    style={{ padding: '6px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between' }}
+                    onClick={() => {
+                      setActiveListId(list.id);
+                      setIsListMenuOpen(false);
+                    }}
+                  >
+                    <span>{list.name}</span>
+                    {activeListId === list.id && <Check size={12} color="var(--tv-accent)" />}
+                  </div>
+                ))}
+                <div style={{ height: 1, backgroundColor: 'var(--tv-border)', margin: '4px 0' }} />
+                <div
+                  className="tv-menu-item"
+                  style={{ padding: '6px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer', color: 'var(--tv-accent)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}
+                  onClick={handleCreateCustomList}
+                >
+                  <Plus size={12} />
+                  <span>Create New List</span>
+                </div>
+                <div style={{ padding: '6px 8px 4px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 10, color: 'var(--tv-text-secondary)' }}>Flag:</span>
+                  {FLAG_CYCLE.map((fc) => (
+                    <button
+                      key={fc}
+                      onClick={() => {
+                        setFlagFilter(fc);
+                        setIsListMenuOpen(false);
+                      }}
+                      title={fc === 'none' ? 'All Flags' : `Filter ${fc} flag`}
+                      style={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: '50%',
+                        border: flagFilter === fc ? '2px solid #fff' : '1px solid var(--tv-border)',
+                        backgroundColor: fc === 'none' ? 'var(--tv-bg-tertiary)' : FLAG_HEX[fc],
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -556,6 +745,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
             const isUp = item.change24h >= 0;
             const isHovered = hoveredSymbol === item.symbol;
 
+            const itemFlag = symbolFlags[item.symbol.toUpperCase()] || 'none';
             return (
               <div
                 key={item.symbol}
@@ -565,8 +755,27 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
                 onMouseLeave={() => setHoveredSymbol((prev) => (prev === item.symbol ? null : prev))}
                 style={{ position: 'relative' }}
               >
-                <div style={{ flex: 1.5, minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                  <SymbolLogo symbol={item} size={28} />
+                <div style={{ flex: 1.5, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      cycleSymbolFlag(item.symbol);
+                    }}
+                    title="Click to cycle color flag"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 2,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      color: itemFlag === 'none' ? 'rgba(255,255,255,0.22)' : FLAG_HEX[itemFlag],
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Flag size={11} fill={itemFlag === 'none' ? 'none' : FLAG_HEX[itemFlag]} />
+                  </button>
+                  <SymbolLogo symbol={item} size={26} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                       {item.symbol}
@@ -577,7 +786,9 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
                   </div>
                 </div>
 
-                <div style={{ flex: 1, textAlign: 'right', fontFamily: 'var(--tv-mono-font)', fontSize: 12 }}>
+                <MiniSparkline symbol={item.symbol} isUp={isUp} />
+
+                <div style={{ flex: 0.9, textAlign: 'right', fontFamily: 'var(--tv-mono-font)', fontSize: 12 }}>
                   {formatSymbolPrice(item)}
                 </div>
 

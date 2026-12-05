@@ -423,6 +423,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     y: 0,
     price: 0,
   });
+  const [scaleQuickMenu, setScaleQuickMenu] = useState<{
+    y: number;
+    price: number;
+  } | null>(null);
 
   const handleViewportMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isMobileView) {
@@ -2775,14 +2779,165 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             }}
             onClick={(e) => {
               e.stopPropagation();
-              handleAddHorizontalLineAtPrice(scaleAddBtn.price);
+              setScaleQuickMenu((prev) =>
+                prev ? null : { y: scaleAddBtn.y, price: scaleAddBtn.price }
+              );
             }}
-            title={`Add Horizontal Line at ${scaleAddBtn.price.toFixed(effectiveDigits)}`}
+            title={`Quick Actions at ${scaleAddBtn.price.toFixed(effectiveDigits)}`}
           >
             <Plus size={12} strokeWidth={2.5} />
             <span className="tv-scale-add-price">{scaleAddBtn.price.toFixed(effectiveDigits)}</span>
           </button>
         )}
+
+        {/* Crosshair + Quick Action Menu */}
+        {scaleQuickMenu && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'absolute',
+              right: (chartRef.current ? chartRef.current.priceScale('right').width() : 68) + 8,
+              top: Math.max(8, Math.min(scaleQuickMenu.y - 20, (chartContainerRef.current?.clientHeight ?? 400) - 165)),
+              zIndex: 45,
+              width: 195,
+              backgroundColor: 'var(--tv-bg-secondary)',
+              border: '1px solid var(--tv-border)',
+              borderRadius: 8,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+              padding: 4,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+            }}
+          >
+            <div style={{ padding: '4px 8px', fontSize: 10.5, fontWeight: 700, color: 'var(--tv-text-secondary)', fontFamily: 'var(--tv-mono-font)' }}>
+              @ {scaleQuickMenu.price.toFixed(effectiveDigits)}
+            </div>
+            <button
+              className="tv-menu-item"
+              style={{ padding: '6px 8px', borderRadius: 5, fontSize: 12, textAlign: 'left', border: 'none', background: 'transparent', color: 'var(--tv-text-primary)', cursor: 'pointer' }}
+              onClick={() => {
+                onOpenAlertModal?.(Number(scaleQuickMenu.price.toFixed(effectiveDigits)));
+                setScaleQuickMenu(null);
+              }}
+            >
+              Add Alert on {currentSymbol.symbol}
+            </button>
+            <button
+              className="tv-menu-item"
+              style={{ padding: '6px 8px', borderRadius: 5, fontSize: 12, textAlign: 'left', border: 'none', background: 'transparent', color: '#089981', cursor: 'pointer', fontWeight: 600 }}
+              onClick={() => {
+                onPlaceTrade?.('buy', Number(scaleQuickMenu.price.toFixed(effectiveDigits)), 'limit');
+                setScaleQuickMenu(null);
+              }}
+            >
+              Buy Limit @ {scaleQuickMenu.price.toFixed(effectiveDigits)}
+            </button>
+            <button
+              className="tv-menu-item"
+              style={{ padding: '6px 8px', borderRadius: 5, fontSize: 12, textAlign: 'left', border: 'none', background: 'transparent', color: '#f23645', cursor: 'pointer', fontWeight: 600 }}
+              onClick={() => {
+                onPlaceTrade?.('sell', Number(scaleQuickMenu.price.toFixed(effectiveDigits)), 'limit');
+                setScaleQuickMenu(null);
+              }}
+            >
+              Sell Limit @ {scaleQuickMenu.price.toFixed(effectiveDigits)}
+            </button>
+            <button
+              className="tv-menu-item"
+              style={{ padding: '6px 8px', borderRadius: 5, fontSize: 12, textAlign: 'left', border: 'none', background: 'transparent', color: 'var(--tv-text-primary)', cursor: 'pointer' }}
+              onClick={() => {
+                handleAddHorizontalLineAtPrice(scaleQuickMenu.price);
+                setScaleQuickMenu(null);
+              }}
+            >
+              Draw Horizontal Line
+            </button>
+          </div>
+        )}
+
+        {/* Bottom-right A / L / % Scale Mode Quick Pills */}
+        <div
+          style={{
+            position: 'absolute',
+            right: (chartRef.current ? chartRef.current.priceScale('right').width() : 62) + 8,
+            bottom: 30,
+            zIndex: 24,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 3,
+            background: 'rgba(19, 23, 34, 0.72)',
+            backdropFilter: 'blur(4px)',
+            border: '1px solid rgba(255,255,255,0.1)',
+            borderRadius: 6,
+            padding: '2px 3px',
+          }}
+        >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+              chartRef.current?.timeScale().fitContent();
+            }}
+            title="Auto Scale (A)"
+            style={{
+              border: 'none',
+              borderRadius: 4,
+              padding: '2px 5px',
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: 'pointer',
+              background: 'transparent',
+              color: 'var(--tv-text-secondary)',
+            }}
+          >
+            A
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onUpdateChartSettings?.({
+                ...chartSettings,
+                priceScaleMode: chartSettings.priceScaleMode === 'logarithmic' ? 'normal' : 'logarithmic',
+              });
+            }}
+            title="Logarithmic Scale (L)"
+            style={{
+              border: 'none',
+              borderRadius: 4,
+              padding: '2px 5px',
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: 'pointer',
+              background: chartSettings.priceScaleMode === 'logarithmic' ? 'rgba(41,98,255,0.28)' : 'transparent',
+              color: chartSettings.priceScaleMode === 'logarithmic' ? 'var(--tv-accent)' : 'var(--tv-text-secondary)',
+            }}
+          >
+            L
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onUpdateChartSettings?.({
+                ...chartSettings,
+                priceScaleMode: chartSettings.priceScaleMode === 'percentage' ? 'normal' : 'percentage',
+              });
+            }}
+            title="Percentage Scale (%)"
+            style={{
+              border: 'none',
+              borderRadius: 4,
+              padding: '2px 5px',
+              fontSize: 10,
+              fontWeight: 700,
+              cursor: 'pointer',
+              background: chartSettings.priceScaleMode === 'percentage' ? 'rgba(41,98,255,0.28)' : 'transparent',
+              color: chartSettings.priceScaleMode === 'percentage' ? 'var(--tv-accent)' : 'var(--tv-text-secondary)',
+            }}
+          >
+            %
+          </button>
+        </div>
 
         {/* Jump to Latest Candle (>>) button when scrolled back in history */}
         {isScrolledBack && (

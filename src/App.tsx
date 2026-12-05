@@ -39,8 +39,12 @@ import { AlertsModal } from './components/Header/AlertsModal';
 import { SymbolSearchModal } from './components/Header/SymbolSearchModal';
 import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
+import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
+import { ObjectTreeModal } from './components/Chart/ObjectTreeModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
 import { MarketScreener } from './components/BottomPanel/MarketScreener';
+import { ExploreMarkets } from './components/BottomPanel/ExploreMarkets';
+import { CommunityIdeas } from './components/BottomPanel/CommunityIdeas';
 import { PaperTradingPanel } from './components/BottomPanel/PaperTradingPanel';
 import { StrategyTester } from './components/BottomPanel/StrategyTester';
 import { PineEditor } from './components/BottomPanel/PineEditor';
@@ -55,7 +59,7 @@ import {
   Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
   Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
-  Maximize2, Minimize2
+  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
@@ -75,8 +79,10 @@ export function App() {
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'timeframe' | 'chartType' | 'more'>('none');
   const [mobileFeatureModal, setMobileFeatureModal] = useState<
-    'none' | 'screener' | 'trading' | 'strategy' | 'pine' | 'orderbook' | 'trades' | 'technicals' | 'calendar' | 'news' | 'details'
+    'none' | 'screener' | 'trading' | 'strategy' | 'pine' | 'orderbook' | 'trades' | 'technicals' | 'calendar' | 'news' | 'details' | 'explore' | 'ideas'
   >('none');
+  const [isOverviewOpen, setIsOverviewOpen] = useState(false);
+  const [isObjectTreeOpen, setIsObjectTreeOpen] = useState(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
 
   const toggleChartFullscreen = () => {
@@ -1281,6 +1287,13 @@ export function App() {
               if (triggered) {
                 changed = true;
                 if (alt.sound) sounds.playAlertChime();
+                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                  try {
+                    new Notification(`Trade Screener Alert: ${alt.symbol}`, {
+                      body: `${alt.symbol} ${alt.condition.replace(/_/g, ' ')} ${alt.targetPrice} (Now: ${updatedCandle.close})`,
+                    });
+                  } catch {}
+                }
                 return { ...alt, triggered: true };
               }
             }
@@ -2114,6 +2127,14 @@ export function App() {
       setIsCompareModalOpen(false);
       return true;
     }
+    if (isObjectTreeOpen) {
+      setIsObjectTreeOpen(false);
+      return true;
+    }
+    if (isOverviewOpen) {
+      setIsOverviewOpen(false);
+      return true;
+    }
     if (mobileFeatureModal !== 'none') {
       setMobileFeatureModal('none');
       return true;
@@ -2165,7 +2186,12 @@ export function App() {
         comparedSymbol={comparedSymbol}
         onRemoveCompare={() => setComparedSymbol(null)}
         alerts={alerts}
-        onAddAlert={(a) => setAlerts((prev) => [...prev, a])}
+        onAddAlert={(a) => {
+          setAlerts((prev) => [...prev, a]);
+          if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+          }
+        }}
         onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
         chartSettings={chartSettings}
         onUpdateChartSettings={handleUpdateChartSettings}
@@ -2475,6 +2501,9 @@ export function App() {
           onSelectSymbol={(sym) => {
             handleSelectSymbol(sym);
             setMobileTab('chart');
+            if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+              setIsOverviewOpen(true);
+            }
           }}
           bids={bids}
           asks={asks}
@@ -2656,6 +2685,56 @@ export function App() {
                       style={{ opacity: redoStack.length === 0 ? 0.45 : 1 }}
                     >
                       <Redo2 size={14} /><span>Redo</span>
+                    </button>
+                  </div>
+
+                  <div className="tv-mobile-draw-section-title">Explore, Ideas & Tools</div>
+                  <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('explore');
+                      }}
+                    >
+                      <Flame size={14} /><span>Explore & Heatmap</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setMobileFeatureModal('ideas');
+                      }}
+                    >
+                      <MessageSquare size={14} /><span>Community Ideas</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setIsOverviewOpen(true);
+                      }}
+                    >
+                      <Info size={14} /><span>Symbol Overview</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setIsObjectTreeOpen(true);
+                      }}
+                    >
+                      <Layers size={14} /><span>Object Tree</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        const order: ('1x1' | '2x1' | '1x2' | '2x2')[] = ['1x1', '2x1', '1x2', '2x2'];
+                        setChartLayout(order[(order.indexOf(chartLayout) + 1) % order.length]);
+                        setMobileSheet('none');
+                      }}
+                    >
+                      <LayoutGrid size={14} /><span>Layout: {chartLayout}</span>
                     </button>
                   </div>
 
@@ -2849,6 +2928,10 @@ export function App() {
                   ? 'Recent Trades'
                   : mobileFeatureModal === 'details'
                   ? 'Symbol Info'
+                  : mobileFeatureModal === 'explore'
+                  ? 'Explore Markets & Heatmaps'
+                  : mobileFeatureModal === 'ideas'
+                  ? 'Community Ideas'
                   : mobileFeatureModal}
               </div>
               <button className="tv-btn tv-btn-icon" onClick={() => setMobileFeatureModal('none')}>
@@ -2893,6 +2976,25 @@ export function App() {
               {mobileFeatureModal === 'pine' && (
                 <PineEditor code={pineCode} onChangeCode={setPineCode} onRunStrategy={handleRunStrategy} />
               )}
+              {mobileFeatureModal === 'explore' && (
+                <ExploreMarkets
+                  onSelectSymbol={(sym) => {
+                    handleSelectSymbol(sym);
+                    setMobileFeatureModal('none');
+                    setIsOverviewOpen(true);
+                  }}
+                />
+              )}
+              {mobileFeatureModal === 'ideas' && (
+                <CommunityIdeas
+                  currentSymbol={currentSymbol}
+                  onSelectSymbol={(sym) => {
+                    handleSelectSymbol(sym);
+                    setMobileFeatureModal('none');
+                    setMobileTab('chart');
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -2915,21 +3017,24 @@ export function App() {
           <span>Chart</span>
         </button>
         <button
-          className={`tv-mobile-nav-btn ${mobileTab === 'draw' ? 'active' : ''}`}
-          onClick={() => setMobileTab((prev) => (prev === 'draw' ? 'chart' : 'draw'))}
-        >
-          <PenTool size={18} />
-          <span>Draw</span>
-        </button>
-        <button
-          className="tv-mobile-nav-btn"
+          className={`tv-mobile-nav-btn ${mobileFeatureModal === 'explore' ? 'active' : ''}`}
           onClick={() => {
             setMobileTab('chart');
-            setIsIndicatorsOpen(true);
+            setMobileFeatureModal((prev) => (prev === 'explore' ? 'none' : 'explore'));
           }}
         >
-          <Activity size={18} />
-          <span>Indicators</span>
+          <Flame size={18} />
+          <span>Explore</span>
+        </button>
+        <button
+          className={`tv-mobile-nav-btn ${mobileFeatureModal === 'ideas' ? 'active' : ''}`}
+          onClick={() => {
+            setMobileTab('chart');
+            setMobileFeatureModal((prev) => (prev === 'ideas' ? 'none' : 'ideas'));
+          }}
+        >
+          <MessageSquare size={18} />
+          <span>Ideas</span>
         </button>
         <button
           className="tv-mobile-nav-btn"
@@ -2943,13 +3048,52 @@ export function App() {
         </button>
       </nav>
 
+      {/* Symbol Overview Modal (Quote Details + Mini Chart + Full-Featured Chart CTA) */}
+      <SymbolOverviewModal
+        isOpen={isOverviewOpen}
+        symbol={currentSymbol}
+        candles={candles}
+        onClose={() => setIsOverviewOpen(false)}
+        onOpenFullChart={(fullscreen) => {
+          setIsOverviewOpen(false);
+          setMobileTab('chart');
+          if (fullscreen) setIsChartFullscreen(true);
+        }}
+        onOpenAlert={() => {
+          setIsOverviewOpen(false);
+          setIsAlertModalOpen(true);
+        }}
+        onOpenTrade={() => {
+          setIsOverviewOpen(false);
+          setMobileFeatureModal('trading');
+        }}
+      />
+
+      {/* Object Tree Modal (Indicators & Drawings Manager) */}
+      <ObjectTreeModal
+        isOpen={isObjectTreeOpen}
+        onClose={() => setIsObjectTreeOpen(false)}
+        activeIndicators={activeIndicators}
+        drawings={currentDrawings}
+        onToggleIndicatorVisibility={handleToggleIndicatorVisibility}
+        onConfigureIndicator={handleConfigureIndicator}
+        onRemoveIndicator={handleRemoveIndicator}
+        onDeleteDrawing={handleDeleteDrawing}
+        onClearAllDrawings={handleClearAllDrawings}
+      />
+
       {/* Floating Alerts Modal */}
       <AlertsModal
         isOpen={isAlertModalOpen}
         onClose={() => setIsAlertModalOpen(false)}
         currentSymbol={currentSymbol}
         alerts={alerts}
-        onAddAlert={(a) => setAlerts((prev) => [...prev, a])}
+        onAddAlert={(a) => {
+          setAlerts((prev) => [...prev, a]);
+          if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+          }
+        }}
         onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
         prefilledPrice={alertPrefilledPrice}
       />
