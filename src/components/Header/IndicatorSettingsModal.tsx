@@ -1501,6 +1501,71 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                     </>
                   )}
 
+                  {/* Plot Style & Gradient Fill (TradingView-style for all indicators) */}
+                  <div className="tv-ind-row">
+                    <span className="tv-ind-row-left">Plot Style</span>
+                    <select
+                      className="tv-ind-select"
+                      style={{ width: 130 }}
+                      value={draft.plotStyle || 'line'}
+                      onChange={(e) => setDraft({ ...draft, plotStyle: e.target.value as any })}
+                    >
+                      <option value="line">Line</option>
+                      <option value="area">Area (Gradient)</option>
+                      <option value="stepline">Step Line</option>
+                    </select>
+                  </div>
+
+                  <div className="tv-ind-row">
+                    <label className="tv-ind-row-left">
+                      <input
+                        type="checkbox"
+                        checked={!!draft.gradientEnabled || draft.plotStyle === 'area'}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            gradientEnabled: e.target.checked,
+                            plotStyle: e.target.checked ? 'area' : 'line',
+                          })
+                        }
+                      />
+                      <span>Gradient Fill</span>
+                    </label>
+                    <div className="tv-ind-row-right">
+                      <ColorPickerItem
+                        color={draft.gradientTopColor || draft.color}
+                        defaultColor={draft.color || '#2962ff'}
+                        title="Gradient Top Color"
+                        onChange={(col) =>
+                          setDraft({ ...draft, gradientTopColor: col, gradientEnabled: true, plotStyle: 'area' })
+                        }
+                      />
+                      <ColorPickerItem
+                        color={draft.gradientBottomColor || draft.color}
+                        defaultColor={draft.color || '#2962ff'}
+                        title="Gradient Bottom Color"
+                        onChange={(col) =>
+                          setDraft({ ...draft, gradientBottomColor: col, gradientEnabled: true, plotStyle: 'area' })
+                        }
+                      />
+                      <input
+                        type="range"
+                        min={5}
+                        max={80}
+                        value={Math.round((draft.gradientOpacity ?? 0.35) * 100)}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            gradientOpacity: parseInt(e.target.value, 10) / 100,
+                            gradientEnabled: true,
+                          })
+                        }
+                        title="Gradient Opacity"
+                        style={{ width: 64 }}
+                      />
+                    </div>
+                  </div>
+
                   {/* OUTPUT VALUES (all indicators) */}
                   <div className="tv-ind-section-label">OUTPUT VALUES</div>
 
@@ -1518,6 +1583,9 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                       <option value="2">2</option>
                       <option value="3">3</option>
                       <option value="4">4</option>
+                      <option value="5">5</option>
+                      <option value="6">6</option>
+                      <option value="8">8</option>
                     </select>
                   </div>
 

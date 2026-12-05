@@ -417,6 +417,11 @@ export interface IndicatorConfig {
   offset?: number;
   lineWidth?: number;
   lineStyle?: 'solid' | 'dashed' | 'dotted';
+  plotStyle?: 'line' | 'area' | 'stepline';
+  gradientEnabled?: boolean;
+  gradientTopColor?: string;
+  gradientBottomColor?: string;
+  gradientOpacity?: number;
   upperColor?: string;
   lowerColor?: string;
   signalColor?: string;

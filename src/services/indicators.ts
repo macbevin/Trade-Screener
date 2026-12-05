@@ -50,7 +50,7 @@ export function calculateSMA(
     if (i >= period - 1) {
       result.push({
         time: candles[i].time,
-        value: Number((sum / period).toFixed(4)),
+        value: sum / period,
       });
     }
   }
@@ -72,14 +72,14 @@ export function calculateEMA(
 
   result.push({
     time: candles[period - 1].time,
-    value: Number(ema.toFixed(4)),
+    value: ema,
   });
 
   for (let i = period; i < candles.length; i++) {
     ema = getCandleSourcePrice(candles[i], source) * k + ema * (1 - k);
     result.push({
       time: candles[i].time,
-      value: Number(ema.toFixed(4)),
+      value: ema,
     });
   }
   return result;
@@ -103,20 +103,27 @@ export function calculateWMA(
     }
     result.push({
       time: candles[i].time,
-      value: Number((sum / weightSum).toFixed(4)),
+      value: sum / weightSum,
     });
   }
   return result;
 }
 
-// Volume Weighted Average Price (VWAP)
+// Volume Weighted Average Price (VWAP) - Resets at each UTC session day boundary like TradingView
 export function calculateVWAP(candles: Candle[], source: string = 'hlc3'): IndicatorPoint[] {
   const result: IndicatorPoint[] = [];
   let cumulativeTypicalVolume = 0;
   let cumulativeVolume = 0;
+  let currentDay = -1;
 
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
+    const day = Math.floor(c.time / 86400);
+    if (day !== currentDay) {
+      currentDay = day;
+      cumulativeTypicalVolume = 0;
+      cumulativeVolume = 0;
+    }
     const typicalPrice = getCandleSourcePrice(c, source);
     cumulativeTypicalVolume += typicalPrice * c.volume;
     cumulativeVolume += c.volume;
@@ -124,7 +131,7 @@ export function calculateVWAP(candles: Candle[], source: string = 'hlc3'): Indic
     const vwap = cumulativeVolume > 0 ? cumulativeTypicalVolume / cumulativeVolume : typicalPrice;
     result.push({
       time: c.time,
-      value: Number(vwap.toFixed(4)),
+      value: vwap,
     });
   }
   return result;
@@ -149,9 +156,9 @@ export function calculateBollingerBands(
 
     result.push({
       time: candles[i].time,
-      upper: Number((mean + stdDevMultiplier * stdDev).toFixed(4)),
-      middle: Number(mean.toFixed(4)),
-      lower: Number((mean - stdDevMultiplier * stdDev).toFixed(4)),
+      upper: mean + stdDevMultiplier * stdDev,
+      middle: mean,
+      lower: mean - stdDevMultiplier * stdDev,
     });
   }
   return result;
@@ -175,58 +182,65 @@ export function calculateATR(candles: Candle[], period: number = 14): IndicatorP
   let atr = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
   result.push({
     time: candles[period].time,
-    value: Number(atr.toFixed(4)),
+    value: atr,
   });
 
   for (let i = period; i < trs.length; i++) {
     atr = (atr * (period - 1) + trs[i]) / period;
     result.push({
       time: candles[i + 1].time,
-      value: Number(atr.toFixed(4)),
+      value: atr,
     });
   }
   return result;
 }
 
-// Supertrend Indicator
+// Supertrend Indicator (exact TradingView ta.supertrend band latching)
 export function calculateSupertrend(
   candles: Candle[],
   period: number = 10,
   multiplier: number = 3
 ): IndicatorPoint[] {
   const result: IndicatorPoint[] = [];
+  if (candles.length <= period) return result;
   const atrs = calculateATR(candles, period);
   const atrMap = new Map(atrs.map((a) => [a.time, a.value]));
 
-  let inUptrend = true;
-  let lowerBand = 0;
-  let upperBand = 0;
+  let direction = -1; // -1 = uptrend (lowerBand), 1 = downtrend (upperBand)
+  let prevFinalUpper = 0;
+  let prevFinalLower = 0;
 
   for (let i = period; i < candles.length; i++) {
     const c = candles[i];
+    const prevClose = candles[i - 1].close;
     const atr = atrMap.get(c.time) ?? (c.high - c.low);
     const hl2 = (c.high + c.low) / 2;
 
     const basicUpper = hl2 + multiplier * atr;
     const basicLower = hl2 - multiplier * atr;
 
-    if (inUptrend) {
-      lowerBand = Math.max(basicLower, lowerBand);
-      if (c.close < lowerBand) {
-        inUptrend = false;
-        upperBand = basicUpper;
-      }
+    let finalUpper: number;
+    let finalLower: number;
+    if (i === period) {
+      finalUpper = basicUpper;
+      finalLower = basicLower;
+      direction = c.close >= hl2 ? -1 : 1;
     } else {
-      upperBand = Math.min(basicUpper, upperBand);
-      if (c.close > upperBand) {
-        inUptrend = true;
-        lowerBand = basicLower;
+      finalUpper = basicUpper < prevFinalUpper || prevClose > prevFinalUpper ? basicUpper : prevFinalUpper;
+      finalLower = basicLower > prevFinalLower || prevClose < prevFinalLower ? basicLower : prevFinalLower;
+      if (direction === 1) {
+        direction = c.close > finalUpper ? -1 : 1;
+      } else {
+        direction = c.close < finalLower ? 1 : -1;
       }
     }
 
+    prevFinalUpper = finalUpper;
+    prevFinalLower = finalLower;
+
     result.push({
       time: c.time,
-      value: Number((inUptrend ? lowerBand : upperBand).toFixed(4)),
+      value: direction === -1 ? finalLower : finalUpper,
     });
   }
 
@@ -417,9 +431,9 @@ export function calculateMACD(
   const result: MACDPoint[] = [];
   result.push({
     time: macdLine[signalPeriod - 1].time,
-    macd: Number(macdLine[signalPeriod - 1].value.toFixed(4)),
-    signal: Number(signal.toFixed(4)),
-    histogram: Number((macdLine[signalPeriod - 1].value - signal).toFixed(4)),
+    macd: macdLine[signalPeriod - 1].value,
+    signal,
+    histogram: macdLine[signalPeriod - 1].value - signal,
   });
 
   for (let i = signalPeriod; i < macdLine.length; i++) {
@@ -427,9 +441,9 @@ export function calculateMACD(
     const macdVal = macdLine[i].value;
     result.push({
       time: macdLine[i].time,
-      macd: Number(macdVal.toFixed(4)),
-      signal: Number(signal.toFixed(4)),
-      histogram: Number((macdVal - signal).toFixed(4)),
+      macd: macdVal,
+      signal,
+      histogram: macdVal - signal,
     });
   }
 

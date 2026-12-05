@@ -1521,6 +1521,46 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     const toLwStyle = (st?: string) =>
       st === 'dashed' ? LineStyle.Dashed : st === 'dotted' ? LineStyle.Dotted : LineStyle.Solid;
 
+    const toRgba = (hex: string, alpha: number) => {
+      const clean = (hex || '#2962ff').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      if (isNaN(num)) return `rgba(41, 98, 255, ${alpha})`;
+      return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+    };
+
+    const createMainPlotSeries = (
+      ind: IndicatorConfig,
+      title: string,
+      color: string,
+      lwWidth: any,
+      lwStyle: LineStyle,
+      isIndLabelVisible: boolean,
+      isIndPriceLineVisible: boolean
+    ) => {
+      if (ind.gradientEnabled || ind.plotStyle === 'area') {
+        return chartRef.current!.addSeries(AreaSeries, {
+          lineColor: color,
+          topColor: toRgba(ind.gradientTopColor || color, ind.gradientOpacity ?? 0.35),
+          bottomColor: toRgba(ind.gradientBottomColor || color, 0.02),
+          lineWidth: lwWidth,
+          lineStyle: lwStyle,
+          title,
+          lastValueVisible: isIndLabelVisible,
+          priceLineVisible: isIndPriceLineVisible,
+        });
+      }
+      return chartRef.current!.addSeries(LineSeries, {
+        color,
+        lineWidth: lwWidth,
+        lineStyle: lwStyle,
+        lineType: ind.plotStyle === 'stepline' ? 1 : 0,
+        title,
+        lastValueVisible: isIndLabelVisible,
+        priceLineVisible: isIndPriceLineVisible,
+      });
+    };
+
     mainIndicators.forEach((ind) => {
       const isIndLabelVisible =
         showIndScaleLabels &&
@@ -1532,26 +1572,28 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       const lwStyle = toLwStyle(ind.lineStyle);
 
       if (ind.type === 'SMA') {
-        const smaSeries = chartRef.current!.addSeries(LineSeries, {
-          color: ind.color,
-          lineWidth: lwWidth,
-          lineStyle: lwStyle,
-          title: showAxisTitle ? `SMA ${ind.period}` : '',
-          lastValueVisible: isIndLabelVisible,
-          priceLineVisible: isIndPriceLineVisible,
-        });
+        const smaSeries = createMainPlotSeries(
+          ind,
+          showAxisTitle ? `SMA ${ind.period}` : '',
+          ind.color,
+          lwWidth,
+          lwStyle,
+          isIndLabelVisible,
+          isIndPriceLineVisible
+        );
         const smaData = calculateSMA(candles, ind.period ?? 20, ind.source || 'close');
         smaSeries.setData(smaData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
         indicatorSeriesMap.current.set(ind.id, [smaSeries]);
       } else if (ind.type === 'EMA') {
-        const emaSeries = chartRef.current!.addSeries(LineSeries, {
-          color: ind.color,
-          lineWidth: lwWidth,
-          lineStyle: lwStyle,
-          title: showAxisTitle ? `EMA ${ind.period}` : '',
-          lastValueVisible: isIndLabelVisible,
-          priceLineVisible: isIndPriceLineVisible,
-        });
+        const emaSeries = createMainPlotSeries(
+          ind,
+          showAxisTitle ? `EMA ${ind.period}` : '',
+          ind.color,
+          lwWidth,
+          lwStyle,
+          isIndLabelVisible,
+          isIndPriceLineVisible
+        );
         const emaData = calculateEMA(candles, ind.period ?? 20, ind.source || 'close');
         emaSeries.setData(emaData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
         indicatorSeriesMap.current.set(ind.id, [emaSeries]);
