@@ -9,6 +9,7 @@ import {
   formatSymbolPrice,
 } from '../../services/dataFeed';
 import { getSavedWatchlistSymbols, saveWatchlistSymbols } from '../RightSidebar/Watchlist';
+import { SymbolLogo } from '../Common/SymbolLogo';
 
 interface SymbolSearchModalProps {
   isOpen: boolean;
@@ -173,23 +174,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 6,
-                      backgroundColor: 'var(--tv-bg-tertiary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 700,
-                      fontSize: 10,
-                      color: item.exchange === 'CRYPTOCAP' ? '#f59e0b' : 'var(--tv-accent)',
-                      border: '1px solid var(--tv-border)',
-                    }}
-                  >
-                    {item.baseAsset.substring(0, 5)}
-                  </div>
+                  <SymbolLogo symbol={item} size={32} />
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span style={{ fontWeight: 700, fontSize: 14 }}>{item.symbol}</span>

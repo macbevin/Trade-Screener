@@ -36,6 +36,7 @@ import { CompareSymbolModal } from './CompareSymbolModal';
 import { AlertsModal } from './AlertsModal';
 import { ChartSettingsModal } from './ChartSettingsModal';
 import { KeyboardShortcutsModal } from './KeyboardShortcutsModal';
+import { SymbolLogo } from '../Common/SymbolLogo';
 
 interface HeaderProps {
   currentSymbol: MarketSymbol;
@@ -331,7 +332,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setIsSearchOpen(true)}
             title="Click to search across All Symbols (Crypto, Stocks, Forex, Indices, Bonds)"
           >
-            <span style={{ color: 'var(--tv-accent)' }}>•</span>
+            <SymbolLogo symbol={currentSymbol} size={18} />
             <span>{currentSymbol.symbol}</span>
             <span style={{ color: 'var(--tv-text-secondary)', fontSize: 11 }}>
               {currentSymbol.exchange}

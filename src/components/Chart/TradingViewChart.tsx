@@ -20,6 +20,7 @@ import {
 } from 'lightweight-charts';
 import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap } from 'lucide-react';
 import { useDoubleTap } from '../../utils/doubleTap';
+import { SymbolLogo } from '../Common/SymbolLogo';
 import {
   Candle,
   ChartSettings,
@@ -2223,12 +2224,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                   className="tv-mobile-legend-title"
                   onClick={onOpenSymbolSearch}
                 >
-                  <span
-                    className="tv-mobile-legend-dot"
-                    style={{
-                      backgroundColor: (legendOHLC?.change ?? currentSymbol.change24h) >= 0 ? '#f7931a' : '#f23645',
-                    }}
-                  />
+                  <SymbolLogo symbol={currentSymbol} size={16} />
                   <span className="tv-mobile-legend-name">
                     {currentSymbol.name ? `${currentSymbol.name} / ${currentSymbol.symbol}` : currentSymbol.symbol}
                   </span>

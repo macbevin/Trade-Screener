@@ -20,6 +20,7 @@ import {
   registerDynamicSymbol,
   searchAllMarketSymbols,
 } from '../../services/dataFeed';
+import { SymbolLogo } from '../Common/SymbolLogo';
 
 interface WatchlistProps {
   currentSymbol: MarketSymbol;
@@ -68,13 +69,6 @@ export function saveWatchlistSymbols(symbols: string[]) {
     localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(symbols));
     window.dispatchEvent(new CustomEvent('tv_watchlist_updated', { detail: symbols }));
   } catch {}
-}
-
-const BADGE_COLORS = ['#f7931a', '#2962ff', '#089981', '#ab47bc', '#00bcd4', '#e91e63', '#ff9800'];
-function getBadgeColor(sym: string): string {
-  let hash = 0;
-  for (let i = 0; i < sym.length; i++) hash = sym.charCodeAt(i) + ((hash << 5) - hash);
-  return BADGE_COLORS[Math.abs(hash) % BADGE_COLORS.length];
 }
 
 export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSymbol }) => {
@@ -572,12 +566,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
                 style={{ position: 'relative' }}
               >
                 <div style={{ flex: 1.5, minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                  <div
-                    className="tv-watchlist-badge"
-                    style={{ backgroundColor: getBadgeColor(item.symbol) }}
-                  >
-                    {item.symbol.replace(/[^A-Z0-9]/g, '').slice(0, 2)}
-                  </div>
+                  <SymbolLogo symbol={item} size={28} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 13, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                       {item.symbol}
