@@ -533,14 +533,27 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
     });
   }, [timezone, timeframe]);
 
-  // Update Series Data
+  // Update Series Data (padded with leading whitespace bars so logical index === main chart candle index)
   useEffect(() => {
     if (!subChartRef.current || candles.length === 0 || seriesRef.current.length === 0) return;
+
+    const alignToCandles = <T extends { time: number }>(
+      pts: T[],
+      buildPoint: (p: T, idx: number) => any
+    ) => {
+      const map = new Map<number, any>();
+      for (let i = 0; i < pts.length; i++) {
+        map.set(pts[i].time, buildPoint(pts[i], i));
+      }
+      return candles.map((c) => map.get(c.time) || { time: c.time as UTCTimestamp });
+    };
 
     try {
       if (indicator.type === 'RSI') {
         const rsiData = calculateRSI(candles, indicator.period ?? 14, indicator.rsiSource || 'close');
-        seriesRef.current[0]?.setData(rsiData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(rsiData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
 
         const lastRsi = rsiData.length > 0 ? rsiData[rsiData.length - 1].value : undefined;
         let lastMa: number | undefined = undefined;
@@ -552,7 +565,9 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
             indicator.rsiMaLength ?? 14,
             indicator.rsiMaBbStdDev ?? 2
           );
-          seriesRef.current[1]?.setData(maData.ma.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+          seriesRef.current[1]?.setData(
+            alignToCandles(maData.ma, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+          );
           if (maData.ma.length > 0) {
             lastMa = maData.ma[maData.ma.length - 1].value;
           }
@@ -579,10 +594,14 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         );
         const upCol = indicator.histogramUpColor || '#26a69a';
         const downCol = indicator.histogramDownColor || '#ef5350';
-        seriesRef.current[0]?.setData(macdData.map((d) => ({ time: d.time as UTCTimestamp, value: d.macd })));
-        seriesRef.current[1]?.setData(macdData.map((d) => ({ time: d.time as UTCTimestamp, value: d.signal })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(macdData, (d) => ({ time: d.time as UTCTimestamp, value: d.macd }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(macdData, (d) => ({ time: d.time as UTCTimestamp, value: d.signal }))
+        );
         seriesRef.current[2]?.setData(
-          macdData.map((d) => ({
+          alignToCandles(macdData, (d) => ({
             time: d.time as UTCTimestamp,
             value: d.histogram,
             color: d.histogram >= 0 ? upCol : downCol,
@@ -604,63 +623,95 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
           indicator.dPeriod ?? 3,
           indicator.source || 'close'
         );
-        seriesRef.current[0]?.setData(sData.map((d) => ({ time: d.time as UTCTimestamp, value: d.k })));
-        seriesRef.current[1]?.setData(sData.map((d) => ({ time: d.time as UTCTimestamp, value: d.d })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(sData, (d) => ({ time: d.time as UTCTimestamp, value: d.k }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(sData, (d) => ({ time: d.time as UTCTimestamp, value: d.d }))
+        );
         const last = sData.length > 0 ? sData[sData.length - 1] : undefined;
         setValues({ generic: last?.k });
       } else if (indicator.type === 'CCI') {
         const cciData = calculateCCI(candles, indicator.period ?? 20, indicator.source || 'hlc3');
-        seriesRef.current[0]?.setData(cciData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(cciData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = cciData.length > 0 ? cciData[cciData.length - 1].value : undefined;
         setValues({ generic: lastVal });
       } else if (indicator.type === 'WilliamsR') {
         const wrData = calculateWilliamsR(candles, indicator.period ?? 14);
-        seriesRef.current[0]?.setData(wrData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(wrData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = wrData.length > 0 ? wrData[wrData.length - 1].value : undefined;
         setValues({ generic: lastVal });
       } else if (indicator.type === 'ATR') {
         const atrData = calculateATR(candles, indicator.period ?? 14);
-        seriesRef.current[0]?.setData(atrData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(atrData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = atrData.length > 0 ? atrData[atrData.length - 1].value : undefined;
         setValues({ generic: lastVal });
       } else if (indicator.type === 'MFI') {
         const mfiData = calculateMFI(candles, indicator.period ?? 14);
-        seriesRef.current[0]?.setData(mfiData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(mfiData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = mfiData.length > 0 ? mfiData[mfiData.length - 1].value : undefined;
         setValues({ generic: lastVal });
       } else if (indicator.type === 'ADX') {
         const adxData = calculateADX(candles, indicator.period ?? 14, indicator.signalPeriod ?? 14);
-        seriesRef.current[0]?.setData(adxData.map((d) => ({ time: d.time as UTCTimestamp, value: d.adx })));
-        seriesRef.current[1]?.setData(adxData.map((d) => ({ time: d.time as UTCTimestamp, value: d.plusDI })));
-        seriesRef.current[2]?.setData(adxData.map((d) => ({ time: d.time as UTCTimestamp, value: d.minusDI })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(adxData, (d) => ({ time: d.time as UTCTimestamp, value: d.adx }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(adxData, (d) => ({ time: d.time as UTCTimestamp, value: d.plusDI }))
+        );
+        seriesRef.current[2]?.setData(
+          alignToCandles(adxData, (d) => ({ time: d.time as UTCTimestamp, value: d.minusDI }))
+        );
         const last = adxData.length > 0 ? adxData[adxData.length - 1] : undefined;
         setValues({ generic: last?.adx });
       } else if (indicator.type === 'CMF') {
         const cmfData = calculateCMF(candles, indicator.period ?? 20);
-        seriesRef.current[0]?.setData(cmfData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(cmfData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = cmfData.length > 0 ? cmfData[cmfData.length - 1].value : undefined;
         setValues({ generic: lastVal });
       } else if (indicator.type === 'Stochastic') {
         const sData = calculateStochastic(candles, indicator.period ?? 14, indicator.kPeriod ?? 1, indicator.dPeriod ?? 3);
-        seriesRef.current[0]?.setData(sData.map((d) => ({ time: d.time as UTCTimestamp, value: d.k })));
-        seriesRef.current[1]?.setData(sData.map((d) => ({ time: d.time as UTCTimestamp, value: d.d })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(sData, (d) => ({ time: d.time as UTCTimestamp, value: d.k }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(sData, (d) => ({ time: d.time as UTCTimestamp, value: d.d }))
+        );
         setValues({ generic: sData.length > 0 ? sData[sData.length - 1].k : undefined });
       } else if (indicator.type === 'KST') {
         const kData = calculateKST(candles);
-        seriesRef.current[0]?.setData(kData.map((d) => ({ time: d.time as UTCTimestamp, value: d.k })));
-        seriesRef.current[1]?.setData(kData.map((d) => ({ time: d.time as UTCTimestamp, value: d.d })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(kData, (d) => ({ time: d.time as UTCTimestamp, value: d.k }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(kData, (d) => ({ time: d.time as UTCTimestamp, value: d.d }))
+        );
         setValues({ generic: kData.length > 0 ? kData[kData.length - 1].k : undefined });
       } else if (indicator.type === 'Aroon') {
         const aData = calculateAroon(candles, indicator.period ?? 14);
-        seriesRef.current[0]?.setData(aData.map((d) => ({ time: d.time as UTCTimestamp, value: d.k })));
-        seriesRef.current[1]?.setData(aData.map((d) => ({ time: d.time as UTCTimestamp, value: d.d })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(aData, (d) => ({ time: d.time as UTCTimestamp, value: d.k }))
+        );
+        seriesRef.current[1]?.setData(
+          alignToCandles(aData, (d) => ({ time: d.time as UTCTimestamp, value: d.d }))
+        );
         setValues({ generic: aData.length > 0 ? aData[aData.length - 1].k : undefined });
       } else if (indicator.type === 'AwesomeOscillator') {
         const aoData = calculateAwesomeOscillator(candles);
         const upCol = indicator.histogramUpColor || '#26a69a';
         const downCol = indicator.histogramDownColor || '#ef5350';
         seriesRef.current[0]?.setData(
-          aoData.map((d, idx) => ({
+          alignToCandles(aoData, (d, idx) => ({
             time: d.time as UTCTimestamp,
             value: d.value,
             color: idx === 0 || d.value >= aoData[idx - 1].value ? upCol : downCol,
@@ -669,29 +720,55 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         setValues({ generic: aoData.length > 0 ? aoData[aoData.length - 1].value : undefined });
       } else if (indicator.type === 'ROC') {
         const rocData = calculateROC(candles, indicator.period ?? 9, indicator.source || 'close');
-        seriesRef.current[0]?.setData(rocData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(rocData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         setValues({ generic: rocData.length > 0 ? rocData[rocData.length - 1].value : undefined });
       } else if (indicator.type === 'Momentum') {
         const momData = calculateMomentum(candles, indicator.period ?? 10, indicator.source || 'close');
-        seriesRef.current[0]?.setData(momData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(momData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         setValues({ generic: momData.length > 0 ? momData[momData.length - 1].value : undefined });
       } else if (indicator.type === 'TRIX') {
         const trixData = calculateTRIX(candles, indicator.period ?? 18);
-        seriesRef.current[0]?.setData(trixData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(trixData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         setValues({ generic: trixData.length > 0 ? trixData[trixData.length - 1].value : undefined });
       } else if (indicator.type === 'VolumeOscillator') {
         const voData = calculateVolumeOscillator(candles, indicator.periodFast ?? 5, indicator.periodSlow ?? 10);
-        seriesRef.current[0]?.setData(voData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(voData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         setValues({ generic: voData.length > 0 ? voData[voData.length - 1].value : undefined });
       } else if (indicator.type === 'CHOP') {
         const chopData = calculateCHOP(candles, indicator.period ?? 14);
-        seriesRef.current[0]?.setData(chopData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(chopData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         setValues({ generic: chopData.length > 0 ? chopData[chopData.length - 1].value : undefined });
       } else if (indicator.type === 'OBV') {
         const obvData = calculateOBV(candles);
-        seriesRef.current[0]?.setData(obvData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
+        seriesRef.current[0]?.setData(
+          alignToCandles(obvData, (d) => ({ time: d.time as UTCTimestamp, value: d.value }))
+        );
         const lastVal = obvData.length > 0 ? obvData[obvData.length - 1].value : undefined;
         setValues({ generic: lastVal });
+      }
+
+      // Lock rightPriceScale width & visible logical range to match mainChart pixel-for-pixel
+      if (mainChart && subChartRef.current) {
+        try {
+          const mainScaleW = Math.ceil(mainChart.priceScale('right').width());
+          if (mainScaleW > 30) {
+            subChartRef.current.priceScale('right').applyOptions({ minimumWidth: mainScaleW });
+          }
+          const currRange = mainChart.timeScale().getVisibleLogicalRange();
+          if (currRange) {
+            subChartRef.current.timeScale().setVisibleLogicalRange(currRange);
+          }
+        } catch {}
       }
     } catch (e) {
       console.error('Error updating sub-indicator series data:', e);
