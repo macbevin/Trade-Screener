@@ -1411,15 +1411,18 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         );
       }
 
-      if (isTfOrSymChanged) {
-        if (isMobileView && seriesData.length > 75) {
+      if (isTfOrSymChanged && seriesData.length > 0) {
+        const visibleBars = isMobileView ? 65 : 120;
+        const rightPad = isMobileView ? 4 : 6;
+        if (seriesData.length > visibleBars) {
           chartRef.current.timeScale().setVisibleLogicalRange({
-            from: seriesData.length - 75,
-            to: seriesData.length + 3,
+            from: seriesData.length - visibleBars,
+            to: seriesData.length + rightPad,
           });
         } else {
           chartRef.current.timeScale().fitContent();
         }
+        chartRef.current.priceScale('right').applyOptions({ autoScale: true });
         prevTimeframeRef.current = timeframe;
         prevSymbolRef.current = currentSymbol.symbol;
       }
