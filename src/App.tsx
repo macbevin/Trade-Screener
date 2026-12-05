@@ -975,6 +975,9 @@ export function App() {
       const customEvent = e as CustomEvent<string>;
       if (typeof customEvent.detail === 'string') {
         setCurrentTimezone(customEvent.detail);
+        try {
+          localStorage.setItem('tv_chart_timezone', customEvent.detail);
+        } catch {}
       }
     };
     window.addEventListener('tv_timezone_changed', handleTzChanged);
@@ -1507,8 +1510,14 @@ export function App() {
       if (data.chartType) setChartType(data.chartType);
       if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
       if (data.timezone) {
-        setCurrentTimezone(data.timezone);
-        try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
+        let existingTz: string | null = null;
+        try {
+          existingTz = localStorage.getItem('tv_chart_timezone');
+        } catch {}
+        if (!existingTz) {
+          setCurrentTimezone(data.timezone);
+          try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
+        }
       }
       if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
       if (typeof data.drawingsLocked === 'boolean') setDrawingsLocked(data.drawingsLocked);
