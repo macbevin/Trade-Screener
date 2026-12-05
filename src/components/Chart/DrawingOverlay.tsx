@@ -280,16 +280,25 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     setCurrentPoints([]);
   }, [activeTool]);
 
-  // Close color options when clicking outside the chart overlay
+  // Close floating drawing toolbar when tapping/clicking empty chart canvas or outside
   useEffect(() => {
-    const handleDocumentClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setSelectedId(null);
-      }
+    if (!selectedId) return;
+    const handlePointerOutside = (e: Event) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (floatingToolbarRef.current && floatingToolbarRef.current.contains(target)) return;
+      if (containerRef.current && target !== containerRef.current && containerRef.current.contains(target)) return;
+      setSelectedId(null);
     };
-    document.addEventListener('mousedown', handleDocumentClick);
-    return () => document.removeEventListener('mousedown', handleDocumentClick);
-  }, []);
+    document.addEventListener('pointerdown', handlePointerOutside, true);
+    document.addEventListener('touchstart', handlePointerOutside, true);
+    document.addEventListener('mousedown', handlePointerOutside, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerOutside, true);
+      document.removeEventListener('touchstart', handlePointerOutside, true);
+      document.removeEventListener('mousedown', handlePointerOutside, true);
+    };
+  }, [selectedId]);
 
   // Only deselect previous drawing and cancel uncommitted draft when switching symbols
   useEffect(() => {
@@ -869,6 +878,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     return null;
   });
   const toolbarDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const floatingToolbarRef = useRef<HTMLDivElement | null>(null);
 
   // Floating Draggable Quick Toolbar over chart when a drawing is selected
   const renderFloatingToolbar = () => {
@@ -910,6 +920,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
     return (
       <div
+        ref={floatingToolbarRef}
         className="tv-floating-draw-toolbar"
         style={{
           position: 'absolute',
