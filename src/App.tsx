@@ -59,7 +59,7 @@ import { EconomicCalendar } from './components/RightSidebar/EconomicCalendar';
 import { MarketNews } from './components/RightSidebar/MarketNews';
 import { SymbolDetails } from './components/RightSidebar/SymbolDetails';
 import {
-  Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings,
+  Search, ChevronDown, Check, X, Camera, List, CandlestickChart, Pencil, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
   Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
   Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid
@@ -3016,7 +3016,7 @@ export function App() {
             }}
             title="Draw"
           >
-            <PenTool size={17} />
+            <Pencil size={17} />
           </button>
           <button
             className="tv-mobile-bar-btn"

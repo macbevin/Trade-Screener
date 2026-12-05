@@ -18,7 +18,8 @@ import {
   Type,
   MessageSquare,
   Tag,
-  PenTool,
+  Paintbrush,
+  Spline,
   Ruler,
   Calendar,
   ArrowUpDown,
@@ -89,8 +90,8 @@ const FIB_TOOLS: ToolGroupItem[] = [
 ];
 
 const SHAPE_TOOLS: ToolGroupItem[] = [
-  { id: 'path', label: 'Path (Polyline)', icon: <PenTool size={16} /> },
-  { id: 'brush', label: 'Brush (Freehand)', icon: <PenTool size={16} /> },
+  { id: 'path', label: 'Path (Polyline)', icon: <Spline size={16} /> },
+  { id: 'brush', label: 'Brush (Freehand)', icon: <Paintbrush size={16} /> },
   { id: 'rectangle', label: 'Rectangle (Order Block)', icon: <Square size={16} /> },
   { id: 'circle', label: 'Circle / Ellipse', icon: <Circle size={16} /> },
   { id: 'triangle', label: 'Triangle Pattern', icon: <Triangle size={16} /> },
