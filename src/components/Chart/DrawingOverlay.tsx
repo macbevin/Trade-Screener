@@ -500,7 +500,9 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     setIsDrawing(false);
     setCurrentPoints([]);
     setSelectedId(newDrawing.id);
-    onDrawingCompleted?.();
+    if (activeTool !== 'brush') {
+      onDrawingCompleted?.();
+    }
   };
 
   // Target points required for specific tools

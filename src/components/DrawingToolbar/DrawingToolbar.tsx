@@ -33,6 +33,7 @@ import {
   Bookmark,
   Star,
   X,
+  Clock,
 } from 'lucide-react';
 import { DrawingTool } from '../../types';
 
@@ -123,6 +124,17 @@ const PATTERN_TOOLS: ToolGroupItem[] = [
   { id: 'elliott_correction', label: 'Elliott Correction Wave (ABC)', icon: <Activity size={16} /> },
 ];
 
+const TOOL_USAGE_KEY = 'tv_tool_usage_counts_v1';
+
+const ALL_DRAWING_TOOLS: ToolGroupItem[] = [
+  ...LINE_TOOLS,
+  ...FIB_TOOLS,
+  ...SHAPE_TOOLS,
+  ...TEXT_TOOLS,
+  ...PREDICTION_TOOLS,
+  ...PATTERN_TOOLS,
+];
+
 export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   activeTool,
   onSelectTool,
@@ -138,6 +150,33 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
   isMobileOpen = false,
   onCloseMobile,
 }) => {
+  const [mobileDrawTab, setMobileDrawTab] = useState<'all' | 'favorites'>('all');
+  const [toolUsage, setToolUsage] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem(TOOL_USAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { trendline: 5, horizontal: 4, rectangle: 3, fibonacci: 2, brush: 2 };
+  });
+
+  const handleSelectWithUsage = (tool: DrawingTool) => {
+    if (tool !== 'crosshair' && tool !== 'cursor' && tool !== 'dot' && tool !== 'eraser') {
+      setToolUsage((prev) => {
+        const next = { ...prev, [tool]: (prev[tool] || 0) + 1 };
+        try {
+          localStorage.setItem(TOOL_USAGE_KEY, JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    }
+    onSelectTool(tool);
+  };
+
+  const favoriteItems = ALL_DRAWING_TOOLS.filter((t) => favoriteTools.includes(t.id));
+  const oftenUsedItems = [...ALL_DRAWING_TOOLS]
+    .filter((t) => (toolUsage[t.id] || 0) > 0)
+    .sort((a, b) => (toolUsage[b.id] || 0) - (toolUsage[a.id] || 0))
+    .slice(0, 8);
   const [openFlyout, setOpenFlyout] = useState<string | null>(null);
   const toolbarRef = useRef<HTMLElement | null>(null);
 
@@ -249,7 +288,7 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
                     color: activeTool === item.id ? 'var(--tv-accent)' : 'var(--tv-text-primary)',
                   }}
                   onClick={() => {
-                    onSelectTool(item.id);
+                    handleSelectWithUsage(item.id);
                     setOpenFlyout(null);
                   }}
                 >
@@ -353,34 +392,171 @@ export const DrawingToolbar: React.FC<DrawingToolbarProps> = ({
               </button>
             </div>
 
-            {/* Categorized Drawing Tools */}
+            {/* Mobile Draw Tabs: All Tools | Favorites & Often Used */}
+            <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+              <button
+                onClick={() => setMobileDrawTab('all')}
+                style={{
+                  flex: 1,
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  border: '1px solid var(--tv-border)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  backgroundColor: mobileDrawTab === 'all' ? 'var(--tv-accent)' : 'var(--tv-bg-tertiary)',
+                  color: mobileDrawTab === 'all' ? '#fff' : 'var(--tv-text-secondary)',
+                }}
+              >
+                All Tools
+              </button>
+              <button
+                onClick={() => setMobileDrawTab('favorites')}
+                style={{
+                  flex: 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  border: '1px solid var(--tv-border)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  backgroundColor: mobileDrawTab === 'favorites' ? 'var(--tv-accent)' : 'var(--tv-bg-tertiary)',
+                  color: mobileDrawTab === 'favorites' ? '#fff' : 'var(--tv-text-secondary)',
+                }}
+              >
+                <Star size={13} fill={mobileDrawTab === 'favorites' ? '#ffb703' : 'none'} color={mobileDrawTab === 'favorites' ? '#ffb703' : 'currentColor'} />
+                <span>Favorites ({favoriteItems.length})</span>
+              </button>
+            </div>
+
+            {/* Categorized Drawing Tools or Favorites & Often Used */}
             <div className="tv-mobile-draw-scroll">
-              {MOBILE_GROUPS.map((grp) => (
-                <div key={grp.title} className="tv-mobile-draw-section">
-                  <div className="tv-mobile-draw-section-title">{grp.title}</div>
-                  <div className="tv-mobile-draw-grid">
-                    {grp.items.map((item) => (
-                      <button
-                        key={item.id}
-                        className={`tv-mobile-draw-item ${activeTool === item.id ? 'active' : ''}`}
-                        onClick={() => {
-                          onSelectTool(item.id);
-                          onCloseMobile?.();
-                        }}
-                      >
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </button>
-                    ))}
+              {mobileDrawTab === 'favorites' ? (
+                <>
+                  <div className="tv-mobile-draw-section">
+                    <div className="tv-mobile-draw-section-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Star size={12} fill="#ffb703" color="#ffb703" />
+                      <span>Favorite Tools</span>
+                    </div>
+                    {favoriteItems.length === 0 ? (
+                      <div style={{ fontSize: 12, color: 'var(--tv-text-secondary)', padding: '6px 2px' }}>
+                        Tap the star icon on any tool in "All Tools" to add it to Favorites.
+                      </div>
+                    ) : (
+                      <div className="tv-mobile-draw-grid">
+                        {favoriteItems.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`tv-mobile-draw-item ${activeTool === item.id ? 'active' : ''}`}
+                            onClick={() => {
+                              handleSelectWithUsage(item.id);
+                              onCloseMobile?.();
+                            }}
+                          >
+                            {item.icon}
+                            <span style={{ flex: 1 }}>{item.label}</span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorite(item.id);
+                              }}
+                              style={{ background: 'transparent', border: 'none', padding: 2, cursor: 'pointer', display: 'inline-flex' }}
+                              title="Remove from favorites"
+                            >
+                              <Star size={13} fill="#ffb703" color="#ffb703" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+
+                  <div className="tv-mobile-draw-section">
+                    <div className="tv-mobile-draw-section-title" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <Clock size={12} color="var(--tv-accent)" />
+                      <span>Often Used Tools</span>
+                    </div>
+                    <div className="tv-mobile-draw-grid">
+                      {oftenUsedItems.map((item) => {
+                        const isFav = favoriteTools.includes(item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            className={`tv-mobile-draw-item ${activeTool === item.id ? 'active' : ''}`}
+                            onClick={() => {
+                              handleSelectWithUsage(item.id);
+                              onCloseMobile?.();
+                            }}
+                          >
+                            {item.icon}
+                            <span style={{ flex: 1 }}>{item.label}</span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorite(item.id);
+                              }}
+                              style={{ background: 'transparent', border: 'none', padding: 2, cursor: 'pointer', display: 'inline-flex' }}
+                              title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                            >
+                              <Star size={13} fill={isFav ? '#ffb703' : 'transparent'} color={isFav ? '#ffb703' : 'var(--tv-text-secondary)'} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                MOBILE_GROUPS.map((grp) => (
+                  <div key={grp.title} className="tv-mobile-draw-section">
+                    <div className="tv-mobile-draw-section-title">{grp.title}</div>
+                    <div className="tv-mobile-draw-grid">
+                      {grp.items.map((item) => {
+                        const isFav = favoriteTools.includes(item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            className={`tv-mobile-draw-item ${activeTool === item.id ? 'active' : ''}`}
+                            onClick={() => {
+                              handleSelectWithUsage(item.id);
+                              onCloseMobile?.();
+                            }}
+                          >
+                            {item.icon}
+                            <span style={{ flex: 1 }}>{item.label}</span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleFavorite(item.id);
+                              }}
+                              style={{ background: 'transparent', border: 'none', padding: 2, cursor: 'pointer', display: 'inline-flex' }}
+                              title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                            >
+                              <Star size={13} fill={isFav ? '#ffb703' : 'transparent'} color={isFav ? '#ffb703' : 'var(--tv-text-secondary)'} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
 
       <aside ref={toolbarRef} className="tv-drawing-toolbar">
+      {/* 0. Favorites & Often Used Tools */}
+      {renderGroupButton('favorites', <Star size={18} color="#ffb703" />, [
+        ...favoriteItems,
+        ...oftenUsedItems.filter((o) => !favoriteTools.includes(o.id)),
+      ])}
+
       {/* 1. Cursor Tools */}
       {renderGroupButton('cursor', <Crosshair size={18} />, CURSOR_TOOLS)}
 
