@@ -85,6 +85,8 @@ interface HeaderProps {
   onUndo?: () => void;
   onRedo?: () => void;
   onSaveLocalState?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 const TIMEFRAMES: Timeframe[] = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'];
@@ -137,6 +139,8 @@ export const Header: React.FC<HeaderProps> = ({
   onUndo,
   onRedo,
   onSaveLocalState,
+  isFullscreen = false,
+  onToggleFullscreen,
 }) => {
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const isSearchOpen = controlledSearchOpen !== undefined ? controlledSearchOpen : internalSearchOpen;
@@ -278,6 +282,10 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const toggleFullscreen = () => {
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+      return;
+    }
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => {});
     } else {

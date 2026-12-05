@@ -2303,8 +2303,60 @@ body {
   }
 }
 
+/* Full-bleed Chart Fullscreen Mode (Desktop & Mobile) */
+.tv-app-shell.chart-fullscreen .tv-header,
+.tv-app-shell.chart-fullscreen .tv-tabs-bar,
+.tv-app-shell.chart-fullscreen .tv-drawing-toolbar,
+.tv-app-shell.chart-fullscreen .tv-sidebar,
+.tv-app-shell.chart-fullscreen .tv-sidebar-collapsed,
+.tv-app-shell.chart-fullscreen .tv-bottom-panel,
+.tv-app-shell.chart-fullscreen .tv-mobile-chart-bar,
+.tv-app-shell.chart-fullscreen .tv-mobile-bottom-nav {
+  display: none !important;
+}
+
+.tv-app-shell.chart-fullscreen .tv-favorites-toolbar {
+  display: flex !important;
+  max-width: calc(100vw - 24px);
+}
+
+.tv-exit-fullscreen-btn {
+  position: fixed;
+  right: 72px;
+  bottom: 34px;
+  z-index: 160;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(19, 23, 34, 0.78);
+  backdrop-filter: blur(6px);
+  color: var(--tv-text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  opacity: 0.75;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.tv-exit-fullscreen-btn:hover {
+  opacity: 1;
+  background: rgba(41, 98, 255, 0.28);
+}
+
 /* Compact mobile landscape / split-screen windowed height */
 @media (max-width: 900px) and (max-height: 520px) {
+  .tv-app-shell:not(.mobile-watchlist-open):not(.mobile-draw-open) .tv-mobile-bottom-nav,
+  .tv-app-shell:not(.mobile-watchlist-open):not(.mobile-draw-open) .tv-mobile-chart-bar {
+    display: none !important;
+  }
+  .tv-app-shell:not(.mobile-watchlist-open):not(.mobile-draw-open) .tv-favorites-toolbar {
+    display: flex !important;
+    max-width: calc(100vw - 24px);
+  }
   .tv-mobile-bottom-nav {
     height: 40px !important;
   }

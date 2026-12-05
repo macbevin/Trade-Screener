@@ -54,7 +54,8 @@ import { SymbolDetails } from './components/RightSidebar/SymbolDetails';
 import {
   Search, ChevronDown, Check, X, Camera, List, CandlestickChart, PenTool, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
-  Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward
+  Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
+  Maximize2, Minimize2
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
@@ -76,6 +77,40 @@ export function App() {
   const [mobileFeatureModal, setMobileFeatureModal] = useState<
     'none' | 'screener' | 'trading' | 'strategy' | 'pine' | 'orderbook' | 'trades' | 'technicals' | 'calendar' | 'news' | 'details'
   >('none');
+  const [isChartFullscreen, setIsChartFullscreen] = useState(false);
+
+  const toggleChartFullscreen = () => {
+    setIsChartFullscreen((prev) => {
+      const next = !prev;
+      if (typeof document !== 'undefined') {
+        if (next && window.innerWidth > 768 && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else if (!next && document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement && window.innerWidth > 768) {
+        setIsChartFullscreen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isChartFullscreen) {
+        setIsChartFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isChartFullscreen]);
 
   const androidBackHandlerRef = useRef<() => boolean>(() => false);
   useEffect(() => {
@@ -2087,6 +2122,10 @@ export function App() {
       setMobileSheet('none');
       return true;
     }
+    if (isChartFullscreen) {
+      setIsChartFullscreen(false);
+      return true;
+    }
     if (mobileTab !== 'chart') {
       setMobileTab('chart');
       return true;
@@ -2102,7 +2141,9 @@ export function App() {
     <div
       className={`tv-app-shell ${
         mobileTab === 'watchlist' ? 'mobile-watchlist-open' : ''
-      } ${mobileTab === 'draw' ? 'mobile-draw-open' : ''}`}
+      } ${mobileTab === 'draw' ? 'mobile-draw-open' : ''} ${
+        isChartFullscreen ? 'chart-fullscreen' : ''
+      }`}
     >
       {/* Top Header */}
       <Header
@@ -2156,6 +2197,8 @@ export function App() {
         onUndo={handleUndo}
         onRedo={handleRedo}
         onSaveLocalState={handleSaveAllSettingsLocally}
+        isFullscreen={isChartFullscreen}
+        onToggleFullscreen={toggleChartFullscreen}
       />
 
       {/* Main Workspace (Drawing Toolbar + Chart Stage + Right Sidebar) */}
@@ -2762,7 +2805,28 @@ export function App() {
           >
             <Undo2 size={17} />
           </button>
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={toggleChartFullscreen}
+            title="Fullscreen Chart"
+            aria-label="Fullscreen Chart"
+          >
+            <Maximize2 size={16} />
+          </button>
         </div>
+      )}
+
+      {/* Exit Fullscreen Floating Pill (Desktop & Mobile) */}
+      {isChartFullscreen && (
+        <button
+          className="tv-exit-fullscreen-btn"
+          onClick={toggleChartFullscreen}
+          title="Exit Fullscreen (Esc)"
+          aria-label="Exit Fullscreen"
+        >
+          <Minimize2 size={14} />
+          <span>Exit Fullscreen</span>
+        </button>
       )}
 
       {/* Full-Screen Mobile Feature Modal (Screener, Paper Trading, DOM, Technicals, Calendar, News, Pine, Strategy) */}
