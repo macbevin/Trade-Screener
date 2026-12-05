@@ -18,7 +18,7 @@ import {
   PriceScaleMode,
   UTCTimestamp,
 } from 'lightweight-charts';
-import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap, Activity } from 'lucide-react';
+import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap } from 'lucide-react';
 import { useDoubleTap } from '../../utils/doubleTap';
 import {
   Candle,
@@ -2924,36 +2924,6 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             />
           );
         })}
-
-      {/* Floating restore button when subpanes are hidden */}
-      {areSubPanesHidden && subIndicators.length > 0 && (
-        <button
-          className="tv-btn"
-          style={{
-            position: 'absolute',
-            bottom: 14,
-            right: 80,
-            zIndex: 30,
-            backgroundColor: 'var(--tv-bg-secondary)',
-            border: '1px solid var(--tv-border)',
-            color: 'var(--tv-text-primary)',
-            borderRadius: 16,
-            padding: '4px 12px',
-            fontSize: 11,
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
-            cursor: 'pointer',
-          }}
-          onClick={handleToggleSubPanesHidden}
-          title="Show indicator panes (or double-click main canvas)"
-        >
-          <Activity size={13} color="var(--tv-accent)" />
-          <span>Show Indicators ({subIndicators.length})</span>
-        </button>
-      )}
     </div>
   );
 };

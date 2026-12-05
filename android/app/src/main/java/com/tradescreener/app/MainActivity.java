@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -13,6 +14,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private long lastBackPressedMs = 0L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,6 +48,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().clearCache(true);
             getBridge().getWebView().getSettings().setTextZoom(100);
             getBridge().getWebView().getSettings().setUseWideViewPort(true);
             getBridge().getWebView().getSettings().setLoadWithOverviewMode(true);
@@ -58,17 +61,30 @@ public class MainActivity extends BridgeActivity {
                     getBridge().getWebView().evaluateJavascript(
                             "(function(){ return window.__tvHandleAndroidBack ? window.__tvHandleAndroidBack() : false; })()",
                             value -> {
-                                if (!"true".equals(value)) {
+                                if ("true".equals(value)) {
+                                    return;
+                                }
+                                long now = System.currentTimeMillis();
+                                if (now - lastBackPressedMs < 2000L) {
                                     setEnabled(false);
                                     getOnBackPressedDispatcher().onBackPressed();
                                     setEnabled(true);
+                                } else {
+                                    lastBackPressedMs = now;
+                                    Toast.makeText(MainActivity.this, "Press back again to exit", Toast.LENGTH_SHORT).show();
                                 }
                             }
                     );
                 } else {
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
-                    setEnabled(true);
+                    long now = System.currentTimeMillis();
+                    if (now - lastBackPressedMs < 2000L) {
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                        setEnabled(true);
+                    } else {
+                        lastBackPressedMs = now;
+                        Toast.makeText(MainActivity.this, "Press back again to exit", Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
         });
