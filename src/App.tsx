@@ -1670,10 +1670,14 @@ export function App() {
 
   // Debounced automatic cloud settings sync for signed-in subscribers
   useEffect(() => {
-    if (!authUser || cloudHydratingRef.current) return;
+    if (!authUser || cloudHydratingRef.current) {
+      pendingLocalSyncRef.current = false;
+      return;
+    }
     pendingLocalSyncRef.current = true;
+    let cancelled = false;
     const timer = window.setTimeout(() => {
-      if (cloudHydratingRef.current) {
+      if (cancelled || cloudHydratingRef.current) {
         pendingLocalSyncRef.current = false;
         return;
       }
@@ -1687,7 +1691,9 @@ export function App() {
         });
     }, 1200);
     return () => {
+      cancelled = true;
       window.clearTimeout(timer);
+      pendingLocalSyncRef.current = false;
     };
   }, [
     authUser,
@@ -1713,7 +1719,7 @@ export function App() {
     globalIndicators,
   ]);
 
-  // Cross-device live sync: pull newer cloud settings on focus, visibilitychange, and every 10s
+  // Cross-device live sync: pull newer cloud settings on focus, visibilitychange, and every 5s
   useEffect(() => {
     if (!authUser) return;
     const pullLatestFromCloud = () => {
@@ -1722,13 +1728,15 @@ export function App() {
         .then((res) => {
           const remote = res?.settings;
           if (!remote || typeof remote !== 'object') return;
+          const remoteStamp = remote.savedAt || (res?.updatedAt ? String(res.updatedAt) : null);
           if (
-            remote.savedAt &&
-            remote.savedAt !== lastServerSavedAtRef.current &&
+            remoteStamp &&
+            remoteStamp !== lastServerSavedAtRef.current &&
             !pendingLocalSyncRef.current &&
             !cloudHydratingRef.current
           ) {
             applyCloudSettings(remote);
+            if (remoteStamp) lastServerSavedAtRef.current = remoteStamp;
             setLastCloudSyncedAt(Date.now());
           }
         })
@@ -1740,7 +1748,7 @@ export function App() {
     };
     window.addEventListener('focus', pullLatestFromCloud);
     document.addEventListener('visibilitychange', onVisibility);
-    const intervalId = window.setInterval(pullLatestFromCloud, 10000);
+    const intervalId = window.setInterval(pullLatestFromCloud, 5000);
     return () => {
       window.removeEventListener('focus', pullLatestFromCloud);
       document.removeEventListener('visibilitychange', onVisibility);
@@ -1766,8 +1774,11 @@ export function App() {
     } catch {}
   };
 
-  // Load saved state from saved_chart_state.json on initial app mount across any browser
+  // Load saved state from saved_chart_state.json on initial app mount (only when not signed in)
   useEffect(() => {
+    try {
+      if (localStorage.getItem('tv_auth_token_v1')) return;
+    } catch {}
     const applySavedData = (data: any) => {
       if (!data || typeof data !== 'object') return;
       if (Array.isArray(data.customSymbols) && data.customSymbols.length > 0) {
