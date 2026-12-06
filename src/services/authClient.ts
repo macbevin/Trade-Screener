@@ -84,7 +84,8 @@ export async function registerWithEmail(email: string, password: string, name: s
 export function startGoogleOAuth() {
   const isNativeAndroid =
     typeof window !== 'undefined' &&
-    Boolean((window as any).Capacitor?.isNativePlatform?.());
+    (Boolean((window as any).Capacitor?.isNativePlatform?.()) ||
+      /; wv\)/i.test(navigator.userAgent || ''));
   const redirect = isNativeAndroid
     ? 'tradescreener://auth'
     : typeof window !== 'undefined'
