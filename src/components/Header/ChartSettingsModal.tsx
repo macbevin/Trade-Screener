@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ChartSettings, DEFAULT_CHART_SETTINGS } from '../../types';
 import { TIMEZONE_LIST } from '../../services/timezone';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface ChartSettingsModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
   onUpdateSettings,
   initialTab,
 }) => {
+  const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab || 'symbol');
   const [draft, setDraft] = useState<ChartSettings>(settings);
   const prevIsOpenRef = useRef(false);
@@ -73,7 +75,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
         {/* Modal Header */}
         <div className="tv-modal-header">
           <div className="tv-modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>Chart settings</span>
+            <span>{tr('chartSettings')}</span>
           </div>
           <button className="tv-btn tv-btn-icon" onClick={onClose} title="Close">
             <X size={18} />
@@ -89,7 +91,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               onClick={() => setActiveTab('symbol')}
             >
               <CandlestickChart size={16} />
-              <span>Symbol</span>
+              <span>{tr('symbol')}</span>
             </button>
 
             <button
@@ -97,7 +99,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               onClick={() => setActiveTab('status_line')}
             >
               <SlidersHorizontal size={16} />
-              <span>Status line</span>
+              <span>{tr('statusLine')}</span>
             </button>
 
             <button
@@ -105,7 +107,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               onClick={() => setActiveTab('scales')}
             >
               <Maximize2 size={16} />
-              <span>Scales</span>
+              <span>{tr('scales')}</span>
             </button>
 
             <button
@@ -113,7 +115,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               onClick={() => setActiveTab('canvas')}
             >
               <Palette size={16} />
-              <span>Canvas</span>
+              <span>{tr('canvas')}</span>
             </button>
 
             <button
@@ -121,7 +123,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               onClick={() => setActiveTab('trading')}
             >
               <ShoppingBag size={16} />
-              <span>Trading</span>
+              <span>{tr('trading')}</span>
             </button>
           </div>
 

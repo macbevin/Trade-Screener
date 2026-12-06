@@ -104,6 +104,19 @@ export type TranslationKeys = {
   tradingAndAlerts: string;
   exploreIdeasTools: string;
   exploreHeatmap: string;
+  manageDevices: string;
+  hideDevices: string;
+  signedInDevices: string;
+  signOutOthers: string;
+  currentDevice: string;
+  lastActive: string;
+  symbol: string;
+  lastPrice: string;
+  chgPct: string;
+  statusLine: string;
+  scales: string;
+  canvas: string;
+  trading: string;
 };
 
 const EN: TranslationKeys = {
@@ -150,6 +163,19 @@ const EN: TranslationKeys = {
   tradingAndAlerts: 'Trading & Alerts',
   exploreIdeasTools: 'Explore, Ideas & Tools',
   exploreHeatmap: 'Explore & Heatmap',
+  manageDevices: 'Manage Devices',
+  hideDevices: 'Hide Devices',
+  signedInDevices: 'Signed-in Devices',
+  signOutOthers: 'Sign Out Others',
+  currentDevice: 'Current',
+  lastActive: 'Last active',
+  symbol: 'Symbol',
+  lastPrice: 'Last',
+  chgPct: 'Chg %',
+  statusLine: 'Status line',
+  scales: 'Scales',
+  canvas: 'Canvas',
+  trading: 'Trading',
 };
 
 const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> = {
@@ -198,6 +224,19 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     tradingAndAlerts: 'வர்த்தகம் & எச்சரிக்கைகள்',
     exploreIdeasTools: 'ஆராய்க, கருத்துக்கள் & கருவிகள்',
     exploreHeatmap: 'ஆராய்க & வெப்ப வரைபடம்',
+    manageDevices: 'சாதனங்களை நிர்வகி',
+    hideDevices: 'சாதனங்களை மறை',
+    signedInDevices: 'உள்நுழைந்த சாதனங்கள்',
+    signOutOthers: 'மற்றவற்றை வெளியேற்று',
+    currentDevice: 'தற்போதையது',
+    lastActive: 'கடைசி செயல்பாடு',
+    symbol: 'சின்னம்',
+    lastPrice: 'கடைசி விலை',
+    chgPct: 'மாற்றம் %',
+    statusLine: 'நிலை வரி',
+    scales: 'அளவுகோல்கள்',
+    canvas: 'கேன்வாஸ்',
+    trading: 'வர்த்தகம்',
   },
   hi: {
     signIn: 'साइन इन',
@@ -243,6 +282,19 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     tradingAndAlerts: 'ट्रेडिंग और अलर्ट',
     exploreIdeasTools: 'एक्सप्लोर, आइडियाज़ और उपकरण',
     exploreHeatmap: 'एक्सप्लोर और हीटमैप',
+    manageDevices: 'डिवाइस प्रबंधित करें',
+    hideDevices: 'डिवाइस छुपाएं',
+    signedInDevices: 'साइन-इन डिवाइस',
+    signOutOthers: 'अन्य से साइन आउट करें',
+    currentDevice: 'वर्तमान',
+    lastActive: 'अंतिम सक्रिय',
+    symbol: 'प्रतीक',
+    lastPrice: 'अंतिम',
+    chgPct: 'बदलाव %',
+    statusLine: 'स्टेटस लाइन',
+    scales: 'स्केल',
+    canvas: 'कैनवास',
+    trading: 'ट्रेडिंग',
   },
   te: {
     signIn: 'సైన్ ఇన్',
@@ -331,6 +383,19 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     tradingAndAlerts: 'Trading y Alertas',
     exploreIdeasTools: 'Explorar e Ideas',
     exploreHeatmap: 'Explorar y Mapa de calor',
+    manageDevices: 'Administrar dispositivos',
+    hideDevices: 'Ocultar dispositivos',
+    signedInDevices: 'Dispositivos conectados',
+    signOutOthers: 'Cerrar otros',
+    currentDevice: 'Actual',
+    lastActive: 'Última actividad',
+    symbol: 'Símbolo',
+    lastPrice: 'Último',
+    chgPct: 'Cambio %',
+    statusLine: 'Línea de estado',
+    scales: 'Escalas',
+    canvas: 'Lienzo',
+    trading: 'Trading',
   },
   fr: {
     signIn: 'Connexion',
@@ -376,6 +441,19 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     tradingAndAlerts: 'Trading et Alertes',
     exploreIdeasTools: 'Explorer & Idées',
     exploreHeatmap: 'Explorer & Heatmap',
+    manageDevices: 'Gérer les appareils',
+    hideDevices: 'Masquer les appareils',
+    signedInDevices: 'Appareils connectés',
+    signOutOthers: 'Déconnecter les autres',
+    currentDevice: 'Actuel',
+    lastActive: 'Dernière activité',
+    symbol: 'Symbole',
+    lastPrice: 'Dernier',
+    chgPct: 'Var. %',
+    statusLine: 'Ligne d’état',
+    scales: 'Échelles',
+    canvas: 'Canevas',
+    trading: 'Trading',
   },
   de: {
     signIn: 'Anmelden',
@@ -421,6 +499,19 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     tradingAndAlerts: 'Trading & Alarme',
     exploreIdeasTools: 'Entdecken & Ideen',
     exploreHeatmap: 'Entdecken & Heatmap',
+    manageDevices: 'Geräte verwalten',
+    hideDevices: 'Geräte ausblenden',
+    signedInDevices: 'Angemeldete Geräte',
+    signOutOthers: 'Andere abmelden',
+    currentDevice: 'Aktuell',
+    lastActive: 'Zuletzt aktiv',
+    symbol: 'Symbol',
+    lastPrice: 'Letzter',
+    chgPct: 'Änd. %',
+    statusLine: 'Statuszeile',
+    scales: 'Skalen',
+    canvas: 'Leinwand',
+    trading: 'Trading',
   },
   pt: {
     signIn: 'Entrar',

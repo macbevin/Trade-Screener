@@ -44,6 +44,7 @@ import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
 import { WidgetEmbedModal } from './components/Header/WidgetEmbedModal';
 import { AuthModal } from './components/Header/AuthModal';
 import { LanguageModal } from './components/Header/LanguageModal';
+import { LanguageProvider } from './i18n/LanguageContext';
 import { SiteLanguageCode, getLanguageOption, t } from './i18n/translations';
 import {
   AuthUser,
@@ -2562,6 +2563,7 @@ export function App() {
   }
 
   return (
+    <LanguageProvider language={siteLanguage}>
     <div
       className={`tv-app-shell ${
         mobileTab === 'watchlist' ? 'mobile-watchlist-open' : ''
@@ -3775,6 +3777,7 @@ export function App() {
         </div>
       )}
     </div>
+    </LanguageProvider>
   );
 }
 

@@ -302,7 +302,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   }}
                 >
                   <Smartphone size={15} />
-                  <span>{showDevices ? 'Hide Devices' : 'Manage Devices'}</span>
+                  <span>{showDevices ? t(siteLanguage, 'hideDevices') : t(siteLanguage, 'manageDevices')}</span>
                 </button>
 
                 {showDevices && (
@@ -321,7 +321,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   >
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
                       <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tv-text-secondary)' }}>
-                        Signed-in Devices ({devices.length})
+                        {t(siteLanguage, 'signedInDevices')} ({devices.length})
                       </span>
                       {devices.length > 1 && (
                         <button
@@ -336,7 +336,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           }}
                           style={{ padding: '2px 8px', fontSize: 11, color: '#ff6b78' }}
                         >
-                          Sign Out Others
+                          {t(siteLanguage, 'signOutOthers')}
                         </button>
                       )}
                     </div>
@@ -378,13 +378,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                                   )}
                                   {d.isCurrent && (
                                     <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 4, background: 'rgba(8, 153, 129, 0.18)', color: '#089981', fontWeight: 700 }}>
-                                      Current
+                                      {t(siteLanguage, 'currentDevice')}
                                     </span>
                                   )}
                                 </div>
                                 <div style={{ fontSize: 10.5, color: 'var(--tv-text-secondary)' }}>
-                                  {d.deviceModel ? `Model: ${d.deviceModel} · ` : ''}
-                                  Last active: {new Date(d.lastActiveAt).toLocaleString()}
+                                  {d.deviceModel ? `${d.deviceModel} · ` : ''}
+                                  {t(siteLanguage, 'lastActive')}: {new Date(d.lastActiveAt).toLocaleString()}
                                 </div>
                               </div>
                             </div>

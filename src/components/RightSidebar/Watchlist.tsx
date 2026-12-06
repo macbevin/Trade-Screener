@@ -23,6 +23,7 @@ import {
   searchAllMarketSymbols,
 } from '../../services/dataFeed';
 import { SymbolLogo } from '../Common/SymbolLogo';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface WatchlistProps {
   currentSymbol: MarketSymbol;
@@ -124,6 +125,7 @@ export function saveWatchlistSymbols(symbols: string[]) {
 }
 
 export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSymbol }) => {
+  const { tr } = useLanguage();
   const [watchlistOrder, setWatchlistOrder] = useState<string[]>(() => getSavedWatchlistSymbols());
   const [, setLiveTick] = useState(0);
   const [search, setSearch] = useState('');
@@ -684,7 +686,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
           onClick={() => handleHeaderSort('symbol')}
           title="Sort by Symbol"
         >
-          <span>Symbol</span>
+          <span>{tr('symbol')}</span>
           {renderSortArrow('symbol')}
         </div>
         <div
@@ -702,7 +704,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
           title="Sort by Last Price"
         >
           {renderSortArrow('price')}
-          <span>Last</span>
+          <span>{tr('lastPrice')}</span>
         </div>
         <div
           style={{
@@ -719,7 +721,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
           title="Sort by Change %"
         >
           {renderSortArrow('change24h')}
-          <span>Chg %</span>
+          <span>{tr('chgPct')}</span>
         </div>
       </div>
 
