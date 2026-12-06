@@ -10,7 +10,9 @@ import {
   CheckCircle2,
   AlertCircle,
   Users,
+  Globe,
 } from 'lucide-react';
+import { SiteLanguageCode, getLanguageOption, t } from '../../i18n/translations';
 import {
   AuthUser,
   loginWithEmail,
@@ -29,6 +31,8 @@ interface AuthModalProps {
   onLogout: () => void;
   onForceCloudSync: () => Promise<void>;
   lastSyncedAt: number | null;
+  siteLanguage?: SiteLanguageCode;
+  onOpenLanguageModal?: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -39,6 +43,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onLogout,
   onForceCloudSync,
   lastSyncedAt,
+  siteLanguage = 'en',
+  onOpenLanguageModal,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
@@ -490,6 +496,42 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </form>
             </>
+          )}
+
+          {onOpenLanguageModal && (
+            <div
+              style={{
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid var(--tv-border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, color: 'var(--tv-text-secondary)' }}>
+                <Globe size={15} />
+                <span>{t(siteLanguage, 'language')}</span>
+              </div>
+              <button
+                type="button"
+                className="tv-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenLanguageModal();
+                }}
+                style={{
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  border: '1px solid var(--tv-border)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                }}
+              >
+                {getLanguageOption(siteLanguage).nativeName} ({getLanguageOption(siteLanguage).shortCode})
+              </button>
+            </div>
           )}
         </div>
       </div>

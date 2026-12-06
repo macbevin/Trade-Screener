@@ -43,6 +43,8 @@ import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsMod
 import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
 import { WidgetEmbedModal } from './components/Header/WidgetEmbedModal';
 import { AuthModal } from './components/Header/AuthModal';
+import { LanguageModal } from './components/Header/LanguageModal';
+import { SiteLanguageCode, getLanguageOption, t } from './i18n/translations';
 import {
   AuthUser,
   fetchCurrentSession,
@@ -69,7 +71,7 @@ import {
   Search, ChevronDown, Check, X, Camera, List, CandlestickChart, Pencil, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
   Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
-  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid, User
+  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid, User, Globe
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
@@ -95,6 +97,7 @@ export function App() {
   const [isObjectTreeOpen, setIsObjectTreeOpen] = useState(false);
   const [isWidgetModalOpen, setIsWidgetModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<number | null>(null);
   const cloudHydratingRef = useRef(false);
@@ -976,6 +979,23 @@ export function App() {
     return 'default';
   });
 
+  const [siteLanguage, setSiteLanguage] = useState<SiteLanguageCode>(() => {
+    try {
+      const saved = localStorage.getItem('tv_site_language') as SiteLanguageCode | null;
+      if (saved) return saved;
+    } catch {}
+    return 'en';
+  });
+
+  useEffect(() => {
+    const langOpt = getLanguageOption(siteLanguage);
+    document.documentElement.lang = langOpt.code;
+    document.documentElement.dir = langOpt.rtl ? 'rtl' : 'ltr';
+    try {
+      localStorage.setItem('tv_site_language', siteLanguage);
+    } catch {}
+  }, [siteLanguage]);
+
   useEffect(() => {
     const family = SITE_FONT_MAP[siteFont] || SITE_FONT_MAP.default;
     document.documentElement.style.setProperty('--tv-font-family', family);
@@ -1483,6 +1503,7 @@ export function App() {
       chartType,
       isDarkMode,
       siteFont,
+      siteLanguage,
       timezone: currentTimezone,
       paneTimeframes,
       layoutPaneSymbols: layoutPaneSymbols.map((s) => s.symbol),
@@ -1564,6 +1585,10 @@ export function App() {
       if (data.siteFont) {
         setSiteFont(data.siteFont);
         try { localStorage.setItem('tv_site_font', data.siteFont); } catch {}
+      }
+      if (data.siteLanguage) {
+        setSiteLanguage(data.siteLanguage as SiteLanguageCode);
+        try { localStorage.setItem('tv_site_language', data.siteLanguage); } catch {}
       }
       if (Array.isArray(data.favoriteTools)) {
         setFavoriteTools(data.favoriteTools);
@@ -1665,6 +1690,7 @@ export function App() {
     chartType,
     isDarkMode,
     siteFont,
+    siteLanguage,
     currentTimezone,
     paneTimeframes,
     favoriteTools,
@@ -1774,6 +1800,10 @@ export function App() {
       if (data.siteFont) {
         setSiteFont(data.siteFont);
         try { localStorage.setItem('tv_site_font', data.siteFont); } catch {}
+      }
+      if (data.siteLanguage) {
+        setSiteLanguage(data.siteLanguage as SiteLanguageCode);
+        try { localStorage.setItem('tv_site_language', data.siteLanguage); } catch {}
       }
       if (data.favoriteTools && Array.isArray(data.favoriteTools)) {
         setFavoriteTools(data.favoriteTools);
@@ -1896,6 +1926,7 @@ export function App() {
     chartType,
     isDarkMode,
     siteFont,
+    siteLanguage,
     currentTimezone,
     paneTimeframes,
     layoutPaneSymbols,
@@ -2375,6 +2406,10 @@ export function App() {
       setIsAuthModalOpen(false);
       return true;
     }
+    if (isLanguageModalOpen) {
+      setIsLanguageModalOpen(false);
+      return true;
+    }
     if (isOverviewOpen) {
       setIsOverviewOpen(false);
       return true;
@@ -2558,6 +2593,8 @@ export function App() {
         onOpenWidgetModal={() => setIsWidgetModalOpen(true)}
         authUser={authUser}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        siteLanguage={siteLanguage}
+        onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
       />
 
       {/* Main Workspace (Drawing Toolbar + Chart Stage + Right Sidebar) */}
@@ -3067,7 +3104,17 @@ export function App() {
                       }}
                     >
                       <User size={14} />
-                      <span>{authUser ? `${authUser.name || authUser.email.split('@')[0]} (${authUser.role})` : 'Sign In & Sync'}</span>
+                      <span>{authUser ? `${authUser.name || authUser.email.split('@')[0]} (${authUser.role})` : t(siteLanguage, 'accountAndSync')}</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
+                        setIsLanguageModalOpen(true);
+                      }}
+                    >
+                      <Globe size={14} />
+                      <span>{t(siteLanguage, 'language')}: {getLanguageOption(siteLanguage).nativeName}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3474,6 +3521,16 @@ export function App() {
         onLogout={handleAuthLogout}
         onForceCloudSync={handleForceCloudSync}
         lastSyncedAt={lastCloudSyncedAt}
+        siteLanguage={siteLanguage}
+        onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
+      />
+
+      {/* World Languages Modal */}
+      <LanguageModal
+        isOpen={isLanguageModalOpen}
+        onClose={() => setIsLanguageModalOpen(false)}
+        currentLanguage={siteLanguage}
+        onSelectLanguage={(lang) => setSiteLanguage(lang)}
       />
 
       {/* Floating Alerts Modal */}

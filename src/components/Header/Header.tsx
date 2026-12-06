@@ -30,9 +30,11 @@ import {
   MonitorDown,
   Code2,
   User,
+  Globe,
 } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
 import { AuthUser } from '../../services/authClient';
+import { SiteLanguageCode, getLanguageOption, t } from '../../i18n/translations';
 import { SymbolSearchModal } from './SymbolSearchModal';
 import { IndicatorsModal } from './IndicatorsModal';
 import { CompareSymbolModal } from './CompareSymbolModal';
@@ -94,6 +96,8 @@ interface HeaderProps {
   onOpenWidgetModal?: () => void;
   authUser?: AuthUser | null;
   onOpenAuthModal?: () => void;
+  siteLanguage?: SiteLanguageCode;
+  onOpenLanguageModal?: () => void;
 }
 
 const TIMEFRAMES: Timeframe[] = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'];
@@ -151,6 +155,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenWidgetModal,
   authUser = null,
   onOpenAuthModal,
+  siteLanguage = 'en',
+  onOpenLanguageModal,
 }) => {
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const isSearchOpen = controlledSearchOpen !== undefined ? controlledSearchOpen : internalSearchOpen;
@@ -799,6 +805,30 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
 
+          {/* Language Selector (TradingView-style Globe) */}
+          {onOpenLanguageModal && (
+            <button
+              className="tv-btn"
+              onClick={onOpenLanguageModal}
+              title={`${t(siteLanguage, 'language')}: ${getLanguageOption(siteLanguage).nativeName}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '4px 8px',
+                borderRadius: 6,
+                border: '1px solid var(--tv-border)',
+                background: 'transparent',
+                color: 'var(--tv-text-primary)',
+                fontSize: 11.5,
+                fontWeight: 600,
+              }}
+            >
+              <Globe size={14} />
+              <span>{getLanguageOption(siteLanguage).shortCode}</span>
+            </button>
+          )}
+
           {/* Account / Sign In / Cloud Sync */}
           {onOpenAuthModal && (
             <button
@@ -834,7 +864,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span>
                 {authUser
                   ? authUser.name || authUser.email.split('@')[0]
-                  : 'Sign In'}
+                  : t(siteLanguage, 'signIn')}
               </span>
               {authUser?.role === 'admin' && (
                 <span
