@@ -82,7 +82,14 @@ export async function registerWithEmail(email: string, password: string, name: s
 }
 
 export function startGoogleOAuth() {
-  const redirect = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+  const isNativeAndroid =
+    typeof window !== 'undefined' &&
+    Boolean((window as any).Capacitor?.isNativePlatform?.());
+  const redirect = isNativeAndroid
+    ? 'tradescreener://auth'
+    : typeof window !== 'undefined'
+    ? `${window.location.origin}${window.location.pathname}`
+    : '';
   window.location.href = `${getAuthApiUrl()}/api/auth/google?redirect=${encodeURIComponent(redirect)}`;
 }
 

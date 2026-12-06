@@ -104,6 +104,19 @@ public class MainActivity extends BridgeActivity {
 
     private void handleWidgetIntent(Intent intent) {
         if (intent == null) return;
+        android.net.Uri data = intent.getData();
+        if (data != null && "tradescreener".equals(data.getScheme()) && "auth".equals(data.getHost())) {
+            String fragment = data.getEncodedFragment();
+            if (fragment != null && !fragment.isEmpty()) {
+                final String targetUrl = "https://trade-screener.mttalpharadar.workers.dev/#" + fragment;
+                runOnUiThread(() -> {
+                    if (getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().loadUrl(targetUrl);
+                    }
+                });
+            }
+            return;
+        }
         String sym = intent.getStringExtra("widget_symbol");
         if (sym == null || sym.isEmpty()) return;
         String safeSym = sym.replace("'", "");

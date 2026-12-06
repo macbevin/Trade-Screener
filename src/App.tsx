@@ -1627,6 +1627,8 @@ export function App() {
 
   const handleAuthSuccess = (user: AuthUser, cloudSettings: any) => {
     setAuthUser(user);
+    setIsAuthModalOpen(false);
+    setMobileTab('chart');
     if (cloudSettings && typeof cloudSettings === 'object' && Object.keys(cloudSettings).length > 0) {
       applyCloudSettings(cloudSettings);
       setLastCloudSyncedAt(Date.now());
@@ -3279,9 +3281,17 @@ export function App() {
             className="tv-mobile-bar-btn"
             onClick={handleUndo}
             disabled={undoStack.length === 0}
-            title="Undo"
+            title={t(siteLanguage, 'undo')}
           >
             <Undo2 size={17} />
+          </button>
+          <button
+            className="tv-mobile-bar-btn"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            title={t(siteLanguage, 'redo')}
+          >
+            <Redo2 size={17} />
           </button>
           <button
             className="tv-mobile-bar-btn"
