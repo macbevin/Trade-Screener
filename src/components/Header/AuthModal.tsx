@@ -37,6 +37,8 @@ interface AuthModalProps {
   onAuthSuccess: (user: AuthUser, cloudSettings: any) => void;
   onLogout: () => void;
   onForceCloudSync: () => Promise<void>;
+  onPullFromCloud?: () => Promise<void>;
+  syncedDrawingsCount?: number;
   lastSyncedAt: number | null;
   siteLanguage?: SiteLanguageCode;
   onOpenLanguageModal?: () => void;
@@ -49,6 +51,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
   onLogout,
   onForceCloudSync,
+  onPullFromCloud,
+  syncedDrawingsCount = 0,
   lastSyncedAt,
   siteLanguage = 'en',
   onOpenLanguageModal,
@@ -274,18 +278,40 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <CheckCircle2 size={15} color="#089981" />
                   <span>
                     {lastSyncedAt
-                      ? `Synced to cloud at ${new Date(lastSyncedAt).toLocaleTimeString()}`
-                      : 'Cloud settings auto-sync enabled'}
+                      ? `Synced at ${new Date(lastSyncedAt).toLocaleTimeString()} · ${syncedDrawingsCount} drawing(s)`
+                      : `Cloud auto-sync · ${syncedDrawingsCount} drawing(s)`}
                   </span>
                 </div>
-                <button
-                  className="tv-btn"
-                  onClick={handleSyncNow}
-                  disabled={syncing}
-                  style={{ padding: '4px 10px', fontSize: 11.5 }}
-                >
-                  {syncing ? '...' : t(siteLanguage, 'syncNow')}
-                </button>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {onPullFromCloud && (
+                    <button
+                      className="tv-btn"
+                      onClick={async () => {
+                        setSyncing(true);
+                        setError(null);
+                        try {
+                          await onPullFromCloud();
+                        } catch (err: any) {
+                          setError(err?.message || 'Cloud pull failed');
+                        } finally {
+                          setSyncing(false);
+                        }
+                      }}
+                      disabled={syncing}
+                      style={{ padding: '4px 9px', fontSize: 11.5 }}
+                    >
+                      {syncing ? '...' : 'Pull'}
+                    </button>
+                  )}
+                  <button
+                    className="tv-btn"
+                    onClick={handleSyncNow}
+                    disabled={syncing}
+                    style={{ padding: '4px 10px', fontSize: 11.5 }}
+                  >
+                    {syncing ? '...' : t(siteLanguage, 'syncNow')}
+                  </button>
+                </div>
               </div>
 
               {/* Manage Signed-in Devices */}

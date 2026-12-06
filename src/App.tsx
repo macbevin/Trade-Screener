@@ -1584,7 +1584,17 @@ export function App() {
     } finally {
       window.setTimeout(() => {
         cloudHydratingRef.current = false;
+        window.dispatchEvent(new Event('resize'));
       }, 1500);
+    }
+  };
+
+  const handlePullFromCloud = async () => {
+    if (!authUser) return;
+    const res = await fetchCloudUserSettings();
+    if (res?.settings && typeof res.settings === 'object') {
+      applyCloudSettings(res.settings);
+      setLastCloudSyncedAt(Date.now());
     }
   };
 
@@ -1746,6 +1756,7 @@ export function App() {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') pullLatestFromCloud();
     };
+    pullLatestFromCloud();
     window.addEventListener('focus', pullLatestFromCloud);
     document.addEventListener('visibilitychange', onVisibility);
     const intervalId = window.setInterval(pullLatestFromCloud, 5000);
@@ -3579,6 +3590,8 @@ export function App() {
         onAuthSuccess={handleAuthSuccess}
         onLogout={handleAuthLogout}
         onForceCloudSync={handleForceCloudSync}
+        onPullFromCloud={handlePullFromCloud}
+        syncedDrawingsCount={Object.values(symbolDrawings).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0)}
         lastSyncedAt={lastCloudSyncedAt}
         siteLanguage={siteLanguage}
         onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
