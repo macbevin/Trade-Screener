@@ -42,6 +42,13 @@ import { WorkspaceTabs, WorkspaceTab } from './components/Header/WorkspaceTabs';
 import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsModal';
 import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
 import { WidgetEmbedModal } from './components/Header/WidgetEmbedModal';
+import { AuthModal } from './components/Header/AuthModal';
+import {
+  AuthUser,
+  fetchCurrentSession,
+  saveCloudUserSettings,
+  setStoredAuthToken,
+} from './services/authClient';
 import { SymbolLogo } from './components/Common/SymbolLogo';
 import { ObjectTreeModal } from './components/Chart/ObjectTreeModal';
 import { DrawingSettingsModal } from './components/Chart/DrawingSettingsModal';
@@ -62,7 +69,7 @@ import {
   Search, ChevronDown, Check, X, Camera, List, CandlestickChart, Pencil, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
   Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
-  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid
+  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid, User
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
@@ -87,6 +94,10 @@ export function App() {
   const [isOverviewOpen, setIsOverviewOpen] = useState(false);
   const [isObjectTreeOpen, setIsObjectTreeOpen] = useState(false);
   const [isWidgetModalOpen, setIsWidgetModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<number | null>(null);
+  const cloudHydratingRef = useRef(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
 
   const widgetParams =
@@ -1503,6 +1514,172 @@ export function App() {
   const latestBuildPayloadRef = useRef(buildFullStatePayload);
   latestBuildPayloadRef.current = buildFullStatePayload;
 
+  const applyCloudSettings = (data: any) => {
+    if (!data || typeof data !== 'object' || Object.keys(data).length === 0) return;
+    cloudHydratingRef.current = true;
+    try {
+      if (Array.isArray(data.customSymbols) && data.customSymbols.length > 0) {
+        try {
+          localStorage.setItem('tv_custom_symbols_v1', JSON.stringify(data.customSymbols));
+          for (const cs of data.customSymbols) {
+            if (cs && cs.symbol && !COMPREHENSIVE_SYMBOLS.some((s) => s.symbol.toUpperCase() === cs.symbol.toUpperCase())) {
+              COMPREHENSIVE_SYMBOLS.push(cs);
+            }
+          }
+          window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
+        } catch {}
+      }
+      if (data.currentSymbol) {
+        const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === data.currentSymbol);
+        if (found) setCurrentSymbol(found);
+      }
+      if (data.timeframe) setTimeframe(data.timeframe);
+      if (data.chartLayout) setChartLayout(data.chartLayout);
+      if (data.chartType) setChartType(data.chartType);
+      if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
+      if (data.timezone) {
+        setCurrentTimezone(data.timezone);
+        try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
+      }
+      if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
+      if (typeof data.drawingsLocked === 'boolean') setDrawingsLocked(data.drawingsLocked);
+      if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
+      if (typeof data.pineCode === 'string') setPineCode(data.pineCode);
+      if (data.symbolSettings && typeof data.symbolSettings === 'object') {
+        setSymbolSettings(data.symbolSettings);
+        try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(data.symbolSettings)); } catch {}
+      }
+      if (data.symbolDrawings && typeof data.symbolDrawings === 'object') {
+        setSymbolDrawings(data.symbolDrawings);
+        try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(data.symbolDrawings)); } catch {}
+      }
+      if (data.symbolIndicators && typeof data.symbolIndicators === 'object') {
+        setSymbolIndicators(data.symbolIndicators);
+        try { localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(data.symbolIndicators)); } catch {}
+      }
+      if (data.paneTimeframes && typeof data.paneTimeframes === 'object') {
+        setPaneTimeframes(data.paneTimeframes);
+        try { localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(data.paneTimeframes)); } catch {}
+      }
+      if (data.siteFont) {
+        setSiteFont(data.siteFont);
+        try { localStorage.setItem('tv_site_font', data.siteFont); } catch {}
+      }
+      if (Array.isArray(data.favoriteTools)) {
+        setFavoriteTools(data.favoriteTools);
+      }
+      if (Array.isArray(data.alerts)) {
+        setAlerts(data.alerts);
+        try { localStorage.setItem('tv_price_alerts_v1', JSON.stringify(data.alerts)); } catch {}
+      }
+      if (Array.isArray(data.watchlistSymbols)) {
+        try {
+          localStorage.setItem('tv_watchlist_symbols_v1', JSON.stringify(data.watchlistSymbols));
+          window.dispatchEvent(new CustomEvent('tv_watchlist_updated', { detail: data.watchlistSymbols }));
+        } catch {}
+      }
+      if (data.defaultMultiMaTemplate && data.defaultMultiMaTemplate.type === 'MultiMA') {
+        setDefaultMultiMaTemplate(data.defaultMultiMaTemplate);
+        try { localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(data.defaultMultiMaTemplate)); } catch {}
+      }
+      if (Array.isArray(data.globalIndicators)) {
+        setGlobalIndicators(data.globalIndicators);
+        try { localStorage.setItem('tv_global_indicators_v1', JSON.stringify(data.globalIndicators)); } catch {}
+      }
+    } finally {
+      window.setTimeout(() => {
+        cloudHydratingRef.current = false;
+      }, 300);
+    }
+  };
+
+  const handleForceCloudSync = async () => {
+    if (!authUser) return;
+    const payload = latestBuildPayloadRef.current();
+    await saveCloudUserSettings(payload);
+    setLastCloudSyncedAt(Date.now());
+  };
+
+  const handleAuthSuccess = (user: AuthUser, cloudSettings: any) => {
+    setAuthUser(user);
+    if (cloudSettings && typeof cloudSettings === 'object' && Object.keys(cloudSettings).length > 0) {
+      applyCloudSettings(cloudSettings);
+      setLastCloudSyncedAt(Date.now());
+    } else {
+      // First login on a fresh account: seed server with current workspace settings
+      saveCloudUserSettings(latestBuildPayloadRef.current())
+        .then(() => setLastCloudSyncedAt(Date.now()))
+        .catch(() => {});
+    }
+  };
+
+  const handleAuthLogout = () => {
+    setAuthUser(null);
+    setLastCloudSyncedAt(null);
+  };
+
+  // Restore cloud auth session (and capture #auth_token=... from Google OAuth callback)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let openAuthAfterError: string | null = null;
+    const hash = window.location.hash || '';
+    if (hash.includes('auth_token=')) {
+      const params = new URLSearchParams(hash.replace(/^#/, ''));
+      const token = params.get('auth_token');
+      if (token) {
+        setStoredAuthToken(token);
+      }
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } else if (hash.includes('auth_error=')) {
+      const params = new URLSearchParams(hash.replace(/^#/, ''));
+      openAuthAfterError = params.get('auth_error');
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    fetchCurrentSession()
+      .then((session) => {
+        if (session?.user) {
+          handleAuthSuccess(session.user, session.settings);
+        } else if (openAuthAfterError) {
+          setIsAuthModalOpen(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Debounced automatic cloud settings sync for signed-in subscribers
+  useEffect(() => {
+    if (!authUser || cloudHydratingRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (cloudHydratingRef.current) return;
+      saveCloudUserSettings(latestBuildPayloadRef.current())
+        .then(() => setLastCloudSyncedAt(Date.now()))
+        .catch(() => {});
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [
+    authUser,
+    currentSymbol,
+    timeframe,
+    chartLayout,
+    chartType,
+    isDarkMode,
+    siteFont,
+    currentTimezone,
+    paneTimeframes,
+    favoriteTools,
+    symbolSettings,
+    symbolDrawings,
+    symbolIndicators,
+    drawingsHidden,
+    drawingsLocked,
+    magnetMode,
+    alerts,
+    pineCode,
+    defaultMultiMaTemplate,
+    globalIndicators,
+  ]);
+
   const persistPayloadToLocalStorage = (payload: ReturnType<typeof buildFullStatePayload>) => {
     try {
       localStorage.setItem('tv_saved_chart_state', JSON.stringify(payload));
@@ -2194,6 +2371,10 @@ export function App() {
       setIsWidgetModalOpen(false);
       return true;
     }
+    if (isAuthModalOpen) {
+      setIsAuthModalOpen(false);
+      return true;
+    }
     if (isOverviewOpen) {
       setIsOverviewOpen(false);
       return true;
@@ -2375,6 +2556,8 @@ export function App() {
         isFullscreen={isChartFullscreen}
         onToggleFullscreen={toggleChartFullscreen}
         onOpenWidgetModal={() => setIsWidgetModalOpen(true)}
+        authUser={authUser}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       {/* Main Workspace (Drawing Toolbar + Chart Stage + Right Sidebar) */}
@@ -2880,6 +3063,16 @@ export function App() {
                       className="tv-mobile-tf-btn"
                       onClick={() => {
                         setMobileSheet('none');
+                        setIsAuthModalOpen(true);
+                      }}
+                    >
+                      <User size={14} />
+                      <span>{authUser ? `${authUser.name || authUser.email.split('@')[0]} (${authUser.role})` : 'Sign In & Sync'}</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
                         setIsWidgetModalOpen(true);
                       }}
                     >
@@ -3247,6 +3440,17 @@ export function App() {
         onClose={() => setIsWidgetModalOpen(false)}
         currentSymbol={currentSymbol}
         timeframe={timeframe}
+      />
+
+      {/* Subscriber Auth & Cloud Settings Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        user={authUser}
+        onAuthSuccess={handleAuthSuccess}
+        onLogout={handleAuthLogout}
+        onForceCloudSync={handleForceCloudSync}
+        lastSyncedAt={lastCloudSyncedAt}
       />
 
       {/* Floating Alerts Modal */}

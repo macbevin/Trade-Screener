@@ -29,8 +29,10 @@ import {
   Star,
   MonitorDown,
   Code2,
+  User,
 } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
+import { AuthUser } from '../../services/authClient';
 import { SymbolSearchModal } from './SymbolSearchModal';
 import { IndicatorsModal } from './IndicatorsModal';
 import { CompareSymbolModal } from './CompareSymbolModal';
@@ -90,6 +92,8 @@ interface HeaderProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onOpenWidgetModal?: () => void;
+  authUser?: AuthUser | null;
+  onOpenAuthModal?: () => void;
 }
 
 const TIMEFRAMES: Timeframe[] = ['1s', '1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1D', '1W', '1M'];
@@ -145,6 +149,8 @@ export const Header: React.FC<HeaderProps> = ({
   isFullscreen = false,
   onToggleFullscreen,
   onOpenWidgetModal,
+  authUser = null,
+  onOpenAuthModal,
 }) => {
   const [internalSearchOpen, setInternalSearchOpen] = useState(false);
   const isSearchOpen = controlledSearchOpen !== undefined ? controlledSearchOpen : internalSearchOpen;
@@ -791,6 +797,62 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Account / Sign In / Cloud Sync */}
+          {onOpenAuthModal && (
+            <button
+              className="tv-btn"
+              onClick={onOpenAuthModal}
+              title={
+                authUser
+                  ? `Signed in as ${authUser.email} (${authUser.role})`
+                  : 'Sign in with Email or Google to sync chart settings'
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '4px 9px',
+                borderRadius: 6,
+                border: authUser ? '1px solid rgba(41, 98, 255, 0.45)' : '1px solid var(--tv-border)',
+                background: authUser ? 'rgba(41, 98, 255, 0.12)' : 'transparent',
+                color: 'var(--tv-text-primary)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {authUser?.avatarUrl ? (
+                <img
+                  src={authUser.avatarUrl}
+                  alt={authUser.name || authUser.email}
+                  style={{ width: 16, height: 16, borderRadius: '50%', objectFit: 'cover' }}
+                />
+              ) : (
+                <User size={14} />
+              )}
+              <span>
+                {authUser
+                  ? authUser.name || authUser.email.split('@')[0]
+                  : 'Sign In'}
+              </span>
+              {authUser?.role === 'admin' && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    padding: '1px 4px',
+                    borderRadius: 4,
+                    background: '#f59e0b',
+                    color: '#111827',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  Admin
+                </span>
+              )}
+            </button>
           )}
 
           {/* Embeddable Widget Builder */}

@@ -1,0 +1,124 @@
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  avatarUrl: string;
+  role: 'admin' | 'subscriber';
+  isActive: boolean;
+  providers: string[];
+  createdAt: number;
+  lastLoginAt: number;
+}
+
+const AUTH_TOKEN_KEY = 'tv_auth_token_v1';
+const AUTH_API_URL_KEY = 'tv_auth_api_url_v1';
+const DEFAULT_AUTH_API_URL = 'https://trade-screener-auth.mttalpharadar.workers.dev';
+
+export function getAuthApiUrl(): string {
+  try {
+    const custom = localStorage.getItem(AUTH_API_URL_KEY);
+    if (custom && custom.startsWith('http')) return custom.replace(/\/+$/, '');
+  } catch {}
+  return DEFAULT_AUTH_API_URL;
+}
+
+export function setAuthApiUrl(url: string) {
+  try {
+    if (url.trim()) localStorage.setItem(AUTH_API_URL_KEY, url.trim().replace(/\/+$/, ''));
+  } catch {}
+}
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {}
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getStoredAuthToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init.headers as Record<string, string>) || {}),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  const res = await fetch(`${getAuthApiUrl()}${path}`, {
+    ...init,
+    headers,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as any)?.error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export async function loginWithEmail(email: string, password: string) {
+  const data = await apiFetch<{ token: string; user: AuthUser; settings: any }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  setStoredAuthToken(data.token);
+  return data;
+}
+
+export async function registerWithEmail(email: string, password: string, name: string) {
+  const data = await apiFetch<{ token: string; user: AuthUser; settings: any }>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ email, password, name }),
+  });
+  setStoredAuthToken(data.token);
+  return data;
+}
+
+export function startGoogleOAuth() {
+  const redirect = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
+  window.location.href = `${getAuthApiUrl()}/api/auth/google?redirect=${encodeURIComponent(redirect)}`;
+}
+
+export async function fetchCurrentSession() {
+  const token = getStoredAuthToken();
+  if (!token) return null;
+  try {
+    return await apiFetch<{ user: AuthUser; settings: any }>('/api/auth/me');
+  } catch {
+    setStoredAuthToken(null);
+    return null;
+  }
+}
+
+export async function logoutSession() {
+  try {
+    await apiFetch('/api/auth/logout', { method: 'POST' });
+  } catch {}
+  setStoredAuthToken(null);
+}
+
+export async function saveCloudUserSettings(settings: Record<string, unknown>) {
+  if (!getStoredAuthToken()) return;
+  await apiFetch('/api/user/settings', {
+    method: 'PUT',
+    body: JSON.stringify(settings),
+  });
+}
+
+export async function fetchAdminUsers() {
+  return apiFetch<{ users: AuthUser[] }>('/api/admin/users');
+}
+
+export async function updateAdminUser(userId: string, payload: { role?: 'admin' | 'subscriber'; isActive?: boolean }) {
+  return apiFetch<{ user: AuthUser }>(`/api/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
