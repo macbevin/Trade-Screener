@@ -351,7 +351,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </div>
                     ) : (
                       devices.map((d) => {
-                        const isMobile = /Android|iPhone|iPad/i.test(d.deviceName);
+                        const isMobile = /Mobile|Android|iPhone|iPad|Tablet/i.test(d.deviceType || d.deviceName);
                         return (
                           <div
                             key={d.id}
@@ -360,7 +360,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: 8,
-                              padding: '6px 8px',
+                              padding: '7px 9px',
                               borderRadius: 6,
                               backgroundColor: 'var(--tv-bg-secondary)',
                               border: d.isCurrent ? '1px solid rgba(41, 98, 255, 0.4)' : '1px solid var(--tv-border)',
@@ -369,8 +369,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                               {isMobile ? <Smartphone size={15} color="#2962ff" /> : <Monitor size={15} color="#2962ff" />}
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                                   <span>{d.deviceName}</span>
+                                  {d.deviceType && (
+                                    <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 4, background: 'rgba(41, 98, 255, 0.16)', color: '#6ea8fe', fontWeight: 600 }}>
+                                      {d.deviceType}
+                                    </span>
+                                  )}
                                   {d.isCurrent && (
                                     <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 4, background: 'rgba(8, 153, 129, 0.18)', color: '#089981', fontWeight: 700 }}>
                                       Current
@@ -378,6 +383,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                                   )}
                                 </div>
                                 <div style={{ fontSize: 10.5, color: 'var(--tv-text-secondary)' }}>
+                                  {d.deviceModel ? `Model: ${d.deviceModel} · ` : ''}
                                   Last active: {new Date(d.lastActiveAt).toLocaleString()}
                                 </div>
                               </div>

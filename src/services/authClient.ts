@@ -43,12 +43,95 @@ export function setStoredAuthToken(token: string | null) {
   } catch {}
 }
 
+let cachedDeviceInfo: { name: string; type: string; model: string } | null = null;
+
+async function resolveClientDeviceInfo() {
+  if (cachedDeviceInfo) return cachedDeviceInfo;
+  if (typeof navigator === 'undefined') {
+    return { name: 'Web Browser', type: 'Desktop', model: '' };
+  }
+  const ua = navigator.userAgent || '';
+  const isNative = Boolean((window as any).Capacitor?.isNativePlatform?.()) || /; wv\)/i.test(ua);
+  const isStandalone =
+    window.matchMedia?.('(display-mode: standalone)')?.matches ||
+    (window.navigator as any).standalone === true;
+
+  const os = /Android/i.test(ua)
+    ? isNative
+      ? 'Trade Screener APK'
+      : 'Android'
+    : /iPhone/i.test(ua)
+    ? 'iPhone'
+    : /iPad/i.test(ua)
+    ? 'iPad'
+    : /Windows/i.test(ua)
+    ? isStandalone
+      ? 'Trade Screener Windows App'
+      : 'Windows'
+    : /Macintosh|Mac OS X/i.test(ua)
+    ? 'macOS'
+    : 'Linux';
+
+  const browser = isNative
+    ? 'Android WebView'
+    : /Edg\//i.test(ua)
+    ? 'Edge'
+    : /Chrome\//i.test(ua)
+    ? 'Chrome'
+    : /Firefox\//i.test(ua)
+    ? 'Firefox'
+    : /Safari\//i.test(ua)
+    ? 'Safari'
+    : 'Browser';
+
+  const type = /iPad|Tablet/i.test(ua)
+    ? 'Tablet'
+    : isNative
+    ? 'Android App'
+    : /Android|iPhone|Mobile/i.test(ua)
+    ? 'Mobile'
+    : isStandalone
+    ? 'Windows App'
+    : 'Desktop';
+
+  let model = '';
+  try {
+    const uad = (navigator as any).userAgentData;
+    if (uad?.getHighEntropyValues) {
+      const hints = await uad.getHighEntropyValues(['model', 'platform', 'platformVersion']);
+      if (hints?.model) model = String(hints.model).trim();
+    }
+  } catch {}
+
+  if (!model) {
+    const androidMatch = ua.match(/Android\s+[^;)]+;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+    if (androidMatch && androidMatch[1] && androidMatch[1].trim() !== 'K') {
+      model = androidMatch[1].trim();
+    } else if (/iPhone/i.test(ua)) model = 'Apple iPhone';
+    else if (/iPad/i.test(ua)) model = 'Apple iPad';
+    else if (/Windows/i.test(ua)) model = 'Windows PC';
+    else if (/Macintosh/i.test(ua)) model = 'Apple Mac';
+    else if (/Android/i.test(ua)) model = 'Android Device';
+  }
+
+  cachedDeviceInfo = {
+    name: `${os} · ${browser}`,
+    type,
+    model,
+  };
+  return cachedDeviceInfo;
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getStoredAuthToken();
+  const deviceInfo = await resolveClientDeviceInfo().catch(() => null);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((init.headers as Record<string, string>) || {}),
   };
+  if (deviceInfo) {
+    headers['X-Device-Info'] = JSON.stringify(deviceInfo);
+  }
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -140,6 +223,8 @@ export async function saveCloudUserSettings(settings: Record<string, unknown>) {
 export interface UserDevice {
   id: string;
   deviceName: string;
+  deviceType: string;
+  deviceModel: string;
   lastActiveAt: number;
   createdAt: number;
   expiresAt: number;
