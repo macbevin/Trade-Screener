@@ -649,40 +649,15 @@ export function App() {
     };
   });
 
-  // Default baseline indicators
-  const DEFAULT_INDICATORS: IndicatorConfig[] = [defaultMultiMaTemplate];
+  // Default baseline indicators (clean chart with no indicators by default)
+  const DEFAULT_INDICATORS: IndicatorConfig[] = [];
 
-  // Indicators state per symbol (persisted in localStorage)
+  // Indicators state per symbol (persisted in localStorage when logged in)
   const [symbolIndicators, setSymbolIndicators] = useState<Record<string, IndicatorConfig[]>>(() => {
     try {
       const saved = localStorage.getItem('tv_symbol_indicators_v2');
       if (saved) {
-        const parsed = JSON.parse(saved) as Record<string, IndicatorConfig[]>;
-        if (!localStorage.getItem('tv_multima_default_migrated_v1')) {
-          const migrated: Record<string, IndicatorConfig[]> = {};
-          for (const [sym, list] of Object.entries(parsed)) {
-            const arr = Array.isArray(list) ? list : [];
-            const hasMultiMa = arr.some((ind) => ind.type === 'MultiMA');
-            migrated[sym] = hasMultiMa
-              ? arr
-              : [
-                  {
-                    id: 'MultiMA-default',
-                    name: '5 SMA & 5 EMA (10 Moving Averages)',
-                    type: 'MultiMA',
-                    visible: true,
-                    color: '#2962ff',
-                    pane: 'main',
-                    maLines: DEFAULT_MULTI_MA_LINES.map((l) => ({ ...l })),
-                  },
-                  ...arr,
-                ];
-          }
-          localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(migrated));
-          localStorage.setItem('tv_multima_default_migrated_v1', '1');
-          return migrated;
-        }
-        return parsed;
+        return JSON.parse(saved) as Record<string, IndicatorConfig[]>;
       }
     } catch {
       // fallback
@@ -696,18 +671,6 @@ export function App() {
       if (savedGlobal) {
         const parsed = JSON.parse(savedGlobal);
         if (Array.isArray(parsed)) return parsed;
-      }
-      const savedMap = localStorage.getItem('tv_symbol_indicators_v2');
-      if (savedMap) {
-        const parsedMap = JSON.parse(savedMap) as Record<string, IndicatorConfig[]>;
-        const firstNonEmpty = Object.values(parsedMap).find((arr) => Array.isArray(arr) && arr.length > 0);
-        if (firstNonEmpty) {
-          const withMultiMa = firstNonEmpty.some((i) => i.type === 'MultiMA')
-            ? firstNonEmpty
-            : [defaultMultiMaTemplate, ...firstNonEmpty];
-          localStorage.setItem('tv_global_indicators_v1', JSON.stringify(withMultiMa));
-          return withMultiMa;
-        }
       }
     } catch {}
     return DEFAULT_INDICATORS;
@@ -1809,13 +1772,6 @@ export function App() {
           return merged;
         });
       }
-      if (data.symbolIndicators && Object.keys(data.symbolIndicators).length > 0) {
-        setSymbolIndicators((prev) => {
-          const next = { ...data.symbolIndicators, ...prev };
-          try { localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(next)); } catch {}
-          return next;
-        });
-      }
       if (data.paneTimeframes) {
         setPaneTimeframes((prev) => {
           const next = { ...data.paneTimeframes, ...prev };
@@ -1866,10 +1822,6 @@ export function App() {
       if (data.defaultMultiMaTemplate && data.defaultMultiMaTemplate.type === 'MultiMA' && !localStorage.getItem('tv_multima_default_template_v1')) {
         setDefaultMultiMaTemplate(data.defaultMultiMaTemplate);
         try { localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(data.defaultMultiMaTemplate)); } catch {}
-      }
-      if (Array.isArray(data.globalIndicators) && !localStorage.getItem('tv_global_indicators_v1')) {
-        setGlobalIndicators(data.globalIndicators);
-        try { localStorage.setItem('tv_global_indicators_v1', JSON.stringify(data.globalIndicators)); } catch {}
       }
     };
 
