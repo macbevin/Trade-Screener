@@ -137,6 +137,32 @@ export async function saveCloudUserSettings(settings: Record<string, unknown>) {
   });
 }
 
+export interface UserDevice {
+  id: string;
+  deviceName: string;
+  lastActiveAt: number;
+  createdAt: number;
+  expiresAt: number;
+  isCurrent: boolean;
+}
+
+export async function fetchUserDevices(): Promise<UserDevice[]> {
+  const res = await apiFetch<{ devices: UserDevice[] }>('/api/user/devices');
+  return res.devices || [];
+}
+
+export async function revokeUserDevice(deviceId: string) {
+  return apiFetch<{ ok: boolean }>(`/api/user/devices/${encodeURIComponent(deviceId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function logoutOtherDevices() {
+  return apiFetch<{ ok: boolean }>('/api/user/devices/logout-others', {
+    method: 'POST',
+  });
+}
+
 export async function fetchAdminUsers() {
   return apiFetch<{ users: AuthUser[] }>('/api/admin/users');
 }

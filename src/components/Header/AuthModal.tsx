@@ -11,14 +11,21 @@ import {
   AlertCircle,
   Users,
   Globe,
+  Smartphone,
+  Monitor,
+  Trash2,
 } from 'lucide-react';
 import { SiteLanguageCode, getLanguageOption, t } from '../../i18n/translations';
 import {
   AuthUser,
+  UserDevice,
   loginWithEmail,
   registerWithEmail,
   startGoogleOAuth,
   logoutSession,
+  fetchUserDevices,
+  revokeUserDevice,
+  logoutOtherDevices,
   fetchAdminUsers,
   updateAdminUser,
 } from '../../services/authClient';
@@ -54,10 +61,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
 
+  // Device management state
+  const [showDevices, setShowDevices] = useState(false);
+  const [devices, setDevices] = useState<UserDevice[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+
   // Admin panel state
   const [showAdmin, setShowAdmin] = useState(false);
   const [adminUsers, setAdminUsers] = useState<AuthUser[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
+
+  const loadDevices = () => {
+    setDevicesLoading(true);
+    fetchUserDevices()
+      .then((list) => setDevices(list))
+      .catch((err) => setError(err?.message || 'Failed to load devices'))
+      .finally(() => setDevicesLoading(false));
+  };
+
+  useEffect(() => {
+    if (isOpen && user && showDevices) {
+      loadDevices();
+    }
+  }, [isOpen, user?.id, showDevices]);
 
   useEffect(() => {
     if (isOpen && user?.role === 'admin' && showAdmin) {
@@ -260,6 +286,125 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 >
                   {syncing ? '...' : t(siteLanguage, 'syncNow')}
                 </button>
+              </div>
+
+              {/* Manage Signed-in Devices */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <button
+                  className="tv-btn"
+                  onClick={() => setShowDevices((p) => !p)}
+                  style={{
+                    justifyContent: 'center',
+                    gap: 6,
+                    padding: '8px 12px',
+                    backgroundColor: showDevices ? 'var(--tv-accent)' : 'var(--tv-bg-tertiary)',
+                    color: showDevices ? '#fff' : 'var(--tv-text-primary)',
+                  }}
+                >
+                  <Smartphone size={15} />
+                  <span>{showDevices ? 'Hide Devices' : 'Manage Devices'}</span>
+                </button>
+
+                {showDevices && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      padding: 10,
+                      borderRadius: 8,
+                      border: '1px solid var(--tv-border)',
+                      backgroundColor: 'var(--tv-bg-primary)',
+                      maxHeight: 220,
+                      overflowY: 'auto',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--tv-text-secondary)' }}>
+                        Signed-in Devices ({devices.length})
+                      </span>
+                      {devices.length > 1 && (
+                        <button
+                          className="tv-btn"
+                          onClick={async () => {
+                            try {
+                              await logoutOtherDevices();
+                              loadDevices();
+                            } catch (err: any) {
+                              setError(err?.message || 'Failed to sign out other devices');
+                            }
+                          }}
+                          style={{ padding: '2px 8px', fontSize: 11, color: '#ff6b78' }}
+                        >
+                          Sign Out Others
+                        </button>
+                      )}
+                    </div>
+
+                    {devicesLoading ? (
+                      <div style={{ fontSize: 12, color: 'var(--tv-text-secondary)', padding: 8 }}>
+                        Loading devices...
+                      </div>
+                    ) : devices.length === 0 ? (
+                      <div style={{ fontSize: 12, color: 'var(--tv-text-secondary)', padding: 8 }}>
+                        No active devices found.
+                      </div>
+                    ) : (
+                      devices.map((d) => {
+                        const isMobile = /Android|iPhone|iPad/i.test(d.deviceName);
+                        return (
+                          <div
+                            key={d.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                              padding: '6px 8px',
+                              borderRadius: 6,
+                              backgroundColor: 'var(--tv-bg-secondary)',
+                              border: d.isCurrent ? '1px solid rgba(41, 98, 255, 0.4)' : '1px solid var(--tv-border)',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                              {isMobile ? <Smartphone size={15} color="#2962ff" /> : <Monitor size={15} color="#2962ff" />}
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span>{d.deviceName}</span>
+                                  {d.isCurrent && (
+                                    <span style={{ fontSize: 9.5, padding: '1px 5px', borderRadius: 4, background: 'rgba(8, 153, 129, 0.18)', color: '#089981', fontWeight: 700 }}>
+                                      Current
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: 10.5, color: 'var(--tv-text-secondary)' }}>
+                                  Last active: {new Date(d.lastActiveAt).toLocaleString()}
+                                </div>
+                              </div>
+                            </div>
+                            {!d.isCurrent && (
+                              <button
+                                className="tv-btn"
+                                title="Sign out this device"
+                                onClick={async () => {
+                                  try {
+                                    await revokeUserDevice(d.id);
+                                    setDevices((prev) => prev.filter((x) => x.id !== d.id));
+                                  } catch (err: any) {
+                                    setError(err?.message || 'Failed to remove device');
+                                  }
+                                }}
+                                style={{ padding: '4px 7px', fontSize: 11, color: '#ff6b78' }}
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Admin Subscriber List */}
