@@ -51,6 +51,7 @@ public class MainActivity extends BridgeActivity {
         }
 
         if (getBridge() != null && getBridge().getWebView() != null) {
+            android.webkit.WebView.setWebContentsDebuggingEnabled(false);
             getBridge().getWebView().clearCache(true);
             getBridge().getWebView().getSettings().setTextZoom(100);
             getBridge().getWebView().getSettings().setUseWideViewPort(true);
