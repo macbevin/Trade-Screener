@@ -3238,6 +3238,29 @@ export function App() {
           </button>
           <button
             className="tv-mobile-bar-btn"
+            onClick={() => {
+              setMobileSheet('none');
+              setIsAuthModalOpen(true);
+            }}
+            title={authUser ? `Signed in as ${authUser.email}` : 'Sign In & Sync'}
+            aria-label={authUser ? 'Account & Cloud Sync' : 'Sign In'}
+            style={{
+              color: authUser ? '#2962ff' : '#f59e0b',
+              position: 'relative',
+            }}
+          >
+            {authUser?.avatarUrl ? (
+              <img
+                src={authUser.avatarUrl}
+                alt={authUser.name || authUser.email}
+                style={{ width: 18, height: 18, borderRadius: '50%', objectFit: 'cover' }}
+              />
+            ) : (
+              <User size={17} />
+            )}
+          </button>
+          <button
+            className="tv-mobile-bar-btn"
             onClick={toggleChartFullscreen}
             title="Fullscreen Chart"
             aria-label="Fullscreen Chart"
