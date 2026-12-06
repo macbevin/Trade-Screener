@@ -1645,33 +1645,57 @@ export function App() {
     setLastCloudSyncedAt(null);
   };
 
-  // Restore cloud auth session (and capture #auth_token=... from Google OAuth callback)
+  // Restore cloud auth session (and capture #auth_token=... from Google OAuth callback / Android deep-link)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    let openAuthAfterError: string | null = null;
-    const hash = window.location.hash || '';
-    if (hash.includes('auth_token=')) {
-      const params = new URLSearchParams(hash.replace(/^#/, ''));
-      const token = params.get('auth_token');
-      if (token) {
-        setStoredAuthToken(token);
-      }
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    } else if (hash.includes('auth_error=')) {
-      const params = new URLSearchParams(hash.replace(/^#/, ''));
-      openAuthAfterError = params.get('auth_error');
-      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-    }
 
-    fetchCurrentSession()
-      .then((session) => {
-        if (session?.user) {
-          handleAuthSuccess(session.user, session.settings);
-        } else if (openAuthAfterError) {
-          setIsAuthModalOpen(true);
+    const processAuthFragment = (rawFragment: string) => {
+      let openAuthAfterError: string | null = null;
+      const clean = (rawFragment || '').replace(/^#/, '');
+      if (clean.includes('auth_token=')) {
+        const params = new URLSearchParams(clean);
+        const token = params.get('auth_token');
+        if (token) {
+          setStoredAuthToken(token);
         }
-      })
-      .catch(() => {});
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      } else if (clean.includes('auth_error=')) {
+        const params = new URLSearchParams(clean);
+        openAuthAfterError = params.get('auth_error');
+        if (window.location.hash) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+      }
+
+      fetchCurrentSession()
+        .then((session) => {
+          if (session?.user) {
+            handleAuthSuccess(session.user, session.settings);
+          } else if (openAuthAfterError) {
+            setIsAuthModalOpen(true);
+          }
+        })
+        .catch(() => {});
+    };
+
+    (window as any).__tvCompleteOAuth = processAuthFragment;
+    const onHashChange = () => {
+      if (window.location.hash && (window.location.hash.includes('auth_token=') || window.location.hash.includes('auth_error='))) {
+        processAuthFragment(window.location.hash);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+
+    processAuthFragment(window.location.hash || '');
+
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+      if ((window as any).__tvCompleteOAuth === processAuthFragment) {
+        delete (window as any).__tvCompleteOAuth;
+      }
+    };
   }, []);
 
   // Debounced automatic cloud settings sync for signed-in subscribers

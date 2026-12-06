@@ -109,12 +109,29 @@ public class MainActivity extends BridgeActivity {
         if (data != null && "tradescreener".equals(data.getScheme()) && "auth".equals(data.getHost())) {
             String fragment = data.getEncodedFragment();
             if (fragment != null && !fragment.isEmpty()) {
-                final String targetUrl = "https://trade-screener.mttalpharadar.workers.dev/#" + fragment;
-                runOnUiThread(() -> {
-                    if (getBridge() != null && getBridge().getWebView() != null) {
-                        getBridge().getWebView().loadUrl(targetUrl);
+                final String safeFragment = fragment.replace("'", "").replace("\\", "");
+                Handler authHandler = new Handler(Looper.getMainLooper());
+                Runnable tryCompleteOAuth = new Runnable() {
+                    int attempts = 0;
+                    @Override
+                    public void run() {
+                        if (getBridge() != null && getBridge().getWebView() != null) {
+                            getBridge().getWebView().evaluateJavascript(
+                                    "(function(){ if (window.__tvCompleteOAuth) { window.__tvCompleteOAuth('" + safeFragment + "'); return 'ok'; } return 'wait'; })()",
+                                    val -> {
+                                        if (!"\"ok\"".equals(val) && attempts < 25) {
+                                            attempts++;
+                                            authHandler.postDelayed(this, 300L);
+                                        }
+                                    }
+                            );
+                        } else if (attempts < 25) {
+                            attempts++;
+                            authHandler.postDelayed(this, 300L);
+                        }
                     }
-                });
+                };
+                authHandler.postDelayed(tryCompleteOAuth, 200L);
             }
             return;
         }
