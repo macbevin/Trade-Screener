@@ -2945,7 +2945,7 @@ export function App() {
             {mobileSheet === 'chartType' && (
               <>
                 <div className="tv-mobile-sheet-header">
-                  <span>Chart Type</span>
+                  <span>{t(siteLanguage, 'chartType')}</span>
                   <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
                 </div>
                 <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
@@ -2976,14 +2976,14 @@ export function App() {
             {mobileSheet === 'more' && (
               <>
                 <div className="tv-mobile-sheet-header">
-                  <span>All Features & Tools</span>
+                  <span>{t(siteLanguage, 'allFeaturesTools')}</span>
                   <button onClick={() => setMobileSheet('none')}><X size={16} /></button>
                 </div>
                 <div className="tv-mobile-more-scroll">
-                  <div className="tv-mobile-draw-section-title">Chart</div>
+                  <div className="tv-mobile-draw-section-title">{t(siteLanguage, 'chart')}</div>
                   <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
                     <button className="tv-mobile-tf-btn" onClick={() => setMobileSheet('chartType')}>
-                      <CandlestickChart size={14} /><span>Chart Type</span>
+                      <CandlestickChart size={14} /><span>{t(siteLanguage, 'chartType')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -2992,7 +2992,7 @@ export function App() {
                         setIsCompareModalOpen(true);
                       }}
                     >
-                      <GitCompare size={14} /><span>Compare</span>
+                      <GitCompare size={14} /><span>{t(siteLanguage, 'compare')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3001,7 +3001,7 @@ export function App() {
                         handleToggleReplay();
                       }}
                     >
-                      <FastForward size={14} /><span>{replayState.isActive ? 'Stop Replay' : 'Bar Replay'}</span>
+                      <FastForward size={14} /><span>{replayState.isActive ? t(siteLanguage, 'stopReplay') : t(siteLanguage, 'barReplay')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3011,7 +3011,7 @@ export function App() {
                       }}
                     >
                       {isDarkMode ? <Sun size={14} /> : <Moon size={14} />}
-                      <span>{isDarkMode ? 'Light Theme' : 'Dark Theme'}</span>
+                      <span>{isDarkMode ? t(siteLanguage, 'lightTheme') : t(siteLanguage, 'darkTheme')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3020,7 +3020,7 @@ export function App() {
                         handleTakeSnapshot();
                       }}
                     >
-                      <Camera size={14} /><span>Snapshot</span>
+                      <Camera size={14} /><span>{t(siteLanguage, 'snapshot')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3029,11 +3029,11 @@ export function App() {
                         handleOpenSettings();
                       }}
                     >
-                      <Settings size={14} /><span>Chart Settings</span>
+                      <Settings size={14} /><span>{t(siteLanguage, 'chartSettings')}</span>
                     </button>
                   </div>
 
-                  <div className="tv-mobile-draw-section-title">Trading & Alerts</div>
+                  <div className="tv-mobile-draw-section-title">{t(siteLanguage, 'tradingAndAlerts')}</div>
                   <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3042,7 +3042,7 @@ export function App() {
                         setMobileFeatureModal('trading');
                       }}
                     >
-                      <ShoppingBag size={14} /><span>Paper Trading</span>
+                      <ShoppingBag size={14} /><span>{t(siteLanguage, 'paperTrading')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3051,7 +3051,7 @@ export function App() {
                         setMobileFeatureModal('orderbook');
                       }}
                     >
-                      <Layers size={14} /><span>Order Book</span>
+                      <Layers size={14} /><span>{t(siteLanguage, 'orderBook')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3060,7 +3060,7 @@ export function App() {
                         setMobileFeatureModal('trades');
                       }}
                     >
-                      <ArrowDownUp size={14} /><span>Recent Trades</span>
+                      <ArrowDownUp size={14} /><span>{t(siteLanguage, 'recentTrades')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3069,7 +3069,7 @@ export function App() {
                         setIsAlertModalOpen(true);
                       }}
                     >
-                      <Bell size={14} /><span>Alerts</span>
+                      <Bell size={14} /><span>{t(siteLanguage, 'alerts')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3080,11 +3080,11 @@ export function App() {
                       disabled={redoStack.length === 0}
                       style={{ opacity: redoStack.length === 0 ? 0.45 : 1 }}
                     >
-                      <Redo2 size={14} /><span>Redo</span>
+                      <Redo2 size={14} /><span>{t(siteLanguage, 'redo')}</span>
                     </button>
                   </div>
 
-                  <div className="tv-mobile-draw-section-title">Explore, Ideas & Tools</div>
+                  <div className="tv-mobile-draw-section-title">{t(siteLanguage, 'exploreIdeasTools')}</div>
                   <div className="tv-mobile-tf-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 10 }}>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3093,7 +3093,7 @@ export function App() {
                         setMobileFeatureModal('explore');
                       }}
                     >
-                      <Flame size={14} /><span>Explore & Heatmap</span>
+                      <Flame size={14} /><span>{t(siteLanguage, 'exploreHeatmap')}</span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3360,7 +3360,7 @@ export function App() {
           aria-label="Exit Fullscreen"
         >
           <Minimize2 size={14} />
-          <span>Exit Fullscreen</span>
+          <span>{t(siteLanguage, 'exitFullscreen')}</span>
         </button>
       )}
 
@@ -3463,14 +3463,14 @@ export function App() {
           onClick={() => setMobileTab((prev) => (prev === 'watchlist' ? 'chart' : 'watchlist'))}
         >
           <List size={18} />
-          <span>Watchlist</span>
+          <span>{t(siteLanguage, 'watchlist')}</span>
         </button>
         <button
           className={`tv-mobile-nav-btn ${mobileTab === 'chart' ? 'active' : ''}`}
           onClick={() => setMobileTab('chart')}
         >
           <CandlestickChart size={18} />
-          <span>Chart</span>
+          <span>{t(siteLanguage, 'chart')}</span>
         </button>
         <button
           className={`tv-mobile-nav-btn ${mobileFeatureModal === 'explore' ? 'active' : ''}`}
@@ -3480,7 +3480,7 @@ export function App() {
           }}
         >
           <Flame size={18} />
-          <span>Explore</span>
+          <span>{t(siteLanguage, 'explore')}</span>
         </button>
         <button
           className={`tv-mobile-nav-btn ${mobileFeatureModal === 'ideas' ? 'active' : ''}`}
@@ -3490,7 +3490,7 @@ export function App() {
           }}
         >
           <MessageSquare size={18} />
-          <span>Ideas</span>
+          <span>{t(siteLanguage, 'ideas')}</span>
         </button>
         <button
           className="tv-mobile-nav-btn"
@@ -3500,7 +3500,7 @@ export function App() {
           }}
         >
           <Settings size={18} />
-          <span>Settings</span>
+          <span>{t(siteLanguage, 'settings')}</span>
         </button>
       </nav>
 

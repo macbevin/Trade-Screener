@@ -87,6 +87,23 @@ export type TranslationKeys = {
   undo: string;
   redo: string;
   fullscreen: string;
+  exitFullscreen: string;
+  explore: string;
+  ideas: string;
+  snapshot: string;
+  chartType: string;
+  paperTrading: string;
+  orderBook: string;
+  recentTrades: string;
+  chartSettings: string;
+  lightTheme: string;
+  darkTheme: string;
+  barReplay: string;
+  stopReplay: string;
+  allFeaturesTools: string;
+  tradingAndAlerts: string;
+  exploreIdeasTools: string;
+  exploreHeatmap: string;
 };
 
 const EN: TranslationKeys = {
@@ -116,6 +133,23 @@ const EN: TranslationKeys = {
   undo: 'Undo',
   redo: 'Redo',
   fullscreen: 'Fullscreen',
+  exitFullscreen: 'Exit Fullscreen',
+  explore: 'Explore',
+  ideas: 'Ideas',
+  snapshot: 'Snapshot',
+  chartType: 'Chart Type',
+  paperTrading: 'Paper Trading',
+  orderBook: 'Order Book',
+  recentTrades: 'Recent Trades',
+  chartSettings: 'Chart Settings',
+  lightTheme: 'Light Theme',
+  darkTheme: 'Dark Theme',
+  barReplay: 'Bar Replay',
+  stopReplay: 'Stop Replay',
+  allFeaturesTools: 'All Features & Tools',
+  tradingAndAlerts: 'Trading & Alerts',
+  exploreIdeasTools: 'Explore, Ideas & Tools',
+  exploreHeatmap: 'Explore & Heatmap',
 };
 
 const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> = {
@@ -147,6 +181,23 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     undo: 'செயல்தவிர்',
     redo: 'மீண்டும் செய்',
     fullscreen: 'முழுத்திரை',
+    exitFullscreen: 'முழுத்திரையிலிருந்து வெளியேறு',
+    explore: 'ஆராய்க',
+    ideas: 'கருத்துக்கள்',
+    snapshot: 'புகைப்படம்',
+    chartType: 'விளக்கப்பட வகை',
+    paperTrading: 'காகித வர்த்தகம்',
+    orderBook: 'ஆர்டர் புத்தகம்',
+    recentTrades: 'சமீபத்திய வர்த்தகம்',
+    chartSettings: 'விளக்கப்பட அமைப்புகள்',
+    lightTheme: 'வெளிச்ச தீம்',
+    darkTheme: 'இருண்ட தீம்',
+    barReplay: 'பார் ரீப்ளே',
+    stopReplay: 'ரீப்ளே நிறுத்து',
+    allFeaturesTools: 'அனைத்து அம்சங்கள் & கருவிகள்',
+    tradingAndAlerts: 'வர்த்தகம் & எச்சரிக்கைகள்',
+    exploreIdeasTools: 'ஆராய்க, கருத்துக்கள் & கருவிகள்',
+    exploreHeatmap: 'ஆராய்க & வெப்ப வரைபடம்',
   },
   hi: {
     signIn: 'साइन इन',
@@ -175,6 +226,23 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     undo: 'पूर्ववत',
     redo: 'फिर से करें',
     fullscreen: 'पूर्ण स्क्रीन',
+    exitFullscreen: 'पूर्ण स्क्रीन बंद करें',
+    explore: 'एक्सप्लोर',
+    ideas: 'आइडियाज़',
+    snapshot: 'स्नैपशॉट',
+    chartType: 'चार्ट प्रकार',
+    paperTrading: 'पेपर ट्रेडिंग',
+    orderBook: 'ऑर्डर बुक',
+    recentTrades: 'हाल के ट्रेड',
+    chartSettings: 'चार्ट सेटिंग्स',
+    lightTheme: 'लाइट थीम',
+    darkTheme: 'डार्क थीम',
+    barReplay: 'बार रीप्ले',
+    stopReplay: 'रीप्ले रोकें',
+    allFeaturesTools: 'सभी सुविधाएं और उपकरण',
+    tradingAndAlerts: 'ट्रेडिंग और अलर्ट',
+    exploreIdeasTools: 'एक्सप्लोर, आइडियाज़ और उपकरण',
+    exploreHeatmap: 'एक्सप्लोर और हीटमैप',
   },
   te: {
     signIn: 'సైన్ ఇన్',
@@ -246,6 +314,23 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     undo: 'Deshacer',
     redo: 'Rehacer',
     fullscreen: 'Pantalla completa',
+    exitFullscreen: 'Salir de pantalla completa',
+    explore: 'Explorar',
+    ideas: 'Ideas',
+    snapshot: 'Captura',
+    chartType: 'Tipo de gráfico',
+    paperTrading: 'Paper Trading',
+    orderBook: 'Libro de órdenes',
+    recentTrades: 'Operaciones recientes',
+    chartSettings: 'Configuración del gráfico',
+    lightTheme: 'Tema claro',
+    darkTheme: 'Tema oscuro',
+    barReplay: 'Reproducción',
+    stopReplay: 'Detener reproducción',
+    allFeaturesTools: 'Todas las funciones',
+    tradingAndAlerts: 'Trading y Alertas',
+    exploreIdeasTools: 'Explorar e Ideas',
+    exploreHeatmap: 'Explorar y Mapa de calor',
   },
   fr: {
     signIn: 'Connexion',
@@ -274,6 +359,23 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     undo: 'Annuler',
     redo: 'Rétablir',
     fullscreen: 'Plein écran',
+    exitFullscreen: 'Quitter le plein écran',
+    explore: 'Explorer',
+    ideas: 'Idées',
+    snapshot: 'Capture',
+    chartType: 'Type de graphique',
+    paperTrading: 'Paper Trading',
+    orderBook: 'Carnet d’ordres',
+    recentTrades: 'Transactions récentes',
+    chartSettings: 'Paramètres du graphique',
+    lightTheme: 'Thème clair',
+    darkTheme: 'Thème sombre',
+    barReplay: 'Relecture',
+    stopReplay: 'Arrêter la relecture',
+    allFeaturesTools: 'Toutes les fonctionnalités',
+    tradingAndAlerts: 'Trading et Alertes',
+    exploreIdeasTools: 'Explorer & Idées',
+    exploreHeatmap: 'Explorer & Heatmap',
   },
   de: {
     signIn: 'Anmelden',
@@ -302,6 +404,23 @@ const TRANSLATIONS: Partial<Record<SiteLanguageCode, Partial<TranslationKeys>>> 
     undo: 'Rückgängig',
     redo: 'Wiederholen',
     fullscreen: 'Vollbild',
+    exitFullscreen: 'Vollbild beenden',
+    explore: 'Entdecken',
+    ideas: 'Ideen',
+    snapshot: 'Schnappschuss',
+    chartType: 'Chart-Typ',
+    paperTrading: 'Paper-Trading',
+    orderBook: 'Orderbuch',
+    recentTrades: 'Letzte Trades',
+    chartSettings: 'Chart-Einstellungen',
+    lightTheme: 'Helles Design',
+    darkTheme: 'Dunkles Design',
+    barReplay: 'Wiedergabe',
+    stopReplay: 'Wiedergabe stoppen',
+    allFeaturesTools: 'Alle Funktionen & Tools',
+    tradingAndAlerts: 'Trading & Alarme',
+    exploreIdeasTools: 'Entdecken & Ideen',
+    exploreHeatmap: 'Entdecken & Heatmap',
   },
   pt: {
     signIn: 'Entrar',

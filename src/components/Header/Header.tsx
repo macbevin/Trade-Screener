@@ -571,7 +571,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Technical Indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Supertrend...)"
           >
             <Activity size={16} color="var(--tv-accent)" />
-            <span>Indicators</span>
+            <span>{t(siteLanguage, 'indicators')}</span>
             {activeIndicators.length > 0 && (
               <span
                 style={{
@@ -599,7 +599,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Bar Replay Mode (Jump back in time and step candle by candle)"
           >
             <RotateCcw size={15} />
-            <span>Replay</span>
+            <span>{t(siteLanguage, 'replay')}</span>
           </button>
 
           {replayState.isActive && (
@@ -628,7 +628,7 @@ export const Header: React.FC<HeaderProps> = ({
             title="Create and Manage Price Alerts"
           >
             <Bell size={15} />
-            <span>Alert</span>
+            <span>{t(siteLanguage, 'alerts')}</span>
           </button>
         </div>
 

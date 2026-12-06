@@ -133,11 +133,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span>
               {user
                 ? showAdmin
-                  ? 'Admin Subscriber Management'
-                  : 'Account & Cloud Sync'
+                  ? t(siteLanguage, 'adminPanel')
+                  : t(siteLanguage, 'accountAndSync')
                 : mode === 'login'
-                ? 'Sign In to Trade Screener'
-                : 'Create Subscriber Account'}
+                ? t(siteLanguage, 'signIn')
+                : t(siteLanguage, 'createAccount')}
             </span>
           </div>
           <button className="tv-btn tv-btn-icon" onClick={onClose}>
@@ -258,7 +258,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   disabled={syncing}
                   style={{ padding: '4px 10px', fontSize: 11.5 }}
                 >
-                  {syncing ? 'Syncing...' : 'Sync Now'}
+                  {syncing ? '...' : t(siteLanguage, 'syncNow')}
                 </button>
               </div>
 
@@ -418,7 +418,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Sign In
+                  {t(siteLanguage, 'signIn')}
                 </button>
                 <button
                   type="button"
@@ -435,7 +435,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  Create Account
+                  {t(siteLanguage, 'createAccount')}
                 </button>
               </div>
 
