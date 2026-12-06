@@ -427,6 +427,32 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     y: number;
     price: number;
   } | null>(null);
+  const scaleQuickMenuRef = useRef<HTMLDivElement | null>(null);
+  const scaleAddBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!scaleQuickMenu) return;
+    const handleOutside = (e: Event) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (scaleQuickMenuRef.current?.contains(target)) return;
+      if (scaleAddBtnRef.current?.contains(target)) return;
+      setScaleQuickMenu(null);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setScaleQuickMenu(null);
+    };
+    document.addEventListener('pointerdown', handleOutside, true);
+    document.addEventListener('touchstart', handleOutside, true);
+    document.addEventListener('mousedown', handleOutside, true);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true);
+      document.removeEventListener('touchstart', handleOutside, true);
+      document.removeEventListener('mousedown', handleOutside, true);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [scaleQuickMenu]);
 
   const handleViewportMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isMobileView) {
@@ -2841,6 +2867,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         {/* Price Scale Hover / Crosshair (+) Button - positioned NEXT TO the price scale on Desktop & Mobile */}
         {scaleAddBtn.visible && (
           <button
+            ref={scaleAddBtnRef}
             className="tv-scale-add-button"
             style={{
               top: Math.max(8, Math.min(scaleAddBtn.y - 12, (chartContainerRef.current?.clientHeight ?? 400) - 30)),
@@ -2862,6 +2889,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         {/* Crosshair + Quick Action Menu */}
         {scaleQuickMenu && (
           <div
+            ref={scaleQuickMenuRef}
             onClick={(e) => e.stopPropagation()}
             style={{
               position: 'absolute',
