@@ -753,9 +753,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       volumeSeriesRef.current = volumeSeries;
     }
 
-    // Crosshair move listener for header OHLC legend
+    // Crosshair move listener for header OHLC legend & mobile/desktop (+) quick-action button
     chart.subscribeCrosshairMove((param) => {
       if (!param || !param.time) {
+        setScaleAddBtn((prev) => (prev.visible ? { ...prev, visible: false } : prev));
         if (candles.length > 0) {
           const last = candles[candles.length - 1];
           const chg = last.close - last.open;
@@ -770,6 +771,19 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           });
         }
         return;
+      }
+
+      if (param.point && mainSeriesRef.current) {
+        try {
+          const p = mainSeriesRef.current.coordinateToPrice(param.point.y);
+          if (p !== null && p !== undefined && !isNaN(p as number)) {
+            setScaleAddBtn({
+              visible: true,
+              y: param.point.y,
+              price: p as number,
+            });
+          }
+        } catch {}
       }
 
       if (mainSeriesRef.current) {
@@ -2824,8 +2838,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           />
         )}
 
-        {/* Price Scale Hover (+) Button - positioned NEXT TO the price scale on the canvas */}
-        {!isMobileView && scaleAddBtn.visible && (
+        {/* Price Scale Hover / Crosshair (+) Button - positioned NEXT TO the price scale on Desktop & Mobile */}
+        {scaleAddBtn.visible && (
           <button
             className="tv-scale-add-button"
             style={{

@@ -280,10 +280,22 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     setCurrentPoints([]);
   }, [activeTool]);
 
+  const lastSelectedAtRef = useRef<number>(0);
+  const selectDrawingWithGuard = useCallback(
+    (id: string | null) => {
+      if (id !== null) {
+        lastSelectedAtRef.current = Date.now();
+      }
+      setSelectedId(id);
+    },
+    []
+  );
+
   // Close floating drawing toolbar when tapping/clicking empty chart canvas or outside
   useEffect(() => {
     if (!selectedId) return;
     const handlePointerOutside = (e: Event) => {
+      if (Date.now() - lastSelectedAtRef.current < 120) return;
       const target = e.target as Node | null;
       if (!target) return;
       if (floatingToolbarRef.current && floatingToolbarRef.current.contains(target)) return;
@@ -508,7 +520,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     currentPointsRef.current = [];
     setIsDrawing(false);
     setCurrentPoints([]);
-    setSelectedId(newDrawing.id);
+    selectDrawingWithGuard(newDrawing.id);
     if (activeTool !== 'brush') {
       onDrawingCompleted?.();
     }
