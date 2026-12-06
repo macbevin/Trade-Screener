@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trade-screener-v2';
+const CACHE_NAME = 'trade-screener-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

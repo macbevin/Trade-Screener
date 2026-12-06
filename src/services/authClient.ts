@@ -120,6 +120,15 @@ export async function logoutSession() {
   } catch {}
 }
 
+export async function fetchCloudUserSettings(): Promise<{ settings: any; updatedAt: number | null } | null> {
+  if (!getStoredAuthToken()) return null;
+  try {
+    return await apiFetch<{ settings: any; updatedAt: number | null }>('/api/user/settings');
+  } catch {
+    return null;
+  }
+}
+
 export async function saveCloudUserSettings(settings: Record<string, unknown>) {
   if (!getStoredAuthToken()) return;
   await apiFetch('/api/user/settings', {

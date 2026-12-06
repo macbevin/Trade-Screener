@@ -48,6 +48,7 @@ import { SiteLanguageCode, getLanguageOption, t } from './i18n/translations';
 import {
   AuthUser,
   fetchCurrentSession,
+  fetchCloudUserSettings,
   saveCloudUserSettings,
   setStoredAuthToken,
 } from './services/authClient';
@@ -101,6 +102,8 @@ export function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<number | null>(null);
   const cloudHydratingRef = useRef(false);
+  const lastServerSavedAtRef = useRef<string | null>(null);
+  const pendingLocalSyncRef = useRef(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
 
   const widgetParams =
@@ -1501,6 +1504,9 @@ export function App() {
   const applyCloudSettings = (data: any) => {
     if (!data || typeof data !== 'object' || Object.keys(data).length === 0) return;
     cloudHydratingRef.current = true;
+    if (typeof data.savedAt === 'string') {
+      lastServerSavedAtRef.current = data.savedAt;
+    }
     try {
       if (Array.isArray(data.customSymbols) && data.customSymbols.length > 0) {
         try {
@@ -1577,7 +1583,7 @@ export function App() {
     } finally {
       window.setTimeout(() => {
         cloudHydratingRef.current = false;
-      }, 300);
+      }, 1500);
     }
   };
 
@@ -1664,13 +1670,24 @@ export function App() {
   // Debounced automatic cloud settings sync for signed-in subscribers
   useEffect(() => {
     if (!authUser || cloudHydratingRef.current) return;
+    pendingLocalSyncRef.current = true;
     const timer = window.setTimeout(() => {
-      if (cloudHydratingRef.current) return;
-      saveCloudUserSettings(latestBuildPayloadRef.current())
+      if (cloudHydratingRef.current) {
+        pendingLocalSyncRef.current = false;
+        return;
+      }
+      const payload = latestBuildPayloadRef.current();
+      lastServerSavedAtRef.current = payload.savedAt;
+      saveCloudUserSettings(payload)
         .then(() => setLastCloudSyncedAt(Date.now()))
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          pendingLocalSyncRef.current = false;
+        });
     }, 1200);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [
     authUser,
     currentSymbol,
@@ -1694,6 +1711,41 @@ export function App() {
     defaultMultiMaTemplate,
     globalIndicators,
   ]);
+
+  // Cross-device live sync: pull newer cloud settings on focus, visibilitychange, and every 10s
+  useEffect(() => {
+    if (!authUser) return;
+    const pullLatestFromCloud = () => {
+      if (pendingLocalSyncRef.current || cloudHydratingRef.current) return;
+      fetchCloudUserSettings()
+        .then((res) => {
+          const remote = res?.settings;
+          if (!remote || typeof remote !== 'object') return;
+          if (
+            remote.savedAt &&
+            remote.savedAt !== lastServerSavedAtRef.current &&
+            !pendingLocalSyncRef.current &&
+            !cloudHydratingRef.current
+          ) {
+            applyCloudSettings(remote);
+            setLastCloudSyncedAt(Date.now());
+          }
+        })
+        .catch(() => {});
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') pullLatestFromCloud();
+    };
+    window.addEventListener('focus', pullLatestFromCloud);
+    document.addEventListener('visibilitychange', onVisibility);
+    const intervalId = window.setInterval(pullLatestFromCloud, 10000);
+    return () => {
+      window.removeEventListener('focus', pullLatestFromCloud);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [authUser]);
 
   const persistPayloadToLocalStorage = (payload: ReturnType<typeof buildFullStatePayload>) => {
     try {
