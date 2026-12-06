@@ -2005,8 +2005,16 @@ export function App() {
     };
   }, []);
 
-  // Save all settings, drawings, indicators for each and every symbol to local PC (saved_chart_state.json)
+  // Save all settings, drawings, indicators (requires login)
   const handleSaveAllSettingsLocally = async () => {
+    if (!authUser) {
+      setSaveFlashMsg({
+        text: 'Please sign in to save your chart and website settings.',
+        success: false,
+      });
+      setIsAuthModalOpen(true);
+      return;
+    }
     const payload = buildFullStatePayload();
     persistPayloadToLocalStorage(payload);
 

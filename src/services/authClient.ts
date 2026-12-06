@@ -110,6 +110,14 @@ export async function logoutSession() {
     await apiFetch('/api/auth/logout', { method: 'POST' });
   } catch {}
   setStoredAuthToken(null);
+  try {
+    const keysToClear: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('tv_')) keysToClear.push(k);
+    }
+    keysToClear.forEach((k) => window.localStorage.removeItem(k));
+  } catch {}
 }
 
 export async function saveCloudUserSettings(settings: Record<string, unknown>) {
