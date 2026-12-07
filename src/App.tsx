@@ -2110,54 +2110,31 @@ export function App() {
     };
   }, []);
 
-  // Save all settings, drawings, indicators (requires login)
+  // Save all settings, drawings, indicators silently in the background (requires login)
   const handleSaveAllSettingsLocally = async () => {
     if (!authUser) {
-      setSaveFlashMsg({
-        text: 'Please sign in to save your chart and website settings.',
-        success: false,
-      });
       setIsAuthModalOpen(true);
       return;
     }
     const payload = buildFullStatePayload();
     persistPayloadToLocalStorage(payload);
-
-    // 2. Persist to local PC repository file via Vite backend middleware
-    try {
-      const res = await fetch('/api/save-state', {
+    lastServerSavedAtRef.current = payload.savedAt;
+    saveCloudUserSettings(payload)
+      .then((res) => {
+        if (res?.updatedAt) lastServerUpdatedAtNumRef.current = res.updatedAt;
+        setLastCloudSyncedAt(Date.now());
+      })
+      .catch(() => {});
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ) {
+      fetch('/api/save-state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        setSaveFlashMsg({
-          text: 'Saved all settings, drawings & indicators to saved_chart_state.json! Ready to git push.',
-          success: true,
-        });
-      } else {
-        throw new Error('Server returned ' + res.status);
-      }
-    } catch {
-      // Fallback: direct browser file download
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'saved_chart_state.json';
-      a.click();
-      URL.revokeObjectURL(url);
-
-      setSaveFlashMsg({
-        text: 'Downloaded saved_chart_state.json to your PC! Ready to git push.',
-        success: true,
-      });
+      }).catch(() => {});
     }
-
-    setTimeout(() => {
-      setSaveFlashMsg(null);
-    }, 4500);
   };
 
   // Keyboard Shortcuts Listener
@@ -3731,33 +3708,6 @@ export function App() {
             : currentSymbol
         }
       />
-
-      {/* Save Flash Toast Notification */}
-      {saveFlashMsg && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 54,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            backgroundColor: saveFlashMsg.success ? '#089981' : '#f23645',
-            color: '#ffffff',
-            padding: '8px 20px',
-            borderRadius: 6,
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.45)',
-            zIndex: 9999,
-            fontWeight: 600,
-            fontSize: 13,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-          }}
-        >
-          <Check size={16} strokeWidth={2.5} />
-          <span>{saveFlashMsg.text}</span>
-        </div>
-      )}
 
       {/* Screenshot Toast Notification */}
       {screenshotToast && screenshotToast.visible && (
