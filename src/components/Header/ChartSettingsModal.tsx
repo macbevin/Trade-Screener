@@ -768,6 +768,51 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                       </div>
                     )}
                   </div>
+
+                  <div className="tv-settings-row">
+                    <label className="tv-settings-label">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draft.showCustomWatermark)}
+                        onChange={(e) => updateDraft({ showCustomWatermark: e.target.checked })}
+                      />
+                      <span>Custom watermark</span>
+                    </label>
+                    {draft.showCustomWatermark && (
+                      <div className="tv-settings-control" style={{ width: 140 }}>
+                        <input
+                          type="range"
+                          min="0.02"
+                          max="0.50"
+                          step="0.01"
+                          value={draft.customWatermarkOpacity ?? 0.12}
+                          onChange={(e) =>
+                            updateDraft({ customWatermarkOpacity: parseFloat(e.target.value) })
+                          }
+                          style={{ width: '100%' }}
+                        />
+                        <span style={{ fontSize: 11, minWidth: 32, fontFamily: 'var(--tv-mono-font)' }}>
+                          {Math.round((draft.customWatermarkOpacity ?? 0.12) * 100)}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {draft.showCustomWatermark && (
+                    <div className="tv-settings-row" style={{ marginTop: 4 }}>
+                      <span className="tv-settings-label">Custom text</span>
+                      <div className="tv-settings-control" style={{ width: 200 }}>
+                        <input
+                          type="text"
+                          className="tv-input"
+                          placeholder="Enter custom watermark..."
+                          value={draft.customWatermarkText || ''}
+                          onChange={(e) => updateDraft({ customWatermarkText: e.target.value })}
+                          style={{ height: 28, fontSize: 12 }}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>

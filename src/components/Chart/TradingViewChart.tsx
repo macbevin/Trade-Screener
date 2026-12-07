@@ -2340,6 +2340,31 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           onDoubleClick={(e) => handleViewportDoubleAction(e.clientX, e.clientY)}
           {...viewportDoubleTap}
         >
+        {/* Custom Watermark (3 inches above Symbol Watermark) */}
+        {chartSettings.showCustomWatermark && (chartSettings.customWatermarkText || '').trim() && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 'max(18px, calc(50% - 3in))',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              fontSize: 'min(5.5vw, 42px)',
+              fontWeight: 800,
+              color: isDarkMode
+                ? `rgba(255, 255, 255, ${chartSettings.customWatermarkOpacity ?? 0.12})`
+                : `rgba(0, 0, 0, ${chartSettings.customWatermarkOpacity ?? 0.12})`,
+              pointerEvents: 'none',
+              zIndex: 1,
+              userSelect: 'none',
+              letterSpacing: 1.5,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {chartSettings.customWatermarkText}
+          </div>
+        )}
+
         {/* Watermark in background */}
         {chartSettings.showWatermark && (
           <div
@@ -2360,9 +2385,11 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               textAlign: 'center',
             }}
           >
-            {chartSettings.showSymbolLabel ? currentSymbol.symbol : ''}
-            <div style={{ fontSize: '0.3em', fontWeight: 600, opacity: 0.7 }}>
-              {currentSymbol.exchange} • {timeframe}
+            <div>
+              {currentSymbol.symbol} {timeframe}
+            </div>
+            <div style={{ fontSize: '0.28em', fontWeight: 600, opacity: 0.78, marginTop: 4 }}>
+              {currentSymbol.name || currentSymbol.sector || currentSymbol.exchange}
             </div>
           </div>
         )}

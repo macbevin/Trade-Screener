@@ -622,6 +622,9 @@ export interface ChartSettings {
   crosshairStyle: 'solid' | 'dashed' | 'dotted';
   showWatermark: boolean;
   watermarkOpacity: number;
+  showCustomWatermark?: boolean;
+  customWatermarkText?: string;
+  customWatermarkOpacity?: number;
   topMarginPercent: number;
   bottomMarginPercent: number;
   fontFamily?: string;
@@ -679,6 +682,9 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   crosshairStyle: 'dashed',
   showWatermark: true,
   watermarkOpacity: 0.05,
+  showCustomWatermark: false,
+  customWatermarkText: '',
+  customWatermarkOpacity: 0.12,
   topMarginPercent: 10,
   bottomMarginPercent: 20,
   fontFamily: 'default',
