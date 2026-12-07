@@ -354,7 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
               </svg>
             </div>
             <span className="tv-brand-title">
-              Trade <span style={{ color: '#2962ff' }}>Screener</span>
+              Trade <span style={{ color: '#00e6b4' }}>Screener</span>
             </span>
           </div>
 
