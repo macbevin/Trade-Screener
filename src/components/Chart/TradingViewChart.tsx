@@ -425,6 +425,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const [isScrolledBack, setIsScrolledBack] = useState(false);
   const candlesLengthRef = useRef(candles.length);
   candlesLengthRef.current = candles.length;
+  const activeRangeKeyRef = useRef<string>(`${currentSymbol.symbol}_${timeframe}`);
+  activeRangeKeyRef.current = `${currentSymbol.symbol}_${timeframe}`;
+  const restoringRangeRef = useRef<boolean>(false);
+  const savedRangesRef = useRef<Record<string, { from: number; to: number }>>(
+    (() => {
+      try {
+        const raw = localStorage.getItem('tv_chart_visible_ranges_v1');
+        return raw ? JSON.parse(raw) : {};
+      } catch {
+        return {};
+      }
+    })()
+  );
+  const saveRangeTimerRef = useRef<number | null>(null);
   const [scaleAddBtn, setScaleAddBtn] = useState<{
     visible: boolean;
     y: number;
@@ -586,6 +600,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   };
 
   const handleResetChart = () => {
+    delete savedRangesRef.current[activeRangeKeyRef.current];
+    try { localStorage.setItem('tv_chart_visible_ranges_v1', JSON.stringify(savedRangesRef.current)); } catch {}
     chartRef.current?.timeScale().fitContent();
     chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
     window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
@@ -780,6 +796,18 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         const logical = chart.timeScale().getVisibleLogicalRange();
         const scrolled = logical ? logical.to < candlesLengthRef.current - 6 : false;
         setIsScrolledBack((prev) => (prev !== scrolled ? scrolled : prev));
+        if (logical && !restoringRangeRef.current && candlesLengthRef.current > 0) {
+          savedRangesRef.current[activeRangeKeyRef.current] = {
+            from: logical.from,
+            to: logical.to,
+          };
+          if (saveRangeTimerRef.current) window.clearTimeout(saveRangeTimerRef.current);
+          saveRangeTimerRef.current = window.setTimeout(() => {
+            try {
+              localStorage.setItem('tv_chart_visible_ranges_v1', JSON.stringify(savedRangesRef.current));
+            } catch {}
+          }, 250);
+        }
       } catch {}
       if (drawingsCountRef.current === 0 && !hasBidAskRef.current) return;
       if (rangeRafId === null) {
@@ -1481,19 +1509,35 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       }
 
       if (isTfOrSymChanged && seriesData.length > 0) {
-        const visibleBars = isMobileView ? 65 : 120;
-        const rightPad = isMobileView ? 4 : 6;
-        if (seriesData.length > visibleBars) {
-          chartRef.current.timeScale().setVisibleLogicalRange({
-            from: seriesData.length - visibleBars,
-            to: seriesData.length + rightPad,
-          });
+        const rangeKey = `${currentSymbol.symbol}_${timeframe}`;
+        const savedRange = savedRangesRef.current[rangeKey];
+        restoringRangeRef.current = true;
+        if (
+          savedRange &&
+          typeof savedRange.from === 'number' &&
+          typeof savedRange.to === 'number' &&
+          isFinite(savedRange.from) &&
+          isFinite(savedRange.to)
+        ) {
+          chartRef.current.timeScale().setVisibleLogicalRange(savedRange);
         } else {
-          chartRef.current.timeScale().setVisibleLogicalRange({
-            from: -2,
-            to: seriesData.length + rightPad,
-          });
+          const visibleBars = isMobileView ? 65 : 120;
+          const rightPad = isMobileView ? 4 : 6;
+          if (seriesData.length > visibleBars) {
+            chartRef.current.timeScale().setVisibleLogicalRange({
+              from: seriesData.length - visibleBars,
+              to: seriesData.length + rightPad,
+            });
+          } else {
+            chartRef.current.timeScale().setVisibleLogicalRange({
+              from: -2,
+              to: seriesData.length + rightPad,
+            });
+          }
         }
+        window.setTimeout(() => {
+          restoringRangeRef.current = false;
+        }, 80);
         chartRef.current.priceScale('right').applyOptions({ autoScale: true });
         prevTimeframeRef.current = timeframe;
         prevSymbolRef.current = currentSymbol.symbol;

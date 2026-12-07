@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pin, Plus, RotateCw, X } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe } from '../../types';
 
@@ -18,6 +18,7 @@ interface WorkspaceTabsProps {
   onAddTab: () => void;
   onTogglePinTab?: (id: string) => void;
   onReloadTab?: (id: string) => void;
+  onReorderTabs?: (fromId: string, toId: string) => void;
   reloadingTabId?: string | null;
 }
 
@@ -29,8 +30,12 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
   onAddTab,
   onTogglePinTab,
   onReloadTab,
+  onReorderTabs,
   reloadingTabId,
 }) => {
+  const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
+  const [dragOverTabId, setDragOverTabId] = useState<string | null>(null);
+
   const orderedTabs = [
     ...tabs.filter((t) => t.pinned),
     ...tabs.filter((t) => !t.pinned),
@@ -41,12 +46,44 @@ export const WorkspaceTabs: React.FC<WorkspaceTabsProps> = ({
       {orderedTabs.map((tab) => {
         const isActive = tab.id === activeTabId;
         const isPinned = Boolean(tab.pinned);
+        const isDragOver = dragOverTabId === tab.id && draggedTabId !== tab.id;
         return (
           <div
             key={tab.id}
+            draggable={Boolean(onReorderTabs)}
+            onDragStart={(e) => {
+              setDraggedTabId(tab.id);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', tab.id);
+            }}
+            onDragOver={(e) => {
+              if (!draggedTabId || draggedTabId === tab.id) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverTabId !== tab.id) setDragOverTabId(tab.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverTabId === tab.id) setDragOverTabId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const fromId = draggedTabId || e.dataTransfer.getData('text/plain');
+              if (fromId && fromId !== tab.id) {
+                onReorderTabs?.(fromId, tab.id);
+              }
+              setDraggedTabId(null);
+              setDragOverTabId(null);
+            }}
+            onDragEnd={() => {
+              setDraggedTabId(null);
+              setDragOverTabId(null);
+            }}
             className={`tv-tab-item ${isActive ? 'active' : ''}`}
             style={{
               borderBottom: isPinned ? '2px solid var(--tv-accent)' : undefined,
+              borderLeft: isDragOver ? '2px solid var(--tv-accent)' : undefined,
+              opacity: draggedTabId === tab.id ? 0.55 : 1,
+              cursor: onReorderTabs ? 'grab' : 'pointer',
             }}
             onClick={() => onSelectTab(tab.id)}
             onContextMenu={(e) => {

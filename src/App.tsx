@@ -325,6 +325,18 @@ export function App() {
   const [reloadingTabId, setReloadingTabId] = useState<string | null>(null);
   const [tabReloadNonce, setTabReloadNonce] = useState(0);
 
+  const handleReorderTabs = (fromId: string, toId: string) => {
+    setTabs((prev) => {
+      const fromIdx = prev.findIndex((t) => t.id === fromId);
+      const toIdx = prev.findIndex((t) => t.id === toId);
+      if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, moved);
+      return next;
+    });
+  };
+
   const handleTogglePinTab = (id: string) => {
     setTabs((prev) => {
       const toggled = prev.map((t) => (t.id === id ? { ...t, pinned: !t.pinned } : t));
@@ -2848,6 +2860,7 @@ export function App() {
             onAddTab={handleAddTab}
             onTogglePinTab={handleTogglePinTab}
             onReloadTab={handleReloadTab}
+            onReorderTabs={handleReorderTabs}
             reloadingTabId={reloadingTabId}
           />
 
