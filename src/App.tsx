@@ -1558,12 +1558,6 @@ export function App() {
           window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
         } catch {}
       }
-      if (data.currentSymbol) {
-        const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === data.currentSymbol);
-        if (found) setCurrentSymbol(found);
-      }
-      if (data.timeframe) setTimeframe(data.timeframe);
-      if (data.chartLayout) setChartLayout(data.chartLayout);
       if (data.chartType) setChartType(data.chartType);
       if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
       if (data.timezone) {
@@ -1585,10 +1579,6 @@ export function App() {
       if (data.symbolIndicators && typeof data.symbolIndicators === 'object') {
         setSymbolIndicators(data.symbolIndicators);
         try { localStorage.setItem('tv_symbol_indicators_v2', JSON.stringify(data.symbolIndicators)); } catch {}
-      }
-      if (data.paneTimeframes && typeof data.paneTimeframes === 'object') {
-        setPaneTimeframes(data.paneTimeframes);
-        try { localStorage.setItem('tv_pane_timeframes_v1', JSON.stringify(data.paneTimeframes)); } catch {}
       }
       if (data.siteFont) {
         setSiteFont(data.siteFont);
@@ -1758,15 +1748,11 @@ export function App() {
     };
   }, [
     authUser,
-    currentSymbol,
-    timeframe,
-    chartLayout,
     chartType,
     isDarkMode,
     siteFont,
     siteLanguage,
     currentTimezone,
-    paneTimeframes,
     favoriteTools,
     symbolSettings,
     symbolDrawings,
@@ -1892,12 +1878,6 @@ export function App() {
           window.dispatchEvent(new CustomEvent('tv_symbols_updated', { detail: COMPREHENSIVE_SYMBOLS }));
         } catch {}
       }
-      if (data.currentSymbol) {
-        const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === data.currentSymbol);
-        if (found) setCurrentSymbol(found);
-      }
-      if (data.timeframe) setTimeframe(data.timeframe);
-      if (data.chartLayout) setChartLayout(data.chartLayout);
       if (data.chartType) setChartType(data.chartType);
       if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
       if (data.timezone) {
