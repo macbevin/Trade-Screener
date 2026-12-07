@@ -26,6 +26,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<MarketCategory>('all');
+  const [selectedExchange, setSelectedExchange] = useState<string>('ALL');
+  const [selectedSector, setSelectedSector] = useState<string>('ALL');
   const [watchlistSet, setWatchlistSet] = useState<Set<string>>(() => new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase())));
   const [, setTick] = useState(0);
 
@@ -59,7 +61,16 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 
   if (!isOpen) return null;
 
-  const filteredSymbols = searchAllMarketSymbols(search, activeTab);
+  const rawFiltered = searchAllMarketSymbols(search, activeTab);
+  const availableExchanges = Array.from(new Set(rawFiltered.map((s) => s.exchange.toUpperCase()))).sort();
+  const availableSectors = Array.from(
+    new Set(rawFiltered.map((s) => s.sector).filter((s): s is string => Boolean(s)))
+  ).sort();
+  const filteredSymbols = rawFiltered.filter((s) => {
+    if (selectedExchange !== 'ALL' && s.exchange.toUpperCase() !== selectedExchange) return false;
+    if (selectedSector !== 'ALL' && (s.sector || '') !== selectedSector) return false;
+    return true;
+  });
   const { symQuery } = parseTradingViewQuery(search);
   const cleanedSym = symQuery.trim().toUpperCase();
   const hasExactMatch =
@@ -146,12 +157,75 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
               key={tab}
               className={`tv-btn ${activeTab === tab ? 'active' : ''}`}
               style={{ fontSize: 11, padding: '3px 8px', gap: 4 }}
-              onClick={() => setActiveTab(tab as MarketCategory)}
+              onClick={() => {
+                setActiveTab(tab as MarketCategory);
+                setSelectedExchange('ALL');
+                setSelectedSector('ALL');
+              }}
             >
               {icon}
               {label}
             </button>
           ))}
+        </div>
+
+        {/* Source / Exchange & Sector Filters */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '7px 18px',
+            borderBottom: '1px solid var(--tv-border)',
+            backgroundColor: 'var(--tv-bg-primary)',
+            overflowX: 'auto',
+          }}
+        >
+          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tv-text-secondary)', flexShrink: 0 }}>
+            Source:
+          </span>
+          <button
+            className={`tv-btn ${selectedExchange === 'ALL' ? 'active' : ''}`}
+            style={{ fontSize: 10.5, padding: '2px 8px', flexShrink: 0 }}
+            onClick={() => setSelectedExchange('ALL')}
+          >
+            All ({rawFiltered.length})
+          </button>
+          {availableExchanges.map((ex) => (
+            <button
+              key={ex}
+              className={`tv-btn ${selectedExchange === ex ? 'active' : ''}`}
+              style={{ fontSize: 10.5, padding: '2px 8px', gap: 4, flexShrink: 0 }}
+              onClick={() => setSelectedExchange((prev) => (prev === ex ? 'ALL' : ex))}
+            >
+              <ExchangeLogo exchange={ex} size={11} />
+              <span>{ex}</span>
+            </button>
+          ))}
+          {availableSectors.length > 1 && (
+            <select
+              className="tv-input"
+              value={selectedSector}
+              onChange={(e) => setSelectedSector(e.target.value)}
+              title="Filter by Sector"
+              style={{
+                marginLeft: 'auto',
+                height: 24,
+                fontSize: 10.5,
+                padding: '0 6px',
+                width: 'auto',
+                maxWidth: 160,
+                flexShrink: 0,
+              }}
+            >
+              <option value="ALL">All Sectors</option>
+              {availableSectors.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Symbol List */}
