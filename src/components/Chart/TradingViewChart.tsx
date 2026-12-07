@@ -20,7 +20,7 @@ import {
 } from 'lightweight-charts';
 import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap } from 'lucide-react';
 import { useDoubleTap } from '../../utils/doubleTap';
-import { SymbolLogo } from '../Common/SymbolLogo';
+import { SymbolLogo, ExchangeLogo } from '../Common/SymbolLogo';
 import {
   Candle,
   ChartSettings,
@@ -2456,10 +2456,23 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                     e.stopPropagation();
                     onOpenSettings?.();
                   }}
-                  style={{ cursor: onOpenSymbolSearch ? 'pointer' : 'default' }}
+                  style={{
+                    cursor: onOpenSymbolSearch ? 'pointer' : 'default',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
                   title="Click to search symbol, Double-click for Candle Settings"
                 >
-                  {currentSymbol.symbol} • {currentSymbol.exchange} • {timeframe}
+                  <SymbolLogo symbol={currentSymbol} size={18} />
+                  <span>{currentSymbol.symbol}</span>
+                  <span style={{ opacity: 0.55 }}>·</span>
+                  <span>{timeframe}</span>
+                  <span style={{ opacity: 0.55 }}>·</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <ExchangeLogo exchange={currentSymbol.exchange} size={13} />
+                    <span>{currentSymbol.exchange}</span>
+                  </span>
                 </span>
                 {(() => {
                   const session = getMarketSessionStatus(currentSymbol);
