@@ -389,6 +389,9 @@ export function App() {
   };
 
   const handleSelectHeaderTimeframe = (newTf: Timeframe) => {
+    if (newTf !== timeframe) {
+      recordAction({ type: 'TIMEFRAME_CHANGE', prevTimeframe: timeframe, newTimeframe: newTf });
+    }
     setTimeframe(newTf);
     if (chartLayout !== '1x1') {
       setPaneTimeframes((prev) => {
@@ -425,6 +428,9 @@ export function App() {
   };
 
   const handleSelectSymbol = (symbol: MarketSymbol) => {
+    if (symbol.symbol !== currentSymbol.symbol) {
+      recordAction({ type: 'SYMBOL_CHANGE', prevSymbol: currentSymbol, newSymbol: symbol });
+    }
     setCurrentSymbol(symbol);
     setLayoutPaneSymbols((prev) => {
       const next = [...prev];
@@ -494,7 +500,9 @@ export function App() {
     | { type: 'INDICATOR_ADD'; indicator: IndicatorConfig }
     | { type: 'INDICATOR_REMOVE'; indicator: IndicatorConfig }
     | { type: 'INDICATOR_UPDATE'; prevIndicator: IndicatorConfig; newIndicator: IndicatorConfig }
-    | { type: 'CHART_SETTINGS'; prevSettings: ChartSettings; newSettings: ChartSettings };
+    | { type: 'CHART_SETTINGS'; symbol: string; prevSettings: ChartSettings; newSettings: ChartSettings }
+    | { type: 'SYMBOL_CHANGE'; prevSymbol: MarketSymbol; newSymbol: MarketSymbol }
+    | { type: 'TIMEFRAME_CHANGE'; prevTimeframe: Timeframe; newTimeframe: Timeframe };
 
   const [undoStack, setUndoStack] = useState<UndoAction[]>([]);
   const [redoStack, setRedoStack] = useState<UndoAction[]>([]);
@@ -502,6 +510,12 @@ export function App() {
   const recordAction = (action: UndoAction) => {
     setUndoStack((prev) => [...prev.slice(-50), action]);
     setRedoStack([]);
+  };
+
+  const focusSymbolByName = (symName: string) => {
+    if (!symName || symName === currentSymbol.symbol) return;
+    const found = COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === symName);
+    if (found) setCurrentSymbol(found);
   };
 
   const handleUndo = () => {
@@ -512,6 +526,7 @@ export function App() {
 
       switch (action.type) {
         case 'DRAWING_ADD':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = (prev[action.symbol] || []).filter((d) => d.id !== action.drawing.id);
             const next = { ...prev, [action.symbol]: list };
@@ -520,6 +535,7 @@ export function App() {
           });
           break;
         case 'DRAWING_UPDATE':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = (prev[action.symbol] || []).map((d) =>
               d.id === action.prevDrawing.id ? action.prevDrawing : d
@@ -530,6 +546,7 @@ export function App() {
           });
           break;
         case 'DRAWING_DELETE':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = [...(prev[action.symbol] || []), action.drawing];
             const next = { ...prev, [action.symbol]: list };
@@ -538,6 +555,7 @@ export function App() {
           });
           break;
         case 'DRAWING_CLEAR':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const next = { ...prev, [action.symbol]: action.drawings };
             try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
@@ -556,11 +574,18 @@ export function App() {
           );
           break;
         case 'CHART_SETTINGS':
+          focusSymbolByName(action.symbol);
           setSymbolSettings((prev) => {
-            const updated = { ...prev, [currentSymbol.symbol]: action.prevSettings };
+            const updated = { ...prev, [action.symbol]: action.prevSettings };
             try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated)); } catch {}
             return updated;
           });
+          break;
+        case 'SYMBOL_CHANGE':
+          setCurrentSymbol(action.prevSymbol);
+          break;
+        case 'TIMEFRAME_CHANGE':
+          setTimeframe(action.prevTimeframe);
           break;
       }
 
@@ -577,6 +602,7 @@ export function App() {
 
       switch (action.type) {
         case 'DRAWING_ADD':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = [...(prev[action.symbol] || []), action.drawing];
             const next = { ...prev, [action.symbol]: list };
@@ -585,6 +611,7 @@ export function App() {
           });
           break;
         case 'DRAWING_UPDATE':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = (prev[action.symbol] || []).map((d) =>
               d.id === action.newDrawing.id ? action.newDrawing : d
@@ -595,6 +622,7 @@ export function App() {
           });
           break;
         case 'DRAWING_DELETE':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const list = (prev[action.symbol] || []).filter((d) => d.id !== action.drawing.id);
             const next = { ...prev, [action.symbol]: list };
@@ -603,6 +631,7 @@ export function App() {
           });
           break;
         case 'DRAWING_CLEAR':
+          focusSymbolByName(action.symbol);
           setSymbolDrawings((prev) => {
             const next = { ...prev, [action.symbol]: [] };
             try { localStorage.setItem('tv_symbol_drawings_v1', JSON.stringify(next)); } catch {}
@@ -621,11 +650,18 @@ export function App() {
           );
           break;
         case 'CHART_SETTINGS':
+          focusSymbolByName(action.symbol);
           setSymbolSettings((prev) => {
-            const updated = { ...prev, [currentSymbol.symbol]: action.newSettings };
+            const updated = { ...prev, [action.symbol]: action.newSettings };
             try { localStorage.setItem('tv_symbol_settings_v2', JSON.stringify(updated)); } catch {}
             return updated;
           });
+          break;
+        case 'SYMBOL_CHANGE':
+          setCurrentSymbol(action.newSymbol);
+          break;
+        case 'TIMEFRAME_CHANGE':
+          setTimeframe(action.newTimeframe);
           break;
       }
 
@@ -1018,6 +1054,7 @@ export function App() {
   const handleUpdateChartSettings = (newSettings: ChartSettings) => {
     recordAction({
       type: 'CHART_SETTINGS',
+      symbol: currentSymbol.symbol,
       prevSettings: chartSettings,
       newSettings,
     });
