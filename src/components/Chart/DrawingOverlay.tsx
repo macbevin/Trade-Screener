@@ -2447,18 +2447,26 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const lossAmount = qty * lossDiff;
         const qtyStr = qty >= 100 ? qty.toFixed(2) : qty >= 1 ? qty.toFixed(3) : qty.toFixed(4);
 
-        const targetLabelY = isLong ? Math.max(8, targetTopY - 24) : targetTopY + targetHeight + 4;
-        const stopLabelY = isLong ? stopTopY + stopHeight + 4 : Math.max(8, stopTopY - 24);
+        const lastCandleClose = candles && candles.length > 0 ? candles[candles.length - 1].close : entryPrice;
+        const openPnl = isLong ? (lastCandleClose - entryPrice) * qty : (entryPrice - lastCandleClose) * qty;
+        const openPnlStr = openPnl.toFixed(2);
+        const qtyDisplay = qty >= 100 ? Math.round(qty).toString() : qty >= 1 ? qty.toFixed(2) : qty.toFixed(4);
+
+        const targetLabelY = isLong ? Math.max(8, targetTopY - 26) : targetTopY + targetHeight + 6;
+        const stopLabelY = isLong ? stopTopY + stopHeight + 6 : Math.max(8, stopTopY - 26);
         const targetLabelText = compactMode
-          ? `Target: ${formatDrawPrice(targetPrice)} (+${profitPct.toFixed(2)}%)`
-          : `Target: ${formatDrawPrice(targetPrice)} (+${profitPct.toFixed(2)}%) ${profitTicks}, Amount: ${(accountSize + profitAmount).toFixed(2)}`;
+          ? `Target: ${formatDrawPrice(profitDiff)} (${profitPct.toFixed(2)}%)`
+          : `Target: ${formatDrawPrice(profitDiff)} (${profitPct.toFixed(2)}%) ${profitTicks}, Amount: ${(accountSize + profitAmount).toFixed(2)}`;
         const stopLabelText = compactMode
-          ? `Stop: ${formatDrawPrice(stopPrice)} (-${lossPct.toFixed(2)}%)`
-          : `Stop: ${formatDrawPrice(stopPrice)} (-${lossPct.toFixed(2)}%) ${lossTicks}, Amount: ${Math.max(0, accountSize - lossAmount).toFixed(2)}`;
-        const rrText = compactMode
-          ? `R/R: ${rr}`
-          : `Qty: ${qtyStr} · Risk/Reward Ratio: ${rr}`;
-        const pillW = Math.max(width, compactMode ? 200 : 280);
+          ? `Stop: ${formatDrawPrice(lossDiff)} (${lossPct.toFixed(2)}%)`
+          : `Stop: ${formatDrawPrice(lossDiff)} (${lossPct.toFixed(2)}%) ${lossTicks}, Amount: ${Math.max(0, accountSize - lossAmount).toFixed(2)}`;
+        const entryLine1 = `Open P&L: ${openPnlStr}, Qty: ${qtyDisplay}`;
+        const entryLine2 = `Risk/Reward Ratio: ${rr}`;
+        const targetPillW = Math.max(180, targetLabelText.length * (fontSize * 0.6) + 22);
+        const stopPillW = Math.max(180, stopLabelText.length * (fontSize * 0.6) + 22);
+        const entryPillW = compactMode ? 120 : Math.max(170, Math.max(entryLine1.length, entryLine2.length) * (fontSize * 0.6) + 24);
+        const entryPillH = compactMode ? 22 : 34;
+        const entryPillFill = openPnl >= 0 ? targetColor : stopColor;
         const showStats = alwaysShowStats || isSelected;
 
         return (
@@ -2467,41 +2475,38 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
-            {/* Target Area Hitbox & Border (fill rendered behind candles) */}
+            {/* Target Area Hitbox (no outer border, fill rendered behind candles) */}
             <rect
               x={leftX}
               y={targetTopY}
               width={width}
               height={targetHeight}
               fill="transparent"
-              stroke={targetColor}
-              strokeWidth={1}
+              stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
-            {/* Stop Loss Area Hitbox & Border (fill rendered behind candles) */}
+            {/* Stop Loss Area Hitbox (no outer border, fill rendered behind candles) */}
             <rect
               x={leftX}
               y={stopTopY}
               width={width}
               height={stopHeight}
               fill="transparent"
-              stroke={stopColor}
-              strokeWidth={1}
+              stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
-            {/* Entry Line */}
+            {/* Solid Entry Line (TradingView style) */}
             <line
               x1={leftX}
               y1={entryY}
               x2={rightX}
               y2={entryY}
               stroke={lineColor}
-              strokeWidth={1.2}
-              strokeDasharray="4 4"
+              strokeWidth={1}
               pointerEvents="none"
             />
 
@@ -2509,13 +2514,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             {showStats && showPriceLabels && (
               <g transform={`translate(${centerX}, ${targetLabelY})`} pointerEvents="none">
                 <rect
-                  x={-pillW / 2}
+                  x={-targetPillW / 2}
                   y={0}
-                  width={pillW}
+                  width={targetPillW}
                   height={20}
                   rx={3}
                   fill={targetColor}
-                  fillOpacity={0.92}
+                  fillOpacity={0.94}
                 />
                 <text
                   x={0}
@@ -2534,13 +2539,13 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             {showStats && showPriceLabels && (
               <g transform={`translate(${centerX}, ${stopLabelY})`} pointerEvents="none">
                 <rect
-                  x={-pillW / 2}
+                  x={-stopPillW / 2}
                   y={0}
-                  width={pillW}
+                  width={stopPillW}
                   height={20}
                   rx={3}
                   fill={stopColor}
-                  fillOpacity={0.92}
+                  fillOpacity={0.94}
                 />
                 <text
                   x={0}
@@ -2555,74 +2560,106 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               </g>
             )}
 
-            {/* Entry / Risk-Reward Pill */}
+            {/* Entry / Open P&L / Qty / Risk-Reward Pill (2-line TradingView style) */}
             {showStats && (
-              <g transform={`translate(${centerX}, ${entryY - 10})`} pointerEvents="none">
+              <g transform={`translate(${centerX}, ${entryY - entryPillH / 2})`} pointerEvents="none">
                 <rect
-                  x={-110}
+                  x={-entryPillW / 2}
                   y={0}
-                  width={220}
-                  height={20}
-                  rx={3}
-                  fill="#2a2e39"
-                  stroke="rgba(255, 255, 255, 0.16)"
+                  width={entryPillW}
+                  height={entryPillH}
+                  rx={4}
+                  fill={entryPillFill}
+                  fillOpacity={0.94}
+                  stroke="rgba(255, 255, 255, 0.55)"
                   strokeWidth={1}
                 />
-                <text
-                  x={0}
-                  y={13.5}
-                  fill={textColor}
-                  fontSize={fontSize}
-                  fontWeight={600}
-                  textAnchor="middle"
-                >
-                  {rrText}
-                </text>
+                {compactMode ? (
+                  <text
+                    x={0}
+                    y={14.5}
+                    fill={textColor}
+                    fontSize={fontSize}
+                    fontWeight={600}
+                    textAnchor="middle"
+                  >
+                    {`R/R: ${rr}`}
+                  </text>
+                ) : (
+                  <>
+                    <text
+                      x={0}
+                      y={13.5}
+                      fill={textColor}
+                      fontSize={fontSize}
+                      fontWeight={600}
+                      textAnchor="middle"
+                    >
+                      {entryLine1}
+                    </text>
+                    <text
+                      x={0}
+                      y={27}
+                      fill={textColor}
+                      fontSize={fontSize}
+                      fontWeight={600}
+                      textAnchor="middle"
+                    >
+                      {entryLine2}
+                    </text>
+                  </>
+                )}
               </g>
             )}
 
-            {/* Handles when Selected */}
+            {/* TradingView Corner/Edge Handles when Selected */}
             {isSelected && (
               <>
-                {/* Target Handle */}
-                <circle
-                  cx={centerX}
-                  cy={targetY}
-                  r={6}
-                  fill="#ffffff"
-                  stroke={targetColor}
+                {/* Top-Left Target Rounded Square Handle */}
+                <rect
+                  x={leftX - 5}
+                  y={targetY - 5}
+                  width={10}
+                  height={10}
+                  rx={2}
+                  fill="#131722"
+                  stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_target')}
                 />
-                {/* Stop Loss Handle */}
-                <circle
-                  cx={centerX}
-                  cy={stopY}
-                  r={6}
-                  fill="#ffffff"
-                  stroke={stopColor}
+                {/* Bottom-Left Stop Loss Rounded Square Handle */}
+                <rect
+                  x={leftX - 5}
+                  y={stopY - 5}
+                  width={10}
+                  height={10}
+                  rx={2}
+                  fill="#131722"
+                  stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ns-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_stop')}
                 />
-                {/* Right Edge (Width) Handle */}
-                <circle
-                  cx={rightX}
-                  cy={entryY}
-                  r={6}
-                  fill="#ffffff"
+                {/* Right Edge Width Rounded Square Handle */}
+                <rect
+                  x={rightX - 5}
+                  y={entryY - 5}
+                  width={10}
+                  height={10}
+                  rx={2}
+                  fill="#131722"
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'ew-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_width')}
                 />
-                {/* Left Edge (Entry/Move) Handle */}
+                {/* Left Edge Entry Circle Handle */}
                 <circle
                   cx={leftX}
                   cy={entryY}
-                  r={6}
-                  fill="#ffffff"
+                  r={5}
+                  fill="#131722"
                   stroke="#2962ff"
                   strokeWidth={2}
                   style={{ cursor: 'move', pointerEvents: 'all', touchAction: 'none' }}
@@ -2738,11 +2775,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_bottom') : undefined}
             />
 
-            {/* Left and Right Subtle Dashed Bounds */}
-            <line x1={x} y1={y} x2={x} y2={y + h} stroke={dirColor} strokeWidth={1} strokeDasharray="3 3" opacity={0.5} />
-            <line x1={rightX} y1={y} x2={rightX} y2={y + h} stroke={dirColor} strokeWidth={1} strokeDasharray="3 3" opacity={0.5} />
-
-            {/* Center Vertical Connecting Arrow Line */}
+            {/* Center Vertical Solid Arrow Line (TradingView Price Range style) */}
             <line
               x1={centerX}
               y1={y}
@@ -2750,20 +2783,27 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               y2={y + h}
               stroke={dirColor}
               strokeWidth={1.5}
-              strokeDasharray="4 4"
               pointerEvents="none"
             />
-            {/* Arrowhead pointing in direction of price movement */}
+            {/* Open Chevron Arrowhead pointing in direction of price movement */}
             {isUp ? (
-              <polygon
-                points={`${centerX},${y} ${centerX - 5},${y + 8} ${centerX + 5},${y + 8}`}
-                fill={dirColor}
+              <polyline
+                points={`${centerX - 6},${y + 7} ${centerX},${y} ${centerX + 6},${y + 7}`}
+                fill="none"
+                stroke={dirColor}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 pointerEvents="none"
               />
             ) : (
-              <polygon
-                points={`${centerX},${y + h} ${centerX - 5},${y + h - 8} ${centerX + 5},${y + h - 8}`}
-                fill={dirColor}
+              <polyline
+                points={`${centerX - 6},${y + h - 7} ${centerX},${y + h} ${centerX + 6},${y + h - 7}`}
+                fill="none"
+                stroke={dirColor}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 pointerEvents="none"
               />
             )}
