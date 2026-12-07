@@ -811,10 +811,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     drawing: DrawingElement,
     mode: string
   ) => {
+    if (drawingsLocked || drawing.locked) return;
     e.stopPropagation();
     if ('preventDefault' in e) e.preventDefault();
     setSelectedId(drawing.id);
-    if (drawingsLocked || drawing.locked) return;
 
     setIsDragging(true);
 
@@ -1375,14 +1375,17 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
   const drawingTapRef = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
 
+  const isLockedForPointer = (d: DrawingElement, isPreview: boolean) =>
+    isPreview || ((drawingsLocked || Boolean(d.locked)) && activeTool !== 'eraser');
+
   // Helper for drawing interaction handlers (right click context menu & double click settings)
   const getDrawingHandlers = (d: DrawingElement, isPreview: boolean) => ({
-    onMouseDown: !isPreview
+    onMouseDown: !isPreview && !drawingsLocked && !d.locked
       ? (e: React.MouseEvent) => {
           e.stopPropagation();
         }
       : undefined,
-    onTouchStart: !isPreview
+    onTouchStart: !isPreview && !drawingsLocked && !d.locked
       ? (e: React.TouchEvent) => {
           e.stopPropagation();
         }
@@ -1453,7 +1456,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -1553,7 +1556,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -1627,7 +1630,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -1700,7 +1703,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -1744,7 +1747,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
       case 'cross_line': {
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={0} y1={p1.y} x2={3000} y2={p1.y} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <line x1={p1.x} y1={0} x2={p1.x} y2={2000} stroke={d.color} strokeWidth={d.lineWidth} strokeDasharray={d.lineStyle === 'dashed' ? '4 4' : d.lineStyle === 'dotted' ? '2 2' : undefined} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {isSelected && (
@@ -1759,7 +1762,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const dy = p1.y - p2.y;
         const deg = Math.round((Math.atan2(dy, dx) * 180) / Math.PI);
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={p1.x} y1={p1.y} x2={p1.x + 65} y2={p1.y} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} pointerEvents="none" />
             <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <rect x={p1.x + 22} y={p1.y - 20} width={42} height={18} rx={3} fill="#1e222d" stroke={d.color} strokeWidth={1} pointerEvents="none" />
@@ -1784,7 +1787,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const a2x = p2.x - headLen * Math.cos(ang + Math.PI / 6);
         const a2y = p2.y - headLen * Math.sin(ang + Math.PI / 6);
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
             {!isPreview && (
               <line
                 x1={p1.x}
@@ -1837,7 +1840,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         }
         const polyStr = avwapPts.length >= 2 ? avwapPts.join(' ') : `${p1.x},${p1.y} ${p1.x + 180},${p1.y}`;
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polyline points={polyStr} fill="none" stroke={d.color || '#ffeb3b'} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <circle cx={p1.x} cy={p1.y} r={5} fill={d.color || '#ffeb3b'} stroke="#131722" strokeWidth={1.5} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
             <rect x={p1.x - 24} y={p1.y - 24} width={48} height={16} rx={3} fill="#1e222d" stroke={d.color || '#ffeb3b'} strokeWidth={1} pointerEvents="none" />
@@ -1870,7 +1873,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const r4 = isXabcd && sp.length >= 5 ? ratioText(4, 0, 1, 1) : '';
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
             {sp.length >= 3 && (
               <polygon points={`${sp[0].x},${sp[0].y} ${sp[1].x},${sp[1].y} ${sp[2].x},${sp[2].y}`} fill={col} fillOpacity={0.16} stroke="none" />
             )}
@@ -1948,7 +1951,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const y2 = p2.y + dy * 25;
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             {!isPreview && (
               <line
                 x1={x1}
@@ -1984,7 +1987,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
       case 'horizontal_ray': {
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             {!isPreview && (
               <line
                 x1={p1.x}
@@ -2020,7 +2023,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const offY = p3.y - p1.y;
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon
               points={`${p1.x},${p1.y} ${p2.x},${p2.y} ${p2.x},${p2.y + offY} ${p1.x},${p1.y + offY}`}
               fill="transparent"
@@ -2045,7 +2048,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'triangle': {
         const p3 = sp[2] || { x: (p1.x + p2.x) / 2, y: Math.min(p1.y, p2.y) - 50 };
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon
               points={`${p1.x},${p1.y} ${p2.x},${p2.y} ${p3.x},${p3.y}`}
               fill="transparent"
@@ -2070,7 +2073,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const txt = d.text || 'Text Note';
         const boxW = Math.max(80, txt.length * 8.5 + 20);
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <rect
               x={p1.x - 4}
               y={p1.y - 18}
@@ -2097,7 +2100,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const txt = d.text || 'Callout';
         const boxW = Math.max(75, txt.length * 8.5 + 20);
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={1.5} strokeDasharray="3 3" />
             <rect
               x={p2.x - 4}
@@ -2127,7 +2130,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'price_label': {
         const priceVal = d.points[0]?.price !== undefined ? d.points[0].price.toFixed(2) : 'Price';
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <rect
               x={p1.x}
               y={p1.y - 12}
@@ -2151,7 +2154,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'brush': {
         const pathD = sp.reduce((acc, p, idx) => (idx === 0 ? `M ${p.x} ${p.y}` : `${acc} L ${p.x} ${p.y}`), '');
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             {!isPreview && (
               <path
                 d={pathD}
@@ -2183,7 +2186,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -2266,7 +2269,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -2390,7 +2393,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -2530,7 +2533,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             <rect
@@ -2581,7 +2584,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             <ellipse
@@ -2716,7 +2719,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {/* Target Area Hitbox (no outer border, fill rendered behind candles) */}
@@ -2980,7 +2983,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {/* Transparent Hitbox (shaded fill rendered behind candles) */}
@@ -3171,7 +3174,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           const fallbackY = Math.min(p1.y, p2.y);
           const fallbackH = Math.max(40, Math.abs(p2.y - p1.y));
           return (
-            <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+            <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
               <rect
                 x={leftX}
                 y={fallbackY}
@@ -3226,7 +3229,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {/* Optional Histogram Background Box */}
@@ -3630,7 +3633,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             <rect
@@ -3701,7 +3704,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const lowExtY = p3.y + dy * 2;
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon
               points={`${p1.x},${p1.y} ${p2.x},${p2.y} ${upExtX},${upExtY} ${lowExtX},${lowExtY} ${p3.x},${p3.y}`}
               fill="transparent"
@@ -3741,7 +3744,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         ];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" />
             <line x1={p2.x} y1={p2.y} x2={p3.x} y2={p3.y} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" />
             {EXT_LEVELS.map(({ level, label, color }) => {
@@ -3773,7 +3776,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const RATIOS = [0.0, 0.382, 0.5, 0.618, 1.0];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon
               points={`${p1.x},${p1.y} ${p2.x},${p2.y} ${p2.x},${p2.y + offY} ${p1.x},${p1.y + offY}`}
               fill="transparent"
@@ -3805,7 +3808,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const h = maxY - minY;
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <rect x={minX} y={minY} width={w} height={h} fill="transparent" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <line x1={minX} y1={minY} x2={maxX} y2={maxY} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
             <line x1={minX} y1={maxY} x2={maxX} y2={minY} stroke={d.color} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
@@ -3829,7 +3832,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const rightX = Math.max(...sp.map((p) => p.x)) + 60;
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <polygon points={polyPoints} fill="transparent" stroke="none" />
             <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <line x1={leftX} y1={neckY} x2={rightX} y2={neckY} stroke="#ff9800" strokeWidth={1.5} strokeDasharray="4 4" />
@@ -3857,7 +3860,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const LABELS = ['(0)', '(1)', '(2)', '(3)', '(4)', '(5)'];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
             <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
@@ -3877,7 +3880,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const LABELS = ['(0)', '(A)', '(B)', '(C)'];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
             <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
@@ -3899,7 +3902,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const pctDiff = d.points[0]?.price && d.points[1]?.price ? (((d.points[1].price - d.points[0].price) / d.points[0].price) * 100).toFixed(2) : '0';
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
             <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={2} strokeDasharray="4 4" style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             <rect x={p2.x - 45} y={p2.y - 13} width={90} height={26} rx={4} fill={color} />
             <text x={p2.x} y={p2.y + 4} fill="#ffffff" fontSize={11} fontWeight={700} textAnchor="middle" pointerEvents="none">
@@ -3921,7 +3924,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             <line

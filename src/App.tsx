@@ -811,6 +811,26 @@ export function App() {
 
   // Active symbol's drawings
   const currentDrawings = symbolDrawings[currentSymbol.symbol] || [];
+  const hasAnyLockedDrawing = drawingsLocked || currentDrawings.some((d) => Boolean(d.locked));
+
+  const handleToggleLockDrawings = () => {
+    if (drawingsLocked) {
+      setDrawingsLocked(false);
+    }
+    if (currentDrawings.some((d) => Boolean(d.locked))) {
+      setSymbolDrawings((prev) => ({
+        ...prev,
+        [currentSymbol.symbol]: (prev[currentSymbol.symbol] || []).map((d) =>
+          d.locked ? { ...d, locked: false } : d
+        ),
+      }));
+      if (drawingsLocked) return;
+      return;
+    }
+    if (!drawingsLocked) {
+      setDrawingsLocked(true);
+    }
+  };
 
   // Favorite drawing tools
   const [favoriteTools, setFavoriteTools] = useState<DrawingTool[]>(() => {
@@ -2790,8 +2810,8 @@ export function App() {
           }}
           magnetMode={magnetMode}
           onToggleMagnet={() => setMagnetMode(!magnetMode)}
-          drawingsLocked={drawingsLocked}
-          onToggleLock={() => setDrawingsLocked(!drawingsLocked)}
+          drawingsLocked={hasAnyLockedDrawing}
+          onToggleLock={handleToggleLockDrawings}
           drawingsHidden={drawingsHidden}
           onToggleHide={() => setDrawingsHidden(!drawingsHidden)}
           onClearAllDrawings={handleClearAllDrawings}
@@ -2872,7 +2892,7 @@ export function App() {
               onOpenIndicatorsModal={() => setIsIndicatorsOpen(true)}
               onPlaceTrade={handlePlaceTrade}
               onToggleHideDrawings={() => setDrawingsHidden((prev) => !prev)}
-              onToggleLockDrawings={() => setDrawingsLocked((prev) => !prev)}
+              onToggleLockDrawings={handleToggleLockDrawings}
               onClearAllDrawings={handleClearAllDrawings}
               onClearAllIndicators={() => setIndicatorsForCurrentSymbol([])}
               onBringToFront={(id) => handleReorderDrawing(id, 'front')}
@@ -2983,7 +3003,7 @@ export function App() {
                         onOpenIndicatorsModal={() => setIsIndicatorsOpen(true)}
                         onPlaceTrade={handlePlaceTrade}
                         onToggleHideDrawings={() => setDrawingsHidden((prev) => !prev)}
-                        onToggleLockDrawings={() => setDrawingsLocked((prev) => !prev)}
+                        onToggleLockDrawings={handleToggleLockDrawings}
                         onClearAllDrawings={() => handleClearAllDrawingsForSymbol(paneSymbol.symbol)}
                         onClearAllIndicators={() => setIndicatorsForCurrentSymbol([])}
                         onConfigureIndicator={handleConfigureIndicator}
