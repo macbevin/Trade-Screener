@@ -1831,14 +1831,22 @@ export function App() {
     const onVisibility = () => {
       if (document.visibilityState === 'visible') pullLatestFromCloud();
     };
+    (window as any).__tvPullCloudSync = pullLatestFromCloud;
     pullLatestFromCloud();
     window.addEventListener('focus', pullLatestFromCloud);
+    window.addEventListener('pageshow', pullLatestFromCloud);
+    document.addEventListener('resume', pullLatestFromCloud);
     document.addEventListener('visibilitychange', onVisibility);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') pullLatestFromCloud();
     }, 1000);
     return () => {
+      if ((window as any).__tvPullCloudSync === pullLatestFromCloud) {
+        delete (window as any).__tvPullCloudSync;
+      }
       window.removeEventListener('focus', pullLatestFromCloud);
+      window.removeEventListener('pageshow', pullLatestFromCloud);
+      document.removeEventListener('resume', pullLatestFromCloud);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(intervalId);
       try { bc?.close(); } catch {}
