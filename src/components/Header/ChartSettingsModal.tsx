@@ -772,6 +772,14 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                               onChange={(e) => onChangeAccentColor(e.target.value)}
                             />
                           </div>
+                          <button
+                            type="button"
+                            className="tv-btn"
+                            onClick={() => onChangeAccentColor('#2962ff')}
+                            style={{ fontSize: 11, padding: '2px 8px', height: 24 }}
+                          >
+                            Set to Default
+                          </button>
                         </div>
                       </div>
                     </div>

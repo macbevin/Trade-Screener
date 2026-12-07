@@ -354,7 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
               </svg>
             </div>
             <span className="tv-brand-title">
-              Trade <span style={{ color: 'var(--tv-accent)' }}>Screener</span>
+              Trade <span style={{ color: '#2962ff' }}>Screener</span>
             </span>
           </div>
 
@@ -954,8 +954,27 @@ export const Header: React.FC<HeaderProps> = ({
                       width: 204,
                     }}
                   >
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tv-text-secondary)', marginBottom: 8 }}>
-                      Accent Color
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--tv-text-secondary)' }}>
+                        Accent Color
+                      </span>
+                      <button
+                        onClick={() => {
+                          onChangeAccentColor('#2962ff');
+                          setIsAccentOpen(false);
+                        }}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#2962ff',
+                          fontSize: 10.5,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          padding: 0,
+                        }}
+                      >
+                        Set to Default
+                      </button>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       {['#2962ff', '#089981', '#8b5cf6', '#f59e0b', '#f43f5e', '#06b6d4', '#eab308'].map((col) => (
