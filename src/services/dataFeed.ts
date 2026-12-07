@@ -485,38 +485,121 @@ async function fetchForexFallbackCandles(symbolObj: MarketSymbol, timeframe: Tim
 }
 
 // Fetch historical candles from Binance or Yahoo Finance / Forex feeds
-// Cache CoinGecko global dominance percentages (BTC.D, ETH.D, USDT.D, TOTAL)
+// Cache CoinGecko / CoinPaprika global dominance percentages (BTC.D, ETH.D, USDT.D, USDC.D, TOTAL, etc.)
 let globalDominanceCache: {
   ts: number;
   btcPct?: number;
   ethPct?: number;
   usdtPct?: number;
+  usdcPct?: number;
+  solPct?: number;
+  bnbPct?: number;
+  xrpPct?: number;
   totalUsdB?: number;
+  marketCapChange24h?: number;
 } = { ts: 0 };
 
 async function getGlobalCryptoDominance() {
-  if (Date.now() - globalDominanceCache.ts < 60_000 && globalDominanceCache.btcPct) {
+  if (Date.now() - globalDominanceCache.ts < 45_000 && globalDominanceCache.btcPct) {
     return globalDominanceCache;
   }
   try {
-    const res = await fetch('https://api.coingecko.com/api/v3/global', {
-      signal: AbortSignal.timeout(4000),
-    });
-    if (res.ok) {
-      const json = await res.json();
+    const [cgRes, cpRes] = await Promise.allSettled([
+      fetch('https://api.coingecko.com/api/v3/global', { signal: AbortSignal.timeout(4000) }),
+      fetch('https://api.coinpaprika.com/v1/global', { signal: AbortSignal.timeout(4000) }),
+    ]);
+
+    let btcPct: number | undefined;
+    let ethPct: number | undefined;
+    let usdtPct: number | undefined;
+    let usdcPct: number | undefined;
+    let solPct: number | undefined;
+    let bnbPct: number | undefined;
+    let xrpPct: number | undefined;
+    let totalUsdB: number | undefined;
+    let marketCapChange24h: number | undefined;
+
+    if (cgRes.status === 'fulfilled' && cgRes.value.ok) {
+      const json = await cgRes.value.json();
       const d = json?.data;
       if (d?.market_cap_percentage?.btc) {
-        globalDominanceCache = {
-          ts: Date.now(),
-          btcPct: Number(d.market_cap_percentage.btc),
-          ethPct: Number(d.market_cap_percentage.eth || 0),
-          usdtPct: Number(d.market_cap_percentage.usdt || 0),
-          totalUsdB: d.total_market_cap?.usd ? Number(d.total_market_cap.usd) / 1e9 : undefined,
-        };
+        btcPct = Number(d.market_cap_percentage.btc);
+        ethPct = Number(d.market_cap_percentage.eth || 0);
+        usdtPct = Number(d.market_cap_percentage.usdt || 0);
+        usdcPct = Number(d.market_cap_percentage.usdc || 0);
+        solPct = Number(d.market_cap_percentage.sol || 0);
+        bnbPct = Number(d.market_cap_percentage.bnb || 0);
+        xrpPct = Number(d.market_cap_percentage.xrp || 0);
+        totalUsdB = d.total_market_cap?.usd ? Number(d.total_market_cap.usd) / 1e9 : undefined;
+        marketCapChange24h = typeof d.market_cap_change_percentage_24h_usd === 'number'
+          ? Number(d.market_cap_change_percentage_24h_usd.toFixed(2))
+          : undefined;
       }
+    }
+
+    // Fallback to CoinPaprika if CoinGecko rate-limited or missed fields
+    if (cpRes.status === 'fulfilled' && cpRes.value.ok) {
+      const cp = await cpRes.value.json();
+      if (!btcPct && typeof cp?.bitcoin_dominance_percentage === 'number') {
+        btcPct = Number(cp.bitcoin_dominance_percentage);
+      }
+      if (!totalUsdB && typeof cp?.market_cap_usd === 'number') {
+        totalUsdB = Number(cp.market_cap_usd) / 1e9;
+      }
+      if (marketCapChange24h === undefined && typeof cp?.market_cap_change_24h === 'number') {
+        marketCapChange24h = Number(cp.market_cap_change_24h.toFixed(2));
+      }
+    }
+
+    if (btcPct) {
+      globalDominanceCache = {
+        ts: Date.now(),
+        btcPct,
+        ethPct: ethPct || globalDominanceCache.ethPct,
+        usdtPct: usdtPct || globalDominanceCache.usdtPct,
+        usdcPct: usdcPct || globalDominanceCache.usdcPct,
+        solPct: solPct || globalDominanceCache.solPct,
+        bnbPct: bnbPct || globalDominanceCache.bnbPct,
+        xrpPct: xrpPct || globalDominanceCache.xrpPct,
+        totalUsdB: totalUsdB || globalDominanceCache.totalUsdB,
+        marketCapChange24h,
+      };
     }
   } catch {}
   return globalDominanceCache;
+}
+
+function resolveLiveCryptocapAnchor(symUpper: string, dom: typeof globalDominanceCache): number | undefined {
+  if (!dom.btcPct) return undefined;
+  const btc = dom.btcPct;
+  const eth = dom.ethPct || 0;
+  const usdt = dom.usdtPct || 0;
+  const usdc = dom.usdcPct || 0;
+  const sol = dom.solPct || 0;
+  const bnb = dom.bnbPct || 0;
+  const xrp = dom.xrpPct || 0;
+  const total = dom.totalUsdB;
+
+  if (symUpper === 'BTC.D') return btc;
+  if (symUpper === 'ETH.D' && eth > 0) return eth;
+  if (symUpper === 'USDT.D' && usdt > 0) return usdt;
+  if (symUpper === 'USDC.D' && usdc > 0) return usdc;
+  if (symUpper === 'SOL.D' && sol > 0) return sol;
+  if (symUpper === 'BNB.D' && bnb > 0) return bnb;
+  if (symUpper === 'XRP.D' && xrp > 0) return xrp;
+  if (symUpper === 'STABLE.C.D' && usdt + usdc > 0) return usdt + usdc;
+  if (symUpper === 'OTHERS.D' && btc > 0) {
+    const majors = btc + eth + usdt + usdc + bnb + sol + xrp;
+    if (majors > 0 && majors < 99) return Math.max(1, 100 - majors);
+  }
+  if (symUpper === 'TOTAL' && total) return total;
+  if (symUpper === 'TOTAL2' && total) return total * Math.max(0.05, 1 - btc / 100);
+  if (symUpper === 'TOTAL3' && total) return total * Math.max(0.05, 1 - (btc + eth) / 100);
+  if (symUpper === 'OTHERS' && total) {
+    const majors = btc + eth + usdt + usdc + bnb + sol + xrp;
+    return total * Math.max(0.02, 1 - majors / 100);
+  }
+  return undefined;
 }
 
 export async function fetchHistoricalCandles(
@@ -547,12 +630,9 @@ export async function fetchHistoricalCandles(
           const digits = symbolObj.digits ?? 2;
           const symUpper = symbolObj.symbol.toUpperCase();
 
-          // Use live CoinGecko dominance when available
-          let anchorPrice = symbolObj.price;
-          if (symUpper === 'BTC.D' && globalDom.btcPct) anchorPrice = Number(globalDom.btcPct.toFixed(digits));
-          else if (symUpper === 'ETH.D' && globalDom.ethPct) anchorPrice = Number(globalDom.ethPct.toFixed(digits));
-          else if (symUpper === 'USDT.D' && globalDom.usdtPct) anchorPrice = Number(globalDom.usdtPct.toFixed(digits));
-          else if (symUpper === 'TOTAL' && globalDom.totalUsdB) anchorPrice = Number(globalDom.totalUsdB.toFixed(digits));
+          // Use live CoinGecko / CoinPaprika dominance when available
+          const liveDomVal = resolveLiveCryptocapAnchor(symUpper, globalDom);
+          const anchorPrice = liveDomVal !== undefined ? Number(liveDomVal.toFixed(digits)) : symbolObj.price;
 
           if (anchorPrice !== symbolObj.price) {
             symbolObj.price = anchorPrice;
@@ -1364,8 +1444,20 @@ export async function syncAllMarketTickers() {
     }
 
     let updated = false;
+    const domSnapshot = await getGlobalCryptoDominance();
     for (const sym of COMPREHENSIVE_SYMBOLS) {
-      if (isCryptocapIndex(sym)) continue;
+      if (isCryptocapIndex(sym)) {
+        const liveVal = resolveLiveCryptocapAnchor(sym.symbol.toUpperCase(), domSnapshot);
+        if (liveVal !== undefined) {
+          const digits = sym.digits ?? 2;
+          sym.price = Number(liveVal.toFixed(digits));
+          if (domSnapshot.marketCapChange24h !== undefined && sym.symbol.toUpperCase().startsWith('TOTAL')) {
+            sym.change24h = domSnapshot.marketCapChange24h;
+          }
+          updated = true;
+        }
+        continue;
+      }
 
       if (sym.category === 'perps' || sym.symbol.endsWith('.P')) {
         const clean = resolveBinancePairSymbol(sym);

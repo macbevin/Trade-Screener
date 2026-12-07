@@ -171,8 +171,9 @@ function getImageUrls(symbol: Pick<MarketSymbol, 'symbol' | 'category' | 'baseAs
   if (symbol.category === 'crypto' || symbol.category === 'perps') {
     const coin = base.toLowerCase();
     return [
+      `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/${coin}.png`,
+      `https://raw.githubusercontent.com/spothq/cryptocurrency-icons/master/128/color/${coin}.png`,
       `https://assets.coincap.io/assets/icons/${coin}@2x.png`,
-      `https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/32/color/${coin}.png`,
     ];
   }
 
@@ -213,6 +214,91 @@ export const SymbolLogo: React.FC<SymbolLogoProps> = ({ symbol, size = 28 }) => 
   }, [symbol.symbol, symbol.category]);
 
   const raw = symbol.symbol.toUpperCase();
+
+  // CRYPTOCAP Market Cap Indices (TOTAL, TOTAL2, TOTAL3, OTHERS, OTHERS.D, STABLE.C.D)
+  if (/^(TOTAL2?|TOTAL3|OTHERS(\.D)?|STABLE\.C\.D)$/.test(raw)) {
+    const badgeLabel =
+      raw === 'TOTAL'
+        ? 'T'
+        : raw === 'TOTAL2'
+        ? 'T2'
+        : raw === 'TOTAL3'
+        ? 'T3'
+        : raw.startsWith('STABLE')
+        ? '$%'
+        : 'Σ';
+    return (
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, #2962ff 0%, #1e40af 100%)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: Math.max(9, Math.round(size * 0.36)),
+          fontWeight: 800,
+          color: '#ffffff',
+          flexShrink: 0,
+          border: '1px solid rgba(255,255,255,0.2)',
+        }}
+      >
+        {badgeLabel}
+      </div>
+    );
+  }
+
+  // Crypto & Stock remote logo with cascading fallback
+  if (urls.length > 0 && urlIdx < urls.length) {
+    const isDom = raw.endsWith('.D');
+    const imgEl = (
+      <img
+        src={urls[urlIdx]}
+        alt={symbol.symbol}
+        onError={() => setUrlIdx((prev) => prev + 1)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          objectFit: 'cover',
+          backgroundColor: '#1e222d',
+          flexShrink: 0,
+        }}
+      />
+    );
+    if (isDom) {
+      const badgeSize = Math.max(11, Math.round(size * 0.44));
+      return (
+        <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+          {imgEl}
+          <span
+            style={{
+              position: 'absolute',
+              right: -2,
+              bottom: -2,
+              minWidth: badgeSize,
+              height: badgeSize,
+              padding: '0 2px',
+              borderRadius: '9999px',
+              backgroundColor: '#2962ff',
+              color: '#ffffff',
+              fontSize: Math.max(7, Math.round(size * 0.25)),
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: '1.5px solid #131722',
+              lineHeight: 1,
+            }}
+          >
+            .D
+          </span>
+        </div>
+      );
+    }
+    return imgEl;
+  }
 
   // Forex dual overlapping flags (or XAU/XAG precious metals)
   if (symbol.category === 'forex' && raw.length >= 6) {
@@ -365,25 +451,6 @@ export const SymbolLogo: React.FC<SymbolLogoProps> = ({ symbol, size = 28 }) => 
         </div>
       );
     }
-  }
-
-  // Crypto & Stock remote logo with cascading fallback
-  if (urls.length > 0 && urlIdx < urls.length) {
-    return (
-      <img
-        src={urls[urlIdx]}
-        alt={symbol.symbol}
-        onError={() => setUrlIdx((prev) => prev + 1)}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          objectFit: 'cover',
-          backgroundColor: '#1e222d',
-          flexShrink: 0,
-        }}
-      />
-    );
   }
 
   // Fallback crisp monogram badge
