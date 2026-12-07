@@ -731,6 +731,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     mode: string
   ) => {
     e.stopPropagation();
+    if ('preventDefault' in e) e.preventDefault();
     setSelectedId(drawing.id);
     if (drawingsLocked || drawing.locked) return;
 
@@ -783,17 +784,25 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
         const pts = [...currentDrawing.points];
         if (pts.length >= 2) {
-          pts[1] = { ...pts[1], price: newPoint.price };
+          const isLong = currentDrawing.tool === 'long_position';
+          const entryPrice = pts[0]?.price ?? newPoint.price ?? 0;
+          const rawPrice = newPoint.price ?? entryPrice;
+          const clampedPrice = isLong ? Math.max(entryPrice, rawPrice) : Math.min(entryPrice, rawPrice);
+          pts[1] = { ...pts[1], price: clampedPrice };
           onUpdateDrawing({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'pos_stop') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
         const pts = [...currentDrawing.points];
+        const isLong = currentDrawing.tool === 'long_position';
+        const entryPrice = pts[0]?.price ?? newPoint.price ?? 0;
+        const rawPrice = newPoint.price ?? entryPrice;
+        const clampedPrice = isLong ? Math.min(entryPrice, rawPrice) : Math.max(entryPrice, rawPrice);
         if (pts.length >= 3) {
-          pts[2] = { ...pts[2], price: newPoint.price };
+          pts[2] = { ...pts[2], price: clampedPrice };
           onUpdateDrawing({ ...currentDrawing, points: pts });
         } else if (pts.length === 2) {
-          pts.push({ ...newPoint, time: pts[1].time, price: newPoint.price });
+          pts.push({ ...newPoint, time: pts[1].time, price: clampedPrice });
           onUpdateDrawing({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'pos_width') {
@@ -867,11 +876,22 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       }
     };
 
+    const onWindowPointerMove = (e: PointerEvent) => {
+      if (!dragRef.current.active) return;
+      onWindowMouseMove(e as unknown as MouseEvent);
+    };
+
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('pointerup', onWindowMouseUp);
+    window.addEventListener('pointercancel', onWindowMouseUp);
     window.addEventListener('mousemove', onWindowMouseMove);
     window.addEventListener('mouseup', onWindowMouseUp);
     window.addEventListener('touchmove', onWindowTouchMove, { passive: false });
     window.addEventListener('touchend', onWindowMouseUp);
     return () => {
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('pointerup', onWindowMouseUp);
+      window.removeEventListener('pointercancel', onWindowMouseUp);
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
       window.removeEventListener('touchmove', onWindowTouchMove);
@@ -1275,6 +1295,16 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
   // Helper for drawing interaction handlers (right click context menu & double click settings)
   const getDrawingHandlers = (d: DrawingElement, isPreview: boolean) => ({
+    onMouseDown: !isPreview
+      ? (e: React.MouseEvent) => {
+          e.stopPropagation();
+        }
+      : undefined,
+    onTouchStart: !isPreview
+      ? (e: React.TouchEvent) => {
+          e.stopPropagation();
+        }
+      : undefined,
     onClick: activeTool === 'eraser' && !isPreview
       ? (e: React.MouseEvent) => {
           e.preventDefault();
@@ -2398,20 +2428,43 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
         const rr = lossDiff > 0 ? (profitDiff / lossDiff).toFixed(2) : '0.00';
 
-        const targetColor = '#089981';
-        const stopColor = '#f23645';
+        const ed = (d.extraData || {}) as Record<string, any>;
+        const targetColor = ed.targetColor || '#089981';
+        const stopColor = ed.stopColor || '#f23645';
+        const lineColor = ed.lineColor || '#787b86';
+        const textColor = ed.textColor || '#ffffff';
+        const fontSize = typeof ed.fontSize === 'number' ? ed.fontSize : 10.5;
+        const showPriceLabels = ed.showPriceLabels !== false;
+        const alwaysShowStats = ed.alwaysShowStats !== false;
+        const compactMode = Boolean(ed.compactMode);
+        const accountSize = typeof ed.accountSize === 'number' && ed.accountSize > 0 ? ed.accountSize : 1000;
+        const riskValue = typeof ed.riskValue === 'number' && ed.riskValue > 0 ? ed.riskValue : 25;
+        const riskType: 'percent' | 'currency' = ed.riskType === 'percent' ? 'percent' : 'currency';
+
+        const riskAmount = riskType === 'percent' ? (accountSize * riskValue) / 100 : riskValue;
+        const qty = lossDiff > 0 ? riskAmount / lossDiff : 0;
+        const profitAmount = qty * profitDiff;
+        const lossAmount = qty * lossDiff;
+        const qtyStr = qty >= 100 ? qty.toFixed(2) : qty >= 1 ? qty.toFixed(3) : qty.toFixed(4);
 
         const targetLabelY = isLong ? Math.max(8, targetTopY - 24) : targetTopY + targetHeight + 4;
         const stopLabelY = isLong ? stopTopY + stopHeight + 4 : Math.max(8, stopTopY - 24);
-        const targetLabelText = `Target: ${formatDrawPrice(targetPrice)} (+${profitPct.toFixed(2)}%)  ${profitTicks}`;
-        const stopLabelText = `Stop: ${formatDrawPrice(stopPrice)} (-${lossPct.toFixed(2)}%)  ${lossTicks}`;
-        const rrText = `Risk/Reward Ratio: ${rr}`;
-        const pillW = Math.max(width, 200);
+        const targetLabelText = compactMode
+          ? `Target: ${formatDrawPrice(targetPrice)} (+${profitPct.toFixed(2)}%)`
+          : `Target: ${formatDrawPrice(targetPrice)} (+${profitPct.toFixed(2)}%) ${profitTicks}, Amount: ${(accountSize + profitAmount).toFixed(2)}`;
+        const stopLabelText = compactMode
+          ? `Stop: ${formatDrawPrice(stopPrice)} (-${lossPct.toFixed(2)}%)`
+          : `Stop: ${formatDrawPrice(stopPrice)} (-${lossPct.toFixed(2)}%) ${lossTicks}, Amount: ${Math.max(0, accountSize - lossAmount).toFixed(2)}`;
+        const rrText = compactMode
+          ? `R/R: ${rr}`
+          : `Qty: ${qtyStr} · Risk/Reward Ratio: ${rr}`;
+        const pillW = Math.max(width, compactMode ? 200 : 280);
+        const showStats = alwaysShowStats || isSelected;
 
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {/* Target Area Hitbox & Border (fill rendered behind candles) */}
@@ -2423,7 +2476,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke={targetColor}
               strokeWidth={1}
-              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
+              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
@@ -2436,7 +2489,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="transparent"
               stroke={stopColor}
               strokeWidth={1}
-              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
+              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
@@ -2446,81 +2499,87 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               y1={entryY}
               x2={rightX}
               y2={entryY}
-              stroke="#787b86"
-              strokeWidth={1}
+              stroke={lineColor}
+              strokeWidth={1.2}
               strokeDasharray="4 4"
               pointerEvents="none"
             />
 
             {/* Target Label Pill (outer edge, TradingView style) */}
-            <g transform={`translate(${centerX}, ${targetLabelY})`} pointerEvents="none">
-              <rect
-                x={-pillW / 2}
-                y={0}
-                width={pillW}
-                height={20}
-                rx={3}
-                fill={targetColor}
-                fillOpacity={0.92}
-              />
-              <text
-                x={0}
-                y={13.5}
-                fill="#ffffff"
-                fontSize={10.5}
-                fontWeight={600}
-                textAnchor="middle"
-              >
-                {targetLabelText}
-              </text>
-            </g>
+            {showStats && showPriceLabels && (
+              <g transform={`translate(${centerX}, ${targetLabelY})`} pointerEvents="none">
+                <rect
+                  x={-pillW / 2}
+                  y={0}
+                  width={pillW}
+                  height={20}
+                  rx={3}
+                  fill={targetColor}
+                  fillOpacity={0.92}
+                />
+                <text
+                  x={0}
+                  y={13.5}
+                  fill={textColor}
+                  fontSize={fontSize}
+                  fontWeight={600}
+                  textAnchor="middle"
+                >
+                  {targetLabelText}
+                </text>
+              </g>
+            )}
 
             {/* Stop Loss Label Pill (outer edge, TradingView style) */}
-            <g transform={`translate(${centerX}, ${stopLabelY})`} pointerEvents="none">
-              <rect
-                x={-pillW / 2}
-                y={0}
-                width={pillW}
-                height={20}
-                rx={3}
-                fill={stopColor}
-                fillOpacity={0.92}
-              />
-              <text
-                x={0}
-                y={13.5}
-                fill="#ffffff"
-                fontSize={10.5}
-                fontWeight={600}
-                textAnchor="middle"
-              >
-                {stopLabelText}
-              </text>
-            </g>
+            {showStats && showPriceLabels && (
+              <g transform={`translate(${centerX}, ${stopLabelY})`} pointerEvents="none">
+                <rect
+                  x={-pillW / 2}
+                  y={0}
+                  width={pillW}
+                  height={20}
+                  rx={3}
+                  fill={stopColor}
+                  fillOpacity={0.92}
+                />
+                <text
+                  x={0}
+                  y={13.5}
+                  fill={textColor}
+                  fontSize={fontSize}
+                  fontWeight={600}
+                  textAnchor="middle"
+                >
+                  {stopLabelText}
+                </text>
+              </g>
+            )}
 
             {/* Entry / Risk-Reward Pill */}
-            <g transform={`translate(${centerX}, ${entryY - 10})`} pointerEvents="none">
-              <rect
-                x={-84}
-                y={0}
-                width={168}
-                height={20}
-                rx={3}
-                fill="#2a2e39"
-                stroke="rgba(255, 255, 255, 0.16)"
-                strokeWidth={1}
-              />
-              <text
-                x={0}
-                y={13.5}
-                fill="#ffffff"
-                fontSize={10.5}
-                fontWeight={600}
-                textAnchor="middle"
-              >
-                {rrText}
-              </text>
-            </g>
+            {showStats && (
+              <g transform={`translate(${centerX}, ${entryY - 10})`} pointerEvents="none">
+                <rect
+                  x={-110}
+                  y={0}
+                  width={220}
+                  height={20}
+                  rx={3}
+                  fill="#2a2e39"
+                  stroke="rgba(255, 255, 255, 0.16)"
+                  strokeWidth={1}
+                />
+                <text
+                  x={0}
+                  y={13.5}
+                  fill={textColor}
+                  fontSize={fontSize}
+                  fontWeight={600}
+                  textAnchor="middle"
+                >
+                  {rrText}
+                </text>
+              </g>
+            )}
 
             {/* Handles when Selected */}
             {isSelected && (
@@ -2529,44 +2588,44 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 <circle
                   cx={centerX}
                   cy={targetY}
-                  r={5}
+                  r={6}
                   fill="#ffffff"
                   stroke={targetColor}
                   strokeWidth={2}
-                  style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
+                  style={{ cursor: 'ns-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_target')}
                 />
                 {/* Stop Loss Handle */}
                 <circle
                   cx={centerX}
                   cy={stopY}
-                  r={5}
+                  r={6}
                   fill="#ffffff"
                   stroke={stopColor}
                   strokeWidth={2}
-                  style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
+                  style={{ cursor: 'ns-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_stop')}
                 />
                 {/* Right Edge (Width) Handle */}
                 <circle
                   cx={rightX}
                   cy={entryY}
-                  r={5}
+                  r={6}
                   fill="#ffffff"
                   stroke="#2962ff"
                   strokeWidth={2}
-                  style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
+                  style={{ cursor: 'ew-resize', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'pos_width')}
                 />
                 {/* Left Edge (Entry/Move) Handle */}
                 <circle
                   cx={leftX}
                   cy={entryY}
-                  r={5}
+                  r={6}
                   fill="#ffffff"
                   stroke="#2962ff"
                   strokeWidth={2}
-                  style={{ cursor: 'move', pointerEvents: 'all' }}
+                  style={{ cursor: 'move', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'move_body')}
                 />
               </>
@@ -3636,10 +3695,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const targetHeight = Math.max(1, Math.abs(entryY - targetPt.y));
         const stopTopY = Math.min(entryY, stopPt.y);
         const stopHeight = Math.max(1, Math.abs(entryY - stopPt.y));
+        const ed = (d.extraData || {}) as Record<string, any>;
+        const tColor = ed.targetColor || '#089981';
+        const sColor = ed.stopColor || '#f23645';
+        const tOpacity = typeof ed.targetOpacity === 'number' ? ed.targetOpacity : bgOpacity;
+        const sOpacity = typeof ed.stopOpacity === 'number' ? ed.stopOpacity : bgOpacity;
         return (
           <g key={`fill-${d.id}`}>
-            <rect x={leftX} y={targetTopY} width={width} height={targetHeight} fill="#089981" fillOpacity={bgOpacity} />
-            <rect x={leftX} y={stopTopY} width={width} height={stopHeight} fill="#f23645" fillOpacity={bgOpacity} />
+            <rect x={leftX} y={targetTopY} width={width} height={targetHeight} fill={tColor} fillOpacity={tOpacity} />
+            <rect x={leftX} y={stopTopY} width={width} height={stopHeight} fill={sColor} fillOpacity={sOpacity} />
           </g>
         );
       }

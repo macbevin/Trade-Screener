@@ -30,12 +30,13 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
   onCloneDrawing,
 }) => {
   const isFrvp = drawing?.tool === 'fixed_range_volume_profile';
-  const [activeTab, setActiveTab] = useState<'inputs' | 'style' | 'coordinates'>(isFrvp ? 'inputs' : 'style');
+  const isPosition = drawing?.tool === 'long_position' || drawing?.tool === 'short_position';
+  const [activeTab, setActiveTab] = useState<'inputs' | 'style' | 'coordinates'>(isFrvp || isPosition ? 'inputs' : 'style');
   const [draft, setDraft] = useState<DrawingElement | null>(drawing);
 
   useEffect(() => {
     setDraft(drawing);
-    if (drawing?.tool === 'fixed_range_volume_profile') {
+    if (drawing?.tool === 'fixed_range_volume_profile' || drawing?.tool === 'long_position' || drawing?.tool === 'short_position') {
       setActiveTab((prev) => (prev === 'style' || prev === 'coordinates' || prev === 'inputs' ? prev : 'inputs'));
     } else {
       setActiveTab((prev) => (prev === 'inputs' ? 'style' : prev));
@@ -51,6 +52,20 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
       extraData: { ...frvpOpts, ...patch },
     });
   };
+
+  const posEd = (draft.extraData || {}) as Record<string, any>;
+  const updatePosExtra = (patch: Record<string, any>) => {
+    setDraft({
+      ...draft,
+      extraData: { ...(draft.extraData || {}), ...patch },
+    });
+  };
+  const posEntryPrice = draft.points[0]?.price ?? 0;
+  const posTargetPrice = draft.points[1]?.price ?? (draft.tool === 'long_position' ? posEntryPrice * 1.03 : posEntryPrice * 0.97);
+  const posStopPrice = draft.points[2]?.price ?? (draft.tool === 'long_position' ? posEntryPrice * 0.985 : posEntryPrice * 1.015);
+  const posTickMult = Math.abs(posEntryPrice) < 0.01 ? 100000 : Math.abs(posEntryPrice) < 1 ? 10000 : Math.abs(posEntryPrice) < 100 ? 1000 : 100;
+  const posProfitTicks = Math.abs(Math.round((posTargetPrice - posEntryPrice) * posTickMult));
+  const posStopTicks = Math.abs(Math.round((posEntryPrice - posStopPrice) * posTickMult));
 
   const handleApply = () => {
     if (draft) {
@@ -123,7 +138,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
 
         {/* Tabs */}
         <div style={{ display: 'flex', borderBottom: '1px solid var(--tv-border)', padding: '0 16px' }}>
-          {draft.tool === 'fixed_range_volume_profile' && (
+          {(draft.tool === 'fixed_range_volume_profile' || isPosition) && (
             <button
               className={`tv-settings-tab-btn ${activeTab === 'inputs' ? 'active' : ''}`}
               style={{ padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 6 }}
@@ -153,6 +168,269 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
 
         {/* Tab Content */}
         <div style={{ padding: '16px 20px', flex: 1, overflowY: 'auto' }}>
+          {/* LONG / SHORT POSITION - INPUTS TAB (100% TradingView Parity) */}
+          {isPosition && activeTab === 'inputs' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Account size</span>
+                <input
+                  type="number"
+                  step="any"
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={typeof posEd.accountSize === 'number' ? posEd.accountSize : 1000}
+                  onChange={(e) => updatePosExtra({ accountSize: Math.max(0, parseFloat(e.target.value) || 0) })}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Lot size</span>
+                <input
+                  type="number"
+                  step="any"
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={typeof posEd.lotSize === 'number' ? posEd.lotSize : 1}
+                  onChange={(e) => updatePosExtra({ lotSize: Math.max(0.0001, parseFloat(e.target.value) || 1) })}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>Risk</span>
+                <div style={{ display: 'flex', gap: 6, width: 170 }}>
+                  <input
+                    type="number"
+                    step="any"
+                    className="tv-input"
+                    style={{ flex: 1, height: 28, fontSize: 12 }}
+                    value={typeof posEd.riskValue === 'number' ? posEd.riskValue : 25}
+                    onChange={(e) => updatePosExtra({ riskValue: Math.max(0, parseFloat(e.target.value) || 0) })}
+                  />
+                  <select
+                    className="tv-input"
+                    style={{ width: 64, height: 28, fontSize: 11.5 }}
+                    value={posEd.riskType === 'percent' ? 'percent' : 'currency'}
+                    onChange={(e) => updatePosExtra({ riskType: e.target.value as 'percent' | 'currency' })}
+                  >
+                    <option value="currency">$</option>
+                    <option value="percent">%</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ height: 1, backgroundColor: 'var(--tv-border)', margin: '2px 0' }} />
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Entry price</span>
+                <input
+                  type="number"
+                  step="any"
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={posEntryPrice}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (!isNaN(val)) {
+                      const pts = [...draft.points];
+                      pts[0] = { ...pts[0], price: val };
+                      setDraft({ ...draft, points: pts });
+                    }
+                  }}
+                />
+              </div>
+
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#089981', marginTop: 2 }}>PROFIT LEVEL</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Ticks</span>
+                <input
+                  type="number"
+                  step={1}
+                  min={1}
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={posProfitTicks}
+                  onChange={(e) => {
+                    const ticks = Math.max(1, parseInt(e.target.value, 10) || 1);
+                    const delta = ticks / posTickMult;
+                    const nextTarget = draft.tool === 'long_position' ? posEntryPrice + delta : Math.max(0, posEntryPrice - delta);
+                    const pts = [...draft.points];
+                    if (pts[1]) pts[1] = { ...pts[1], price: nextTarget };
+                    setDraft({ ...draft, points: pts });
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Price</span>
+                <input
+                  type="number"
+                  step="any"
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={posTargetPrice}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (!isNaN(val)) {
+                      const pts = [...draft.points];
+                      if (pts[1]) pts[1] = { ...pts[1], price: val };
+                      setDraft({ ...draft, points: pts });
+                    }
+                  }}
+                />
+              </div>
+
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#f23645', marginTop: 2 }}>STOP LEVEL</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Ticks</span>
+                <input
+                  type="number"
+                  step={1}
+                  min={1}
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={posStopTicks}
+                  onChange={(e) => {
+                    const ticks = Math.max(1, parseInt(e.target.value, 10) || 1);
+                    const delta = ticks / posTickMult;
+                    const nextStop = draft.tool === 'long_position' ? Math.max(0, posEntryPrice - delta) : posEntryPrice + delta;
+                    const pts = [...draft.points];
+                    if (pts[2]) pts[2] = { ...pts[2], price: nextStop };
+                    setDraft({ ...draft, points: pts });
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Price</span>
+                <input
+                  type="number"
+                  step="any"
+                  className="tv-input"
+                  style={{ width: 170, height: 28, fontSize: 12 }}
+                  value={posStopPrice}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (!isNaN(val)) {
+                      const pts = [...draft.points];
+                      if (pts[2]) pts[2] = { ...pts[2], price: val };
+                      else if (pts[1]) pts[2] = { ...pts[1], price: val };
+                      setDraft({ ...draft, points: pts });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* LONG / SHORT POSITION - STYLE TAB (100% TradingView Parity) */}
+          {isPosition && activeTab === 'style' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Line color</span>
+                <input
+                  type="color"
+                  value={posEd.lineColor || '#787b86'}
+                  onChange={(e) => updatePosExtra({ lineColor: e.target.value })}
+                  style={{ width: 32, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Stop color</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="color"
+                    value={posEd.stopColor || '#f23645'}
+                    onChange={(e) => updatePosExtra({ stopColor: e.target.value })}
+                    style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="tv-input"
+                    style={{ width: 54, height: 26, fontSize: 11.5 }}
+                    value={Math.round((typeof posEd.stopOpacity === 'number' ? posEd.stopOpacity : 0.2) * 100)}
+                    onChange={(e) => updatePosExtra({ stopOpacity: Math.max(0, Math.min(1, (parseInt(e.target.value, 10) || 20) / 100)) })}
+                    title="Stop Opacity %"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Target color</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="color"
+                    value={posEd.targetColor || '#089981'}
+                    onChange={(e) => updatePosExtra({ targetColor: e.target.value })}
+                    style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    className="tv-input"
+                    style={{ width: 54, height: 26, fontSize: 11.5 }}
+                    value={Math.round((typeof posEd.targetOpacity === 'number' ? posEd.targetOpacity : 0.2) * 100)}
+                    onChange={(e) => updatePosExtra({ targetOpacity: Math.max(0, Math.min(1, (parseInt(e.target.value, 10) || 20) / 100)) })}
+                    title="Target Opacity %"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Text color &amp; size</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <input
+                    type="color"
+                    value={posEd.textColor || '#ffffff'}
+                    onChange={(e) => updatePosExtra({ textColor: e.target.value })}
+                    style={{ width: 28, height: 24, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                  />
+                  <select
+                    className="tv-input"
+                    style={{ width: 62, height: 26, fontSize: 11.5 }}
+                    value={typeof posEd.fontSize === 'number' ? posEd.fontSize : 10.5}
+                    onChange={(e) => updatePosExtra({ fontSize: parseFloat(e.target.value) })}
+                  >
+                    <option value={9.5}>9.5</option>
+                    <option value={10.5}>10.5</option>
+                    <option value={12}>12</option>
+                    <option value={14}>14</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ height: 1, backgroundColor: 'var(--tv-border)', margin: '2px 0' }} />
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={posEd.showPriceLabels !== false}
+                  onChange={(e) => updatePosExtra({ showPriceLabels: e.target.checked })}
+                />
+                <span>Show price labels</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={posEd.alwaysShowStats !== false}
+                  onChange={(e) => updatePosExtra({ alwaysShowStats: e.target.checked })}
+                />
+                <span>Always show stats</span>
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(posEd.compactMode)}
+                  onChange={(e) => updatePosExtra({ compactMode: e.target.checked })}
+                />
+                <span>Compact stats mode</span>
+              </label>
+            </div>
+          )}
+
           {/* FIXED RANGE VOLUME PROFILE - INPUTS TAB */}
           {draft.tool === 'fixed_range_volume_profile' && activeTab === 'inputs' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -536,7 +814,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
           )}
 
           {/* STANDARD DRAWINGS STYLE TAB */}
-          {draft.tool !== 'fixed_range_volume_profile' && activeTab === 'style' && (
+          {draft.tool !== 'fixed_range_volume_profile' && !isPosition && activeTab === 'style' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Color Palette */}
               <div>
