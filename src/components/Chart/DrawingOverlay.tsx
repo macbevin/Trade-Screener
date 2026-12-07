@@ -38,6 +38,60 @@ function calcDrawTicks(diff: number, refPrice: number): number {
 
 const toolPreferencesMemory: Record<string, any> = {};
 
+export interface FibLevelConfig {
+  id: string;
+  value: number;
+  color: string;
+  enabled: boolean;
+}
+
+export interface FibOptions {
+  showTrendLine: boolean;
+  trendLineColor: string;
+  extendLeft: boolean;
+  extendRight: boolean;
+  reverse: boolean;
+  showPrices: boolean;
+  showLevels: boolean;
+  levelsFormat: 'values' | 'percent';
+  labelsAlign: 'left' | 'center' | 'right';
+  showBackground: boolean;
+  backgroundOpacity: number;
+  levels: FibLevelConfig[];
+}
+
+export const DEFAULT_FIB_LEVELS: FibLevelConfig[] = [
+  { id: 'f0', value: 0, color: '#787b86', enabled: true },
+  { id: 'f236', value: 0.236, color: '#f23645', enabled: true },
+  { id: 'f382', value: 0.382, color: '#ff9800', enabled: true },
+  { id: 'f5', value: 0.5, color: '#089981', enabled: true },
+  { id: 'f618', value: 0.618, color: '#2962ff', enabled: true },
+  { id: 'f786', value: 0.786, color: '#ab47bc', enabled: true },
+  { id: 'f1', value: 1, color: '#787b86', enabled: true },
+  { id: 'f1618', value: 1.618, color: '#2962ff', enabled: false },
+  { id: 'f2618', value: 2.618, color: '#f23645', enabled: false },
+  { id: 'f3618', value: 3.618, color: '#9c27b0', enabled: false },
+  { id: 'f4236', value: 4.236, color: '#e91e63', enabled: false },
+];
+
+export function mergeFibOptions(extra?: Record<string, any>): FibOptions {
+  const e = extra || {};
+  return {
+    showTrendLine: e.showTrendLine !== false,
+    trendLineColor: e.trendLineColor || '#787b86',
+    extendLeft: Boolean(e.extendLeft),
+    extendRight: Boolean(e.extendRight),
+    reverse: Boolean(e.reverse),
+    showPrices: e.showPrices !== false,
+    showLevels: e.showLevels !== false,
+    levelsFormat: e.levelsFormat === 'percent' ? 'percent' : 'values',
+    labelsAlign: e.labelsAlign === 'center' ? 'center' : e.labelsAlign === 'right' ? 'right' : 'left',
+    showBackground: e.showBackground !== false,
+    backgroundOpacity: typeof e.backgroundOpacity === 'number' ? e.backgroundOpacity : 0.14,
+    levels: Array.isArray(e.levels) && e.levels.length > 0 ? e.levels : DEFAULT_FIB_LEVELS.map((l) => ({ ...l })),
+  };
+}
+
 export function getStoredToolPreferences(tool: DrawingTool): {
   color: string;
   lineWidth: number;
@@ -2292,76 +2346,128 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 4. Fibonacci Retracement
+      // 4. Fibonacci Retracement (100% TradingView Parity)
       case 'fibonacci': {
+        const fibOpts = mergeFibOptions(d.extraData);
+        const left = fibOpts.extendLeft ? 0 : Math.min(p1.x, p2.x);
+        const right = fibOpts.extendRight ? 3000 : Math.max(p1.x, p2.x, left + 200);
+
+        const pStartY = fibOpts.reverse ? p2.y : p1.y;
+        const pEndY = fibOpts.reverse ? p1.y : p2.y;
+        const pStartPrice = fibOpts.reverse ? d.points[1]?.price ?? 0 : d.points[0]?.price ?? 0;
+        const pEndPrice = fibOpts.reverse ? d.points[0]?.price ?? 0 : d.points[1]?.price ?? 0;
+        const deltaY = pStartY - pEndY;
+        const deltaPrice = pStartPrice - pEndPrice;
+
+        const enabledLevels = fibOpts.levels
+          .filter((l) => l.enabled)
+          .sort((a, b) => a.value - b.value);
+
         const topY = Math.min(p1.y, p2.y);
         const bottomY = Math.max(p1.y, p2.y);
-        const height = bottomY - topY;
-        const left = Math.min(p1.x, p2.x);
-        const right = Math.max(p1.x, p2.x, left + 200);
-
-        const FIB_LEVELS = [
-          { level: 0.0, label: '0.0 (0%)', color: '#787b86' },
-          { level: 0.236, label: '0.236 (23.6%)', color: '#f23645' },
-          { level: 0.382, label: '0.382 (38.2%)', color: '#ff9800' },
-          { level: 0.5, label: '0.5 (50.0%)', color: '#089981' },
-          { level: 0.618, label: '0.618 (61.8%)', color: '#2962ff' },
-          { level: 0.786, label: '0.786 (78.6%)', color: '#ab47bc' },
-          { level: 1.0, label: '1.0 (100%)', color: '#787b86' },
-        ];
 
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
               <rect
-                x={left}
+                x={Math.min(p1.x, p2.x)}
                 y={topY}
-                width={right - left}
-                height={height}
+                width={Math.max(200, Math.abs(p2.x - p1.x))}
+                height={Math.max(10, bottomY - topY)}
                 fill="transparent"
-                style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
                 onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
-            {/* Shaded bands */}
-            <rect
-              x={left}
-              y={topY + height * 0.382}
-              width={right - left}
-              height={height * (0.618 - 0.382)}
-              fill="rgba(41, 98, 255, 0.12)"
-              pointerEvents="none"
-            />
+
+            {/* Shaded Background Bands between consecutive levels */}
+            {fibOpts.showBackground &&
+              enabledLevels.slice(0, -1).map((lvl, i) => {
+                const nextLvl = enabledLevels[i + 1];
+                const y1 = pEndY + deltaY * lvl.value;
+                const y2 = pEndY + deltaY * nextLvl.value;
+                return (
+                  <rect
+                    key={`band-${lvl.id}`}
+                    x={left}
+                    y={Math.min(y1, y2)}
+                    width={right - left}
+                    height={Math.max(1, Math.abs(y2 - y1))}
+                    fill={nextLvl.color}
+                    fillOpacity={fibOpts.backgroundOpacity}
+                    pointerEvents="none"
+                  />
+                );
+              })}
+
+            {/* Diagonal Trend Line */}
+            {fibOpts.showTrendLine && (
+              <line
+                x1={p1.x}
+                y1={p1.y}
+                x2={p2.x}
+                y2={p2.y}
+                stroke={fibOpts.trendLineColor}
+                strokeWidth={1}
+                strokeDasharray="4 4"
+                pointerEvents="none"
+              />
+            )}
+
             {/* Levels */}
-            {FIB_LEVELS.map((fib) => {
-              const y = topY + height * fib.level;
+            {enabledLevels.map((fib) => {
+              const y = pEndY + deltaY * fib.value;
+              const lvlPrice = pEndPrice + deltaPrice * fib.value;
+              const lvlStr =
+                fibOpts.levelsFormat === 'percent'
+                  ? `${(fib.value * 100).toFixed(2)}%`
+                  : `${fib.value}`;
+              const textParts: string[] = [];
+              if (fibOpts.showLevels) textParts.push(lvlStr);
+              if (fibOpts.showPrices) textParts.push(`(${formatDrawPrice(lvlPrice)})`);
+              const labelText = textParts.join(' ');
+              const textX =
+                fibOpts.labelsAlign === 'center'
+                  ? (left + right) / 2
+                  : fibOpts.labelsAlign === 'right'
+                  ? Math.min(right - 6, Math.max(p1.x, p2.x, left + 200) - 6)
+                  : Math.max(left + 6, Math.min(p1.x, p2.x) + 6);
+              const anchor =
+                fibOpts.labelsAlign === 'center'
+                  ? 'middle'
+                  : fibOpts.labelsAlign === 'right'
+                  ? 'end'
+                  : 'start';
+
               return (
-                <g key={fib.level}>
+                <g key={fib.id}>
                   <line
                     x1={left}
                     y1={y}
                     x2={right}
                     y2={y}
                     stroke={fib.color}
-                    strokeWidth={1}
-                    strokeDasharray={fib.level === 0 || fib.level === 1 ? undefined : '3 3'}
+                    strokeWidth={d.lineWidth || 1}
+                    strokeDasharray={d.lineStyle === 'dashed' ? '6 4' : d.lineStyle === 'dotted' ? '2 3' : undefined}
                     pointerEvents="none"
                   />
-                  <text
-                    x={right - 6}
-                    y={y - 4}
-                    fill={fib.color}
-                    fontSize={10}
-                    fontWeight={600}
-                    textAnchor="end"
-                    pointerEvents="none"
-                  >
-                    {fib.label}
-                  </text>
+                  {labelText && (
+                    <text
+                      x={textX}
+                      y={y - 4}
+                      fill={fib.color}
+                      fontSize={10.5}
+                      fontWeight={600}
+                      textAnchor={anchor}
+                      pointerEvents="none"
+                    >
+                      {labelText}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -2370,21 +2476,21 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 <circle
                   cx={p1.x}
                   cy={p1.y}
-                  r={7}
-                  fill="#ffffff"
-                  stroke="var(--tv-accent)"
+                  r={6}
+                  fill="#131722"
+                  stroke="#2962ff"
                   strokeWidth={2}
-                  style={{ cursor: 'pointer', pointerEvents: 'all' }}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
                   cx={p2.x}
                   cy={p2.y}
-                  r={7}
-                  fill="#ffffff"
-                  stroke="var(--tv-accent)"
+                  r={6}
+                  fill="#131722"
+                  stroke="#2962ff"
                   strokeWidth={2}
-                  style={{ cursor: 'pointer', pointerEvents: 'all' }}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
                   onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>

@@ -8,7 +8,7 @@ import {
   VolumeProfileOptions,
 } from '../../types';
 import { mergeFrvpOptions } from '../../services/volumeProfile';
-import { saveToolPreferences } from './DrawingOverlay';
+import { saveToolPreferences, FibOptions, mergeFibOptions } from './DrawingOverlay';
 
 interface DrawingSettingsModalProps {
   isOpen: boolean;
@@ -31,6 +31,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
 }) => {
   const isFrvp = drawing?.tool === 'fixed_range_volume_profile';
   const isPosition = drawing?.tool === 'long_position' || drawing?.tool === 'short_position';
+  const isFib = drawing?.tool === 'fibonacci' || drawing?.tool === 'fib_extension';
   const [activeTab, setActiveTab] = useState<'inputs' | 'style' | 'coordinates'>(isFrvp || isPosition ? 'inputs' : 'style');
   const [draft, setDraft] = useState<DrawingElement | null>(drawing);
 
@@ -66,6 +67,14 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
   const posTickMult = Math.abs(posEntryPrice) < 0.01 ? 100000 : Math.abs(posEntryPrice) < 1 ? 10000 : Math.abs(posEntryPrice) < 100 ? 1000 : 100;
   const posProfitTicks = Math.abs(Math.round((posTargetPrice - posEntryPrice) * posTickMult));
   const posStopTicks = Math.abs(Math.round((posEntryPrice - posStopPrice) * posTickMult));
+
+  const fibOpts: FibOptions = mergeFibOptions(draft.extraData);
+  const updateFib = (patch: Partial<FibOptions>) => {
+    setDraft({
+      ...draft,
+      extraData: { ...fibOpts, ...patch },
+    });
+  };
 
   const handleApply = () => {
     if (draft) {
@@ -814,8 +823,198 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
             </div>
           )}
 
+          {/* FIBONACCI RETRACEMENT / EXTENSION - STYLE TAB (100% TradingView Parity) */}
+          {isFib && activeTab === 'style' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
+              {/* Trend Line */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={fibOpts.showTrendLine}
+                    onChange={(e) => updateFib({ showTrendLine: e.target.checked })}
+                  />
+                  <span>Trend line</span>
+                </label>
+                <input
+                  type="color"
+                  value={fibOpts.trendLineColor}
+                  onChange={(e) => updateFib({ trendLineColor: e.target.value })}
+                  style={{ width: 28, height: 22, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                />
+              </div>
+
+              {/* Levels Line Width & Style */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>Levels line</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <select
+                    className="tv-input"
+                    style={{ width: 64, height: 26, fontSize: 11.5 }}
+                    value={draft.lineWidth}
+                    onChange={(e) => setDraft({ ...draft, lineWidth: parseInt(e.target.value, 10) })}
+                  >
+                    {[1, 2, 3, 4].map((w) => (
+                      <option key={w} value={w}>{w}px</option>
+                    ))}
+                  </select>
+                  <select
+                    className="tv-input"
+                    style={{ width: 84, height: 26, fontSize: 11.5 }}
+                    value={draft.lineStyle}
+                    onChange={(e) => setDraft({ ...draft, lineStyle: e.target.value as 'solid' | 'dashed' | 'dotted' })}
+                  >
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Extend Left & Right */}
+              <div style={{ display: 'flex', gap: 16 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={fibOpts.extendLeft}
+                    onChange={(e) => updateFib({ extendLeft: e.target.checked })}
+                  />
+                  <span>Extend lines left</span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={fibOpts.extendRight}
+                    onChange={(e) => updateFib({ extendRight: e.target.checked })}
+                  />
+                  <span>Extend lines right</span>
+                </label>
+              </div>
+
+              {/* Levels Grid (2 columns like TradingView) */}
+              <div style={{ borderTop: '1px solid var(--tv-border)', paddingTop: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tv-text-secondary)', marginBottom: 8 }}>
+                  LEVELS
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, maxHeight: 190, overflowY: 'auto' }}>
+                  {fibOpts.levels.map((lvl, idx) => (
+                    <div key={lvl.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={lvl.enabled}
+                        onChange={(e) => {
+                          const next = fibOpts.levels.map((l, i) => (i === idx ? { ...l, enabled: e.target.checked } : l));
+                          updateFib({ levels: next });
+                        }}
+                      />
+                      <input
+                        type="number"
+                        step="0.001"
+                        className="tv-input"
+                        style={{ width: 68, height: 24, fontSize: 11.5, padding: '0 6px' }}
+                        value={lvl.value}
+                        onChange={(e) => {
+                          const val = parseFloat(e.target.value);
+                          if (!isNaN(val)) {
+                            const next = fibOpts.levels.map((l, i) => (i === idx ? { ...l, value: val } : l));
+                            updateFib({ levels: next });
+                          }
+                        }}
+                      />
+                      <input
+                        type="color"
+                        value={lvl.color}
+                        onChange={(e) => {
+                          const next = fibOpts.levels.map((l, i) => (i === idx ? { ...l, color: e.target.value } : l));
+                          updateFib({ levels: next });
+                        }}
+                        style={{ width: 24, height: 22, border: 'none', background: 'transparent', cursor: 'pointer' }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Reverse, Background, Prices, Levels format, Alignment */}
+              <div style={{ borderTop: '1px solid var(--tv-border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={fibOpts.showBackground}
+                      onChange={(e) => updateFib({ showBackground: e.target.checked })}
+                    />
+                    <span>Background</span>
+                  </label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <input
+                      type="range"
+                      min={0}
+                      max={60}
+                      value={Math.round(fibOpts.backgroundOpacity * 100)}
+                      onChange={(e) => updateFib({ backgroundOpacity: (parseInt(e.target.value, 10) || 0) / 100 })}
+                      style={{ width: 90 }}
+                    />
+                    <span style={{ fontSize: 11, width: 32 }}>{Math.round(fibOpts.backgroundOpacity * 100)}%</span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 16 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={fibOpts.reverse}
+                      onChange={(e) => updateFib({ reverse: e.target.checked })}
+                    />
+                    <span>Reverse</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={fibOpts.showPrices}
+                      onChange={(e) => updateFib({ showPrices: e.target.checked })}
+                    />
+                    <span>Prices</span>
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={fibOpts.showLevels}
+                      onChange={(e) => updateFib({ showLevels: e.target.checked })}
+                    />
+                    <span>Levels</span>
+                  </label>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <select
+                      className="tv-input"
+                      style={{ width: 84, height: 26, fontSize: 11.5 }}
+                      value={fibOpts.levelsFormat}
+                      onChange={(e) => updateFib({ levelsFormat: e.target.value as 'values' | 'percent' })}
+                    >
+                      <option value="values">Values</option>
+                      <option value="percent">Percent</option>
+                    </select>
+                    <select
+                      className="tv-input"
+                      style={{ width: 78, height: 26, fontSize: 11.5 }}
+                      value={fibOpts.labelsAlign}
+                      onChange={(e) => updateFib({ labelsAlign: e.target.value as 'left' | 'center' | 'right' })}
+                    >
+                      <option value="left">Left</option>
+                      <option value="center">Center</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* STANDARD DRAWINGS STYLE TAB */}
-          {draft.tool !== 'fixed_range_volume_profile' && !isPosition && activeTab === 'style' && (
+          {draft.tool !== 'fixed_range_volume_profile' && !isPosition && !isFib && activeTab === 'style' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {/* Color Palette */}
               <div>
