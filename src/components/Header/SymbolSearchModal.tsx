@@ -194,7 +194,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
           <input
             type="text"
             placeholder="Symbol, ISIN, or exchange (e.g. BTCUSDT.P, NVDA, SPX, XAUUSD)..."
-            autoFocus
+            autoFocus={typeof window !== 'undefined' && window.innerWidth > 768}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -362,6 +362,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             maxHeight: 'none',
             overflowY: 'auto',
             backgroundColor: '#131722',
+            WebkitOverflowScrolling: 'touch',
+            transform: 'translateZ(0)',
           }}
         >
           {filteredSymbols.slice(0, visibleCount).map((item) => {

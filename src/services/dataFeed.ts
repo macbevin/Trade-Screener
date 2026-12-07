@@ -1508,7 +1508,7 @@ export function searchAllMarketSymbols(
       s.symbol.toUpperCase().includes(q) ||
       s.name.toLowerCase().includes(qLower) ||
       s.exchange.toUpperCase().includes(q) ||
-      (s.sector && s.sector.toLowerCase().includes(qLower));
+      (q.length >= 4 && s.sector && s.sector.toLowerCase().includes(qLower));
     return matchesCat && matchesExchange && matchesQ;
   });
 
@@ -1639,15 +1639,30 @@ export function searchAllMarketSymbols(
     ...dynamicSpots.slice(0, 150).map((d) => d.symObj),
   ];
 
-  // When searching, sort all relevant symbols with exact matches first, then highest last price
+  // When searching, prioritize exact matches, major quote currencies/market-cap, then highest last price
+  const EXOTIC_CRYPTO_QUOTES = /(BIDR|IDR|NGN|ARS|UAH|RUB|TRY|VND|RON|PLN|ZAR|MXN|BRL|THB|CZK|KZT|JPY)$/;
   combined.sort((a, b) => {
     const aSym = a.symbol.toUpperCase();
     const bSym = b.symbol.toUpperCase();
     const aExact = aSym === q || aSym === `${q}.P` ? 0 : 1;
     const bExact = bSym === q || bSym === `${q}.P` ? 0 : 1;
     if (aExact !== bExact) return aExact - bExact;
+
+    const aPrefix = aSym.startsWith(q) ? 0 : 1;
+    const bPrefix = bSym.startsWith(q) ? 0 : 1;
+    if (aPrefix !== bPrefix) return aPrefix - bPrefix;
+
+    const aExotic = (a.category === 'crypto' || a.category === 'perps') && EXOTIC_CRYPTO_QUOTES.test(aSym) ? 1 : 0;
+    const bExotic = (b.category === 'crypto' || b.category === 'perps') && EXOTIC_CRYPTO_QUOTES.test(bSym) ? 1 : 0;
+    if (aExotic !== bExotic) return aExotic - bExotic;
+
     const priceDiff = (b.price || 0) - (a.price || 0);
     if (priceDiff !== 0) return priceDiff;
+
+    const aEx = EXCHANGE_PRIORITY[a.exchange.toUpperCase()] ?? 50;
+    const bEx = EXCHANGE_PRIORITY[b.exchange.toUpperCase()] ?? 50;
+    if (aEx !== bEx) return aEx - bEx;
+
     return aSym.localeCompare(bSym);
   });
 

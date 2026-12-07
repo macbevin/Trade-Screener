@@ -2223,20 +2223,29 @@ body {
     flex-wrap: wrap;
   }
 
+  .tv-modal-backdrop {
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+  }
+
   .tv-modal,
   .tv-ind-modal,
   .tv-settings-modal {
-    width: 100vw !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
     min-width: 0 !important;
-    max-width: 100vw !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
     border-radius: 0 !important;
     overflow-x: hidden !important;
   }
 
   .tv-modal-list {
     overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    transform: translateZ(0);
   }
 
   .tv-ind-body {
