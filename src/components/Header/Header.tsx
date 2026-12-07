@@ -187,6 +187,8 @@ export const Header: React.FC<HeaderProps> = ({
       window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
       window.matchMedia?.('(display-mode: minimal-ui)').matches ||
       (window.navigator as any).standalone === true ||
+      window.locationbar?.visible === false ||
+      window.toolbar?.visible === false ||
       Boolean((window as any).Capacitor?.isNativePlatform?.())
     );
   });
