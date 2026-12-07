@@ -616,4 +616,200 @@ const COMPACT_TRADINGVIEW_DEFS: CompactSymbolDef[] = [
   { symbol: 'GBPJPY', name: 'British Pound / Japanese Yen', category: 'forex', exchange: 'OANDA', price: 190.94, change24h: -0.12, volume24h: 'FX', digits: 3, baseAsset: 'GBP', quoteAsset: 'JPY', sector: 'Cross Pairs' },
 ];
 
-export const EXTRA_TRADINGVIEW_SYMBOLS: MarketSymbol[] = COMPACT_TRADINGVIEW_DEFS.map(buildSymbol);
+// =========================================================================
+// PROGRAMMATIC GLOBAL MULTI-EXCHANGE EXPANSION (WORLDWIDE SOURCES)
+// =========================================================================
+const GLOBAL_CRYPTO_COINS: Array<[string, string, number, number, string]> = [
+  ['BTC', 'Bitcoin', 89420.5, 2.14, 'Layer 1'],
+  ['ETH', 'Ethereum', 3125.4, 1.85, 'Layer 1'],
+  ['SOL', 'Solana', 188.45, 3.42, 'Layer 1'],
+  ['BNB', 'BNB', 642.8, 1.12, 'Exchange Token'],
+  ['XRP', 'Ripple', 2.184, 1.65, 'Payments'],
+  ['DOGE', 'Dogecoin', 0.2845, 4.12, 'Meme'],
+  ['ADA', 'Cardano', 0.892, 2.35, 'Layer 1'],
+  ['AVAX', 'Avalanche', 38.65, 2.91, 'Layer 1'],
+  ['LINK', 'Chainlink', 19.42, 3.18, 'Oracle'],
+  ['DOT', 'Polkadot', 7.84, 1.74, 'Layer 0'],
+  ['SUI', 'Sui', 3.68, 5.24, 'Layer 1'],
+  ['TON', 'Toncoin', 5.94, 1.56, 'Layer 1'],
+  ['TRX', 'TRON', 0.246, 0.92, 'Layer 1'],
+  ['LTC', 'Litecoin', 106.4, 1.44, 'Payments'],
+  ['BCH', 'Bitcoin Cash', 485.2, 1.88, 'Payments'],
+  ['NEAR', 'NEAR Protocol', 6.12, 3.65, 'AI & Layer 1'],
+  ['APT', 'Aptos', 11.45, 2.48, 'Layer 1'],
+  ['ARB', 'Arbitrum', 0.942, 2.11, 'Layer 2'],
+  ['OP', 'Optimism', 2.14, 1.95, 'Layer 2'],
+  ['UNI', 'Uniswap', 13.85, 2.77, 'DeFi'],
+  ['AAVE', 'Aave', 286.4, 4.05, 'DeFi'],
+  ['TAO', 'Bittensor', 512.8, 4.82, 'AI'],
+  ['RENDER', 'Render', 8.15, 3.94, 'AI & GPU'],
+  ['FET', 'Artificial Superintelligence', 1.62, 3.22, 'AI'],
+  ['INJ', 'Injective', 26.4, 2.86, 'DeFi'],
+  ['SEI', 'Sei', 0.542, 3.15, 'Layer 1'],
+  ['TIA', 'Celestia', 6.84, 2.41, 'Modular'],
+  ['HYPE', 'Hyperliquid', 24.6, 6.45, 'Perp DEX'],
+  ['ONDO', 'Ondo Finance', 1.48, 3.72, 'RWA'],
+  ['PEPE', 'Pepe', 0.0000184, 5.18, 'Meme'],
+  ['WIF', 'dogwifhat', 2.46, 4.35, 'Meme'],
+];
+
+const GLOBAL_PERP_EXCHANGES: string[] = [
+  'BINANCE', 'BYBIT', 'OKX', 'MEXC', 'BITGET', 'BINGX', 'BITUNIX', 'BLOFIN', 'KCEX', 'PHEMEX', 'GATEIO', 'KUCOIN',
+];
+
+const GLOBAL_SPOT_EXCHANGES: string[] = [
+  'BINANCE', 'BYBIT', 'OKX', 'COINBASE', 'KRAKEN', 'BITSTAMP', 'MEXC', 'BITGET', 'BINGX', 'GATEIO', 'KUCOIN',
+];
+
+const WORLD_STOCKS: Array<[string, string, string, number, number, string]> = [
+  // United Kingdom (LSE)
+  ['AZN', 'AstraZeneca plc', 'LSE', 10840, 0.65, 'Healthcare'],
+  ['SHEL', 'Shell plc', 'LSE', 2560, -0.42, 'Energy'],
+  ['HSBA', 'HSBC Holdings plc', 'LSE', 748.5, 0.88, 'Financials'],
+  ['ULVR', 'Unilever plc', 'LSE', 4615, 0.34, 'Consumer Staples'],
+  ['BP', 'BP p.l.c.', 'LSE', 412.6, -0.55, 'Energy'],
+  ['RIO', 'Rio Tinto Group', 'LSE', 4980, 1.12, 'Materials'],
+  ['BARC', 'Barclays plc', 'LSE', 262.4, 1.24, 'Financials'],
+  // Germany (XETR)
+  ['SAP', 'SAP SE', 'XETR', 228.5, 1.42, 'Technology'],
+  ['SIE', 'Siemens AG', 'XETR', 186.4, 0.78, 'Industrials'],
+  ['ALV', 'Allianz SE', 'XETR', 294.8, 0.52, 'Financials'],
+  ['DTE', 'Deutsche Telekom AG', 'XETR', 29.45, 0.64, 'Telecom'],
+  ['BMW', 'Bayerische Motoren Werke AG', 'XETR', 78.2, -0.38, 'Automotive'],
+  ['ADS', 'Adidas AG', 'XETR', 234.6, 1.15, 'Consumer'],
+  // Europe (EURONEXT & SIX)
+  ['MC', 'LVMH Moet Hennessy', 'EURONEXT', 628.4, 0.94, 'Luxury'],
+  ['OR', "L'Oreal S.A.", 'EURONEXT', 342.8, 0.45, 'Consumer'],
+  ['TTE', 'TotalEnergies SE', 'EURONEXT', 56.9, -0.28, 'Energy'],
+  ['AIR', 'Airbus SE', 'EURONEXT', 148.2, 1.08, 'Aerospace'],
+  ['ASML', 'ASML Holding N.V.', 'EURONEXT', 668.5, 1.75, 'Semiconductors'],
+  ['NESN', 'Nestle S.A.', 'SIX', 78.4, 0.22, 'Consumer Staples'],
+  ['ROG', 'Roche Holding AG', 'SIX', 258.6, 0.58, 'Healthcare'],
+  ['NOVN', 'Novartis AG', 'SIX', 92.8, 0.41, 'Healthcare'],
+  // Japan (TSE)
+  ['7203', 'Toyota Motor Corp.', 'TSE', 2745, 0.85, 'Automotive'],
+  ['6758', 'Sony Group Corp.', 'TSE', 3180, 1.42, 'Technology'],
+  ['9984', 'SoftBank Group Corp.', 'TSE', 9140, 2.15, 'Technology'],
+  ['8035', 'Tokyo Electron Ltd.', 'TSE', 24650, 1.88, 'Semiconductors'],
+  ['6861', 'Keyence Corp.', 'TSE', 65400, 0.96, 'Industrials'],
+  // Hong Kong (HKEX), Korea (KRX), Taiwan (TWSE)
+  ['0700', 'Tencent Holdings Ltd.', 'HKEX', 412.6, 1.34, 'Technology'],
+  ['9988', 'Alibaba Group Holding', 'HKEX', 86.4, 1.68, 'Consumer Tech'],
+  ['3690', 'Meituan', 'HKEX', 168.2, 2.05, 'Consumer Tech'],
+  ['005930', 'Samsung Electronics', 'KRX', 56400, 0.72, 'Semiconductors'],
+  ['000660', 'SK Hynix Inc.', 'KRX', 174500, 2.34, 'Semiconductors'],
+  ['2330', 'Taiwan Semiconductor (TSMC)', 'TWSE', 1045, 1.92, 'Semiconductors'],
+  // Australia (ASX), Singapore (SGX), Canada (TSX), Brazil (BMFBOVESPA), Saudi (TADAWUL)
+  ['BHP', 'BHP Group Ltd.', 'ASX', 40.85, 0.64, 'Materials'],
+  ['CBA', 'Commonwealth Bank of Australia', 'ASX', 154.2, 0.48, 'Financials'],
+  ['CSL', 'CSL Limited', 'ASX', 284.6, 0.55, 'Healthcare'],
+  ['D05', 'DBS Group Holdings', 'SGX', 43.25, 0.74, 'Financials'],
+  ['RY', 'Royal Bank of Canada', 'TSX', 174.8, 0.52, 'Financials'],
+  ['SHOP', 'Shopify Inc.', 'TSX', 156.4, 2.18, 'Technology'],
+  ['PETR4', 'Petrobras', 'BMFBOVESPA', 38.45, 0.92, 'Energy'],
+  ['VALE3', 'Vale S.A.', 'BMFBOVESPA', 58.6, 0.68, 'Materials'],
+  ['2222', 'Saudi Aramco', 'TADAWUL', 28.15, 0.35, 'Energy'],
+];
+
+const WORLD_INDICES_EXTRA: Array<[string, string, string, number, number, string]> = [
+  ['UKX', 'FTSE 100 Index', 'TVC', 8312.5, 0.42, 'Europe Equity Index'],
+  ['DAX', 'DAX Performance Index', 'XETR', 20185.4, 0.84, 'Europe Equity Index'],
+  ['CAC', 'CAC 40 Index', 'EURONEXT', 7428.6, 0.56, 'Europe Equity Index'],
+  ['SX5E', 'Euro Stoxx 50 Index', 'TVC', 4968.2, 0.68, 'Europe Equity Index'],
+  ['SMI', 'Swiss Market Index', 'SIX', 11842.0, 0.35, 'Europe Equity Index'],
+  ['NI225', 'Nikkei 225 Index', 'TVC', 39240.5, 1.12, 'Asia Equity Index'],
+  ['HSI', 'Hang Seng Index', 'HKEX', 19865.2, 1.38, 'Asia Equity Index'],
+  ['KOSPI', 'KOSPI Composite Index', 'KRX', 2485.6, 0.74, 'Asia Equity Index'],
+  ['ASX200', 'S&P/ASX 200 Index', 'ASX', 8420.8, 0.52, 'Asia-Pacific Index'],
+  ['STI', 'Straits Times Index', 'SGX', 3795.4, 0.41, 'Asia Equity Index'],
+  ['TSX', 'S&P/TSX Composite Index', 'TSX', 25480.2, 0.62, 'North America Index'],
+  ['IBOV', 'Bovespa Index', 'BMFBOVESPA', 127450.0, 0.88, 'LatAm Equity Index'],
+];
+
+const WORLD_FOREX_BROKERS: string[] = ['OANDA', 'FXCM', 'FOREXCOM', 'PEPPERSTONE', 'SAXO'];
+const WORLD_FOREX_PAIRS: Array<[string, string, number, number, number, string]> = [
+  ['EURUSD', 'Euro / U.S. Dollar', 1.0568, 0.24, 5, 'Major Pairs'],
+  ['GBPUSD', 'British Pound / U.S. Dollar', 1.2742, 0.19, 5, 'Major Pairs'],
+  ['USDJPY', 'U.S. Dollar / Japanese Yen', 149.85, -0.35, 3, 'Major Pairs'],
+  ['AUDUSD', 'Australian Dollar / U.S. Dollar', 0.6425, 0.31, 5, 'Major Pairs'],
+  ['USDCAD', 'U.S. Dollar / Canadian Dollar', 1.4125, -0.18, 5, 'Major Pairs'],
+  ['USDCHF', 'U.S. Dollar / Swiss Franc', 0.8812, -0.14, 5, 'Major Pairs'],
+  ['NZDUSD', 'New Zealand Dollar / U.S. Dollar', 0.5884, 0.22, 5, 'Major Pairs'],
+  ['EURJPY', 'Euro / Japanese Yen', 158.36, -0.12, 3, 'Cross Pairs'],
+  ['GBPJPY', 'British Pound / Japanese Yen', 190.94, -0.15, 3, 'Cross Pairs'],
+  ['EURGBP', 'Euro / British Pound', 0.8294, 0.08, 5, 'Cross Pairs'],
+  ['XAUUSD', 'Gold Spot / U.S. Dollar', 2665.4, 0.78, 2, 'Precious Metals'],
+  ['XAGUSD', 'Silver Spot / U.S. Dollar', 31.42, 1.15, 3, 'Precious Metals'],
+];
+
+const GENERATED_WORLD_DEFS: CompactSymbolDef[] = [
+  ...GLOBAL_CRYPTO_COINS.flatMap(([base, name, price, chg, sector]) =>
+    GLOBAL_PERP_EXCHANGES.map((ex): CompactSymbolDef => ({
+      symbol: `${base}USDT.P`,
+      name: `${name} / TetherUS Perpetual`,
+      category: 'perps',
+      altCategories: ['crypto'],
+      exchange: ex,
+      price,
+      change24h: chg,
+      baseAsset: base,
+      quoteAsset: 'USDT',
+      sector: `${sector} Perpetuals`,
+    }))
+  ),
+  ...GLOBAL_CRYPTO_COINS.flatMap(([base, name, price, chg, sector]) =>
+    GLOBAL_SPOT_EXCHANGES.map((ex): CompactSymbolDef => ({
+      symbol: ex === 'COINBASE' || ex === 'KRAKEN' || ex === 'BITSTAMP' ? `${base}USD` : `${base}USDT`,
+      name: `${name} / ${ex === 'COINBASE' || ex === 'KRAKEN' || ex === 'BITSTAMP' ? 'US Dollar' : 'TetherUS'}`,
+      category: 'crypto',
+      exchange: ex,
+      price,
+      change24h: chg,
+      baseAsset: base,
+      quoteAsset: ex === 'COINBASE' || ex === 'KRAKEN' || ex === 'BITSTAMP' ? 'USD' : 'USDT',
+      sector: `${sector} Spot`,
+    }))
+  ),
+  ...WORLD_STOCKS.map(([sym, name, ex, price, chg, sector]): CompactSymbolDef => ({
+    symbol: sym,
+    name,
+    category: 'stocks',
+    exchange: ex,
+    price,
+    change24h: chg,
+    baseAsset: sym,
+    quoteAsset: ex === 'LSE' ? 'GBX' : ex === 'TSE' ? 'JPY' : ex === 'HKEX' ? 'HKD' : ex === 'KRX' ? 'KRW' : ex === 'TWSE' ? 'TWD' : ex === 'XETR' || ex === 'EURONEXT' ? 'EUR' : ex === 'SIX' ? 'CHF' : ex === 'ASX' ? 'AUD' : ex === 'TSX' ? 'CAD' : 'USD',
+    sector,
+  })),
+  ...WORLD_INDICES_EXTRA.map(([sym, name, ex, price, chg, sector]): CompactSymbolDef => ({
+    symbol: sym,
+    name,
+    category: 'indices',
+    exchange: ex,
+    price,
+    change24h: chg,
+    baseAsset: sym,
+    quoteAsset: 'IDX',
+    sector,
+  })),
+  ...WORLD_FOREX_PAIRS.flatMap(([sym, name, price, chg, digits, sector]) =>
+    WORLD_FOREX_BROKERS.map((ex): CompactSymbolDef => ({
+      symbol: sym,
+      name,
+      category: 'forex',
+      altCategories: sym.startsWith('XAU') || sym.startsWith('XAG') ? ['futures'] : undefined,
+      exchange: ex,
+      price,
+      change24h: chg,
+      digits,
+      baseAsset: sym.slice(0, 3),
+      quoteAsset: sym.slice(3, 6),
+      sector,
+    }))
+  ),
+];
+
+export const EXTRA_TRADINGVIEW_SYMBOLS: MarketSymbol[] = [
+  ...COMPACT_TRADINGVIEW_DEFS,
+  ...GENERATED_WORLD_DEFS,
+].map(buildSymbol);

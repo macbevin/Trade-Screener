@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, X, TrendingUp, DollarSign, Globe, BarChart2, Coins, Landmark, Fuel, Zap, Plus, Check } from 'lucide-react';
+import { Search, X, Plus, Check } from 'lucide-react';
 import { MarketCategory, MarketSymbol } from '../../types';
 import {
   searchAllMarketSymbols,
@@ -18,6 +18,45 @@ interface SymbolSearchModalProps {
   currentSymbol: MarketSymbol;
 }
 
+const CATEGORY_TABS: Array<{ id: MarketCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'crypto', label: 'Crypto' },
+  { id: 'perps', label: 'Perps (.P)' },
+  { id: 'stocks', label: 'Stocks' },
+  { id: 'forex', label: 'Forex' },
+  { id: 'indices', label: 'Indices' },
+  { id: 'futures', label: 'Futures' },
+  { id: 'bonds', label: 'Bonds' },
+  { id: 'economy', label: 'Economy' },
+];
+
+function getTypeBadge(item: MarketSymbol): string {
+  if (item.category === 'perps' || item.symbol.endsWith('.P')) return 'SWAP CRYPTO';
+  if (item.category === 'crypto') return 'SPOT CRYPTO';
+  if (item.category === 'stocks') return 'STOCK';
+  if (item.category === 'forex') return 'FOREX';
+  if (item.category === 'indices') return 'INDEX';
+  if (item.category === 'futures') return 'FUTURES';
+  if (item.category === 'bonds') return 'BOND';
+  if (item.category === 'economy') return 'ECONOMY';
+  return String(item.category).toUpperCase();
+}
+
+function renderHighlightedSymbol(symbolText: string, query: string): React.ReactNode {
+  const q = query.trim().toUpperCase();
+  if (!q) return symbolText;
+  const upper = symbolText.toUpperCase();
+  const idx = upper.indexOf(q);
+  if (idx === -1) return symbolText;
+  return (
+    <>
+      {symbolText.slice(0, idx)}
+      <span style={{ color: '#2962ff' }}>{symbolText.slice(idx, idx + q.length)}</span>
+      {symbolText.slice(idx + q.length)}
+    </>
+  );
+}
+
 export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   isOpen,
   onClose,
@@ -28,13 +67,13 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   const [activeTab, setActiveTab] = useState<MarketCategory>('all');
   const [selectedExchange, setSelectedExchange] = useState<string>('ALL');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
-  const [watchlistSet, setWatchlistSet] = useState<Set<string>>(() => new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase())));
+  const [watchlistSet, setWatchlistSet] = useState<Set<string>>(
+    () => new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase()))
+  );
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const handleSymbolsUpdated = () => {
-      setTick((t) => t + 1);
-    };
+    const handleSymbolsUpdated = () => setTick((t) => t + 1);
     const handleWatchlistUpdated = () => {
       setWatchlistSet(new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase())));
     };
@@ -62,15 +101,19 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   if (!isOpen) return null;
 
   const rawFiltered = searchAllMarketSymbols(search, activeTab);
-  const availableExchanges = Array.from(new Set(rawFiltered.map((s) => s.exchange.toUpperCase()))).sort();
+  const availableExchanges = Array.from(
+    new Set(rawFiltered.map((s) => s.exchange.toUpperCase()))
+  ).sort();
   const availableSectors = Array.from(
     new Set(rawFiltered.map((s) => s.sector).filter((s): s is string => Boolean(s)))
   ).sort();
+
   const filteredSymbols = rawFiltered.filter((s) => {
     if (selectedExchange !== 'ALL' && s.exchange.toUpperCase() !== selectedExchange) return false;
     if (selectedSector !== 'ALL' && (s.sector || '') !== selectedSector) return false;
     return true;
   });
+
   const { symQuery } = parseTradingViewQuery(search);
   const cleanedSym = symQuery.trim().toUpperCase();
   const hasExactMatch =
@@ -91,175 +134,246 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
     }
   };
 
+  const activeTabLabel = CATEGORY_TABS.find((t) => t.id === activeTab)?.label || 'All';
+
   return (
     <div className="tv-modal-backdrop" onClick={onClose}>
       <div
         className="tv-modal"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 680,
-          maxWidth: '100vw',
-          maxHeight: '90dvh',
+          width: 780,
+          maxWidth: '94vw',
+          height: '78vh',
+          maxHeight: 680,
           display: 'flex',
           flexDirection: 'column',
+          backgroundColor: '#131722',
+          border: '1px solid #2a2e39',
+          borderRadius: 12,
         }}
       >
-        <div className="tv-modal-header" style={{ flexShrink: 0 }}>
-          <div className="tv-modal-title">Symbol Search</div>
-          <button className="tv-btn tv-btn-icon" onClick={onClose}>
+        {/* Header */}
+        <div
+          className="tv-modal-header"
+          style={{
+            flexShrink: 0,
+            padding: '12px 18px',
+            borderBottom: '1px solid #2a2e39',
+          }}
+        >
+          <div className="tv-modal-title" style={{ fontSize: 16, fontWeight: 600 }}>
+            Symbol Search
+          </div>
+          <button
+            className="tv-btn tv-btn-icon"
+            onClick={onClose}
+            aria-label="Close Symbol Search"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <div className="tv-modal-search" style={{ flexShrink: 0 }}>
-          <div style={{ position: 'relative' }}>
-            <Search
-              size={16}
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: 10,
-                color: 'var(--tv-text-secondary)',
-              }}
-            />
-            <input
-              type="text"
-              className="tv-input"
-              style={{ paddingLeft: 36 }}
-              placeholder="Search symbol (e.g. BTC.D, USDT.D, TOTAL, AAPL, EURUSD, ES1!, CRYPTOCAP:ETH.D)..."
-              autoFocus
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleOpenCustomOrTop();
-                }
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Category Tabs */}
+        {/* Search Input Bar */}
         <div
           style={{
+            flexShrink: 0,
             display: 'flex',
             alignItems: 'center',
-            gap: 4,
-            padding: '8px 18px',
-            borderBottom: '1px solid var(--tv-border)',
-            overflowX: 'auto',
-            flexShrink: 0,
-            scrollbarWidth: 'thin',
+            gap: 10,
+            padding: '10px 18px',
+            borderBottom: '1px solid #2a2e39',
           }}
         >
-          {(
-            [
-              ['all', 'All', null],
-              ['perps', 'Perpetual Futures (.P)', <Zap size={13} color="#ff9800" />],
-              ['crypto', 'Crypto & Dominance', <Coins size={13} />],
-              ['stocks', 'Stocks & ETFs', <BarChart2 size={13} />],
-              ['forex', 'Forex', <DollarSign size={13} />],
-              ['indices', 'Indices', <Globe size={13} />],
-              ['futures', 'Futures & Metals', <Fuel size={13} />],
-              ['bonds', 'Bonds', <Landmark size={13} />],
-              ['economy', 'Economy', <TrendingUp size={13} />],
-            ] as const
-          ).map(([tab, label, icon]) => (
+          <Search size={17} style={{ color: '#787b86', flexShrink: 0 }} />
+          <input
+            type="text"
+            placeholder="Symbol, ISIN, or exchange (e.g. BTCUSDT.P, NVDA, SPX, XAUUSD)..."
+            autoFocus
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleOpenCustomOrTop();
+              }
+            }}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#d1d4dc',
+              fontSize: 14,
+              fontFamily: 'inherit',
+            }}
+          />
+          {search.length > 0 && (
             <button
-              key={tab}
-              className={`tv-btn ${activeTab === tab ? 'active' : ''}`}
-              style={{ fontSize: 11, padding: '3px 8px', gap: 4, flexShrink: 0, whiteSpace: 'nowrap' }}
-              onClick={() => {
-                setActiveTab(tab as MarketCategory);
-                setSelectedExchange('ALL');
-                setSelectedSector('ALL');
-              }}
-            >
-              {icon}
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Source / Exchange & Sector Filters */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '7px 18px',
-            borderBottom: '1px solid var(--tv-border)',
-            backgroundColor: 'var(--tv-bg-primary)',
-            overflowX: 'auto',
-            flexShrink: 0,
-            scrollbarWidth: 'thin',
-          }}
-        >
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tv-text-secondary)', flexShrink: 0 }}>
-            Source:
-          </span>
-          <button
-            className={`tv-btn ${selectedExchange === 'ALL' ? 'active' : ''}`}
-            style={{ fontSize: 10.5, padding: '2px 8px', flexShrink: 0 }}
-            onClick={() => setSelectedExchange('ALL')}
-          >
-            All ({rawFiltered.length})
-          </button>
-          {availableExchanges.map((ex) => (
-            <button
-              key={ex}
-              className={`tv-btn ${selectedExchange === ex ? 'active' : ''}`}
-              style={{ fontSize: 10.5, padding: '2px 8px', gap: 4, flexShrink: 0 }}
-              onClick={() => setSelectedExchange((prev) => (prev === ex ? 'ALL' : ex))}
-            >
-              <ExchangeLogo exchange={ex} size={11} />
-              <span>{ex}</span>
-            </button>
-          ))}
-          {availableSectors.length > 1 && (
-            <select
-              className="tv-input"
-              value={selectedSector}
-              onChange={(e) => setSelectedSector(e.target.value)}
-              title="Filter by Sector"
+              onClick={() => setSearch('')}
               style={{
-                marginLeft: 'auto',
-                height: 24,
-                fontSize: 10.5,
-                padding: '0 6px',
-                width: 'auto',
-                maxWidth: 160,
+                background: 'transparent',
+                border: 'none',
+                color: '#787b86',
+                fontSize: 12,
+                fontWeight: 500,
+                cursor: 'pointer',
+                padding: '4px 8px',
                 flexShrink: 0,
               }}
             >
-              <option value="ALL">All Sectors</option>
-              {availableSectors.map((sec) => (
-                <option key={sec} value={sec}>
-                  {sec}
-                </option>
-              ))}
-            </select>
+              Clear
+            </button>
+          )}
+        </div>
+
+        {/* TradingView-style Pill Filter Bar */}
+        <div
+          className="tv-no-scrollbar"
+          style={{
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '10px 18px',
+            borderBottom: '1px solid #2a2e39',
+            overflowX: 'auto',
+          }}
+        >
+          {activeTab === 'all' ? (
+            <>
+              {CATEGORY_TABS.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setSelectedExchange('ALL');
+                      setSelectedSector('ALL');
+                    }}
+                    style={{
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      border: 'none',
+                      borderRadius: 9999,
+                      padding: '5px 13px',
+                      fontSize: 12.5,
+                      fontWeight: isActive ? 600 : 500,
+                      cursor: 'pointer',
+                      backgroundColor: isActive ? '#ffffff' : '#2a2e39',
+                      color: isActive ? '#131722' : '#d1d4dc',
+                      transition: 'background 0.12s ease',
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+              <select
+                className="tv-pill-select"
+                value={selectedExchange}
+                onChange={(e) => setSelectedExchange(e.target.value)}
+                title="Filter by Source / Exchange"
+              >
+                <option value="ALL">All sources ({rawFiltered.length})</option>
+                {availableExchanges.map((ex) => (
+                  <option key={ex} value={ex}>
+                    {ex}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => {
+                  setActiveTab('all');
+                  setSelectedExchange('ALL');
+                  setSelectedSector('ALL');
+                }}
+                style={{
+                  flexShrink: 0,
+                  whiteSpace: 'nowrap',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  border: 'none',
+                  borderRadius: 9999,
+                  padding: '5px 12px',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  backgroundColor: '#ffffff',
+                  color: '#131722',
+                }}
+                title="Clear category filter"
+              >
+                <span>{activeTabLabel}</span>
+                <span style={{ opacity: 0.35 }}>|</span>
+                <X size={13} />
+              </button>
+
+              <select
+                className="tv-pill-select"
+                value={selectedExchange}
+                onChange={(e) => setSelectedExchange(e.target.value)}
+                title="Filter by Source / Exchange"
+              >
+                <option value="ALL">All sources ({rawFiltered.length})</option>
+                {availableExchanges.map((ex) => (
+                  <option key={ex} value={ex}>
+                    {ex}
+                  </option>
+                ))}
+              </select>
+
+              {availableSectors.length > 1 && (
+                <select
+                  className="tv-pill-select"
+                  value={selectedSector}
+                  onChange={(e) => setSelectedSector(e.target.value)}
+                  title="Filter by Sector / Type"
+                >
+                  <option value="ALL">All sectors</option>
+                  {availableSectors.map((sec) => (
+                    <option key={sec} value={sec}>
+                      {sec}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </>
           )}
         </div>
 
         {/* Symbol List */}
         <div
           className="tv-modal-list"
-          style={{ flex: 1, minHeight: 0, maxHeight: 'none', overflowY: 'auto' }}
+          style={{
+            flex: 1,
+            minHeight: 0,
+            maxHeight: 'none',
+            overflowY: 'auto',
+          }}
         >
           {filteredSymbols.map((item) => {
             const isSelected =
               item.symbol === currentSymbol.symbol &&
               item.exchange.toUpperCase() === currentSymbol.exchange.toUpperCase();
             const isUp = item.change24h >= 0;
+            const inWatchlist = watchlistSet.has(item.symbol.toUpperCase());
 
             return (
               <div
                 key={`${item.exchange}_${item.symbol}`}
                 className="tv-modal-item"
                 style={{
-                  backgroundColor: isSelected ? 'var(--tv-bg-tertiary)' : undefined,
+                  padding: '10px 18px',
+                  gap: 10,
+                  backgroundColor: isSelected ? '#1e222d' : undefined,
+                  borderBottom: '1px solid rgba(42, 46, 57, 0.55)',
                 }}
                 onClick={() => {
                   registerDynamicSymbol(item);
@@ -267,78 +381,139 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                   onClose();
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                {/* Left: Logo + Symbol + Description + Type Tag */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
                   <SymbolLogo symbol={item} size={32} />
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14 }}>{item.symbol}</span>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span
+                        style={{
+                          fontWeight: 700,
+                          fontSize: 14,
+                          color: '#d1d4dc',
+                          letterSpacing: 0.1,
+                        }}
+                      >
+                        {renderHighlightedSymbol(item.symbol, cleanedSym)}
+                      </span>
+                      <button
+                        onClick={(e) => toggleWatchlistItem(e, item)}
+                        title={
+                          inWatchlist
+                            ? `Remove ${item.symbol} from Watchlist`
+                            : `Add ${item.symbol} to Watchlist`
+                        }
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: 4,
-                          fontSize: 10,
-                          backgroundColor: 'var(--tv-bg-primary)',
-                          padding: '1px 6px',
+                          justifyContent: 'center',
+                          width: 20,
+                          height: 20,
                           borderRadius: 4,
-                          color: item.exchange === 'CRYPTOCAP' ? '#f59e0b' : 'var(--tv-text-secondary)',
-                          fontWeight: item.exchange === 'CRYPTOCAP' ? 700 : 600,
+                          border: 'none',
+                          cursor: 'pointer',
+                          color: inWatchlist ? '#089981' : '#787b86',
+                          backgroundColor: inWatchlist
+                            ? 'rgba(8, 153, 129, 0.15)'
+                            : 'rgba(120, 123, 134, 0.12)',
+                          flexShrink: 0,
                         }}
                       >
-                        <ExchangeLogo exchange={item.exchange} size={12} />
-                        <span>{item.exchange}</span>
-                      </span>
-                      {item.sector && (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            color: 'var(--tv-text-secondary)',
-                          }}
-                        >
-                          • {item.sector}
-                        </span>
-                      )}
+                        {inWatchlist ? <Check size={12} /> : <Plus size={12} />}
+                      </button>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--tv-text-secondary)' }}>
-                      {item.name}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        marginTop: 2,
+                        minWidth: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          color: '#787b86',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {item.name}
+                      </span>
+                      <span
+                        style={{
+                          flexShrink: 0,
+                          fontSize: 9.5,
+                          fontWeight: 600,
+                          letterSpacing: 0.3,
+                          color: '#9598a1',
+                          backgroundColor: '#2a2e39',
+                          padding: '1px 5px',
+                          borderRadius: 3,
+                        }}
+                      >
+                        {getTypeBadge(item)}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                {/* Right: Price + Exchange Name + Exchange Logo */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    flexShrink: 0,
+                  }}
+                >
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 600, fontSize: 13, fontFamily: 'var(--tv-mono-font)' }}>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        fontSize: 12.5,
+                        fontFamily: 'var(--tv-mono-font)',
+                        color: '#d1d4dc',
+                      }}
+                    >
                       {formatSymbolPrice(item)}
                     </div>
                     <div
                       className={isUp ? 'up' : 'down'}
-                      style={{ fontSize: 12, fontWeight: 600, fontFamily: 'var(--tv-mono-font)' }}
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        fontFamily: 'var(--tv-mono-font)',
+                      }}
                     >
                       {isUp ? '+' : ''}
                       {item.change24h}%
                     </div>
                   </div>
-                  <button
-                    className="tv-btn tv-btn-icon"
-                    onClick={(e) => toggleWatchlistItem(e, item)}
-                    title={
-                      watchlistSet.has(item.symbol.toUpperCase())
-                        ? `Remove ${item.symbol} from Watchlist`
-                        : `Add ${item.symbol} to Watchlist`
-                    }
+
+                  <div
                     style={{
-                      width: 26,
-                      height: 26,
-                      borderRadius: 4,
-                      border: '1px solid var(--tv-border)',
-                      color: watchlistSet.has(item.symbol.toUpperCase()) ? '#089981' : 'var(--tv-text-secondary)',
-                      backgroundColor: watchlistSet.has(item.symbol.toUpperCase())
-                        ? 'rgba(8, 153, 129, 0.14)'
-                        : 'transparent',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      minWidth: 76,
+                      justifyContent: 'flex-end',
                     }}
                   >
-                    {watchlistSet.has(item.symbol.toUpperCase()) ? <Check size={13} /> : <Plus size={13} />}
-                  </button>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        color: item.exchange === 'CRYPTOCAP' ? '#f59e0b' : '#9598a1',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {item.exchange}
+                    </span>
+                    <ExchangeLogo exchange={item.exchange} size={18} />
+                  </div>
                 </div>
               </div>
             );
@@ -349,8 +524,9 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             <div
               className="tv-modal-item"
               style={{
-                borderTop: filteredSymbols.length > 0 ? '1px dashed var(--tv-border)' : undefined,
-                backgroundColor: 'rgba(41, 98, 255, 0.06)',
+                padding: '10px 18px',
+                borderTop: filteredSymbols.length > 0 ? '1px dashed #2a2e39' : undefined,
+                backgroundColor: 'rgba(41, 98, 255, 0.08)',
               }}
               onClick={() => {
                 const custom = createCustomMarketSymbol(search);
@@ -362,17 +538,17 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <div
                   style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 6,
-                    backgroundColor: 'rgba(41, 98, 255, 0.15)',
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    backgroundColor: 'rgba(41, 98, 255, 0.18)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     fontWeight: 700,
-                    fontSize: 11,
-                    color: 'var(--tv-accent)',
-                    border: '1px solid var(--tv-accent)',
+                    fontSize: 14,
+                    color: '#2962ff',
+                    border: '1px solid #2962ff',
                   }}
                 >
                   +
@@ -383,7 +559,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                     <span
                       style={{
                         fontSize: 10,
-                        backgroundColor: 'var(--tv-accent)',
+                        backgroundColor: '#2962ff',
                         padding: '1px 6px',
                         borderRadius: 3,
                         color: '#ffffff',
@@ -393,11 +569,18 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                       OPEN CUSTOM SYMBOL
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--tv-text-secondary)' }}>
-                    Load chart for TradingView ticker "{search.trim().toUpperCase()}"
+                  <div style={{ fontSize: 12, color: '#787b86', marginTop: 2 }}>
+                    Load real-time chart for "{search.trim().toUpperCase()}"
                   </div>
                 </div>
               </div>
+              <div style={{ fontSize: 12, color: '#2962ff', fontWeight: 600 }}>Open →</div>
+            </div>
+          )}
+
+          {filteredSymbols.length === 0 && cleanedSym.length < 2 && (
+            <div style={{ padding: 32, textAlign: 'center', color: '#787b86', fontSize: 13 }}>
+              No symbols match your filter. Try clearing the source or sector filter.
             </div>
           )}
         </div>

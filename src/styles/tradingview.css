@@ -794,6 +794,37 @@ body {
   background-color: var(--tv-bg-tertiary);
 }
 
+.tv-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tv-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.tv-pill-select {
+  appearance: none;
+  background-color: #2a2e39;
+  color: #d1d4dc;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  padding: 5px 24px 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239598a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+}
+
+.tv-pill-select:hover {
+  background-color: #363a45;
+}
+
 /* Utilities */
 .up {
   color: var(--tv-green);
