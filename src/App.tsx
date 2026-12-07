@@ -1826,7 +1826,7 @@ export function App() {
         .finally(() => {
           pendingLocalSyncRef.current = false;
         });
-    }, 150);
+    }, 1500);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -1913,7 +1913,7 @@ export function App() {
     document.addEventListener('visibilitychange', onVisibility);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === 'visible') pullLatestFromCloud();
-    }, 1000);
+    }, 30000);
     return () => {
       if ((window as any).__tvPullCloudSync === pullLatestFromCloud) {
         delete (window as any).__tvPullCloudSync;
