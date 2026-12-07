@@ -80,7 +80,7 @@ interface TradingViewChartProps {
   activeDrawingTool: DrawingTool;
   drawings: DrawingElement[];
   onAddDrawing: (drawing: DrawingElement) => void;
-  onUpdateDrawing: (drawing: DrawingElement) => void;
+  onUpdateDrawing: (drawing: DrawingElement, options?: { skipHistory?: boolean; prevOverride?: DrawingElement }) => void;
   onDeleteDrawing?: (id: string) => void;
   drawingsHidden: boolean;
   drawingsLocked: boolean;

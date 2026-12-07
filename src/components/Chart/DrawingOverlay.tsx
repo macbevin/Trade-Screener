@@ -165,7 +165,7 @@ interface DrawingOverlayProps {
   activeTool: DrawingTool;
   drawings: DrawingElement[];
   onAddDrawing: (drawing: DrawingElement) => void;
-  onUpdateDrawing: (drawing: DrawingElement) => void;
+  onUpdateDrawing: (drawing: DrawingElement, options?: { skipHistory?: boolean; prevOverride?: DrawingElement }) => void;
   onDeleteDrawing?: (id: string) => void;
   onCloneDrawing?: (id: string) => void;
   drawingsHidden: boolean;
@@ -330,6 +330,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     startX: number;
     startY: number;
     initialPoints: Point[];
+    initialDrawing?: DrawingElement;
+    latestDrawing?: DrawingElement;
   }>({
     active: false,
     mode: 'move_body',
@@ -821,6 +823,11 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     const startX = e.clientX;
     const startY = e.clientY;
     const initialPoints = drawing.points.map((p) => ({ ...p }));
+    const initialDrawing: DrawingElement = {
+      ...drawing,
+      points: initialPoints.map((p) => ({ ...p })),
+      extraData: drawing.extraData ? { ...drawing.extraData } : undefined,
+    };
 
     dragRef.current = {
       active: true,
@@ -829,10 +836,17 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       startX,
       startY,
       initialPoints,
+      initialDrawing,
+      latestDrawing: undefined,
     };
   };
 
   useEffect(() => {
+    const commitDragMove = (updated: DrawingElement) => {
+      dragRef.current.latestDrawing = updated;
+      onUpdateDrawing(updated, { skipHistory: true });
+    };
+
     const onWindowMouseMove = (e: MouseEvent) => {
       if (!dragRef.current.active) return;
       const { mode, id, startX, startY, initialPoints } = dragRef.current;
@@ -852,14 +866,14 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           const newScreenY = initScreen.y + dy;
           return toChartPoint(newScreenX, newScreenY);
         });
-        onUpdateDrawing({ ...currentDrawing, points: updatedPoints });
+        commitDragMove({ ...currentDrawing, points: updatedPoints });
       } else if (mode.startsWith('handle_')) {
         const idx = parseInt(mode.replace('handle_', ''), 10);
         if (!isNaN(idx) && idx >= 0 && idx < currentDrawing.points.length) {
           const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
           const updatedPoints = [...currentDrawing.points];
           updatedPoints[idx] = newPoint;
-          onUpdateDrawing({ ...currentDrawing, points: updatedPoints });
+          commitDragMove({ ...currentDrawing, points: updatedPoints });
         }
       } else if (mode === 'pos_target') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
@@ -870,7 +884,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           const rawPrice = newPoint.price ?? entryPrice;
           const clampedPrice = isLong ? Math.max(entryPrice, rawPrice) : Math.min(entryPrice, rawPrice);
           pts[1] = { ...pts[1], price: clampedPrice };
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'pos_stop') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
@@ -881,17 +895,17 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const clampedPrice = isLong ? Math.min(entryPrice, rawPrice) : Math.max(entryPrice, rawPrice);
         if (pts.length >= 3) {
           pts[2] = { ...pts[2], price: clampedPrice };
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         } else if (pts.length === 2) {
           pts.push({ ...newPoint, time: pts[1].time, price: clampedPrice });
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'pos_width') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
         const pts = [...currentDrawing.points];
         if (pts.length >= 2) pts[1] = { ...pts[1], time: newPoint.time };
         if (pts.length >= 3) pts[2] = { ...pts[2], time: newPoint.time };
-        onUpdateDrawing({ ...currentDrawing, points: pts });
+        commitDragMove({ ...currentDrawing, points: pts });
       } else if (mode === 'price_top') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
         const pts = [...currentDrawing.points];
@@ -902,7 +916,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           } else {
             pts[1] = { ...pts[1], price: newPoint.price };
           }
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'price_bottom') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
@@ -914,7 +928,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           } else {
             pts[1] = { ...pts[1], price: newPoint.price };
           }
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'price_left') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
@@ -926,7 +940,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           } else {
             pts[1] = { ...pts[1], time: newPoint.time };
           }
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       } else if (mode === 'price_right') {
         const newPoint = toChartPoint(e.clientX - rect.left, e.clientY - rect.top);
@@ -938,7 +952,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           } else {
             pts[1] = { ...pts[1], time: newPoint.time };
           }
-          onUpdateDrawing({ ...currentDrawing, points: pts });
+          commitDragMove({ ...currentDrawing, points: pts });
         }
       }
     };
@@ -952,8 +966,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
     const onWindowMouseUp = () => {
       if (dragRef.current.active) {
+        const initialD = dragRef.current.initialDrawing;
+        const latestD = dragRef.current.latestDrawing;
         dragRef.current.active = false;
+        dragRef.current.initialDrawing = undefined;
+        dragRef.current.latestDrawing = undefined;
         setIsDragging(false);
+        if (initialD && latestD && JSON.stringify(initialD.points) !== JSON.stringify(latestD.points)) {
+          onUpdateDrawing(latestD, { prevOverride: initialD });
+        }
       }
     };
 

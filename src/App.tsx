@@ -2369,8 +2369,14 @@ export function App() {
     });
   };
 
-  const handleUpdateDrawingForSymbol = (targetSymbol: string, drawing: DrawingElement) => {
-    const prevDrawing = (symbolDrawings[targetSymbol] || []).find((d) => d.id === drawing.id);
+  const handleUpdateDrawingForSymbol = (
+    targetSymbol: string,
+    drawing: DrawingElement,
+    options?: { skipHistory?: boolean; prevOverride?: DrawingElement }
+  ) => {
+    const prevDrawing =
+      options?.prevOverride ||
+      (symbolDrawings[targetSymbol] || []).find((d) => d.id === drawing.id);
     setSymbolDrawings((prev) => {
       const symList = prev[targetSymbol] || [];
       const updated = {
@@ -2382,7 +2388,7 @@ export function App() {
       } catch {}
       return updated;
     });
-    if (prevDrawing) {
+    if (!options?.skipHistory && prevDrawing) {
       recordAction({
         type: 'DRAWING_UPDATE',
         symbol: targetSymbol,
@@ -2437,8 +2443,10 @@ export function App() {
   const handleAddDrawing = (drawing: DrawingElement) =>
     handleAddDrawingForSymbol(currentSymbol.symbol, drawing);
 
-  const handleUpdateDrawing = (drawing: DrawingElement) =>
-    handleUpdateDrawingForSymbol(currentSymbol.symbol, drawing);
+  const handleUpdateDrawing = (
+    drawing: DrawingElement,
+    options?: { skipHistory?: boolean; prevOverride?: DrawingElement }
+  ) => handleUpdateDrawingForSymbol(currentSymbol.symbol, drawing, options);
 
   const handleDeleteDrawing = (id: string) =>
     handleDeleteDrawingForSymbol(currentSymbol.symbol, id);
@@ -2977,7 +2985,7 @@ export function App() {
                         activeDrawingTool={activeDrawingTool}
                         drawings={symbolDrawings[paneSymbol.symbol] || []}
                         onAddDrawing={(d) => handleAddDrawingForSymbol(paneSymbol.symbol, d)}
-                        onUpdateDrawing={(d) => handleUpdateDrawingForSymbol(paneSymbol.symbol, d)}
+                        onUpdateDrawing={(d, opts) => handleUpdateDrawingForSymbol(paneSymbol.symbol, d, opts)}
                         onDeleteDrawing={(id) => handleDeleteDrawingForSymbol(paneSymbol.symbol, id)}
                         drawingsHidden={drawingsHidden}
                         drawingsLocked={drawingsLocked}
