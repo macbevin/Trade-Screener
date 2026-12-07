@@ -540,7 +540,9 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'short_position':
         return 1;
       case 'head_and_shoulders':
+        return 7;
       case 'elliott_impulse':
+        return 6;
       case 'double_top':
       case 'xabcd_pattern':
         return 5;
@@ -1744,21 +1746,89 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
 
       case 'xabcd_pattern':
       case 'abcd_pattern': {
-        const labels = d.tool === 'xabcd_pattern' ? ['X', 'A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D'];
+        const isXabcd = d.tool === 'xabcd_pattern';
+        const labels = isXabcd ? ['X', 'A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D'];
         const polyStr = sp.map((p) => `${p.x},${p.y}`).join(' ');
         const col = d.color && d.color !== DEFAULT_TOOL_COLOR ? d.color : '#2962ff';
+
+        const ratioText = (numIdx: number, denStartIdx: number, denEndIdx: number, refStartIdx: number) => {
+          const pNum = d.points[numIdx]?.price;
+          const pRef = d.points[refStartIdx]?.price;
+          const pD1 = d.points[denStartIdx]?.price;
+          const pD2 = d.points[denEndIdx]?.price;
+          if (pNum === undefined || pRef === undefined || pD1 === undefined || pD2 === undefined) return '';
+          const den = Math.abs(pD2 - pD1);
+          if (den === 0) return '';
+          return (Math.abs(pNum - pRef) / den).toFixed(3);
+        };
+
+        const r1 = isXabcd && sp.length >= 3 ? ratioText(2, 0, 1, 1) : !isXabcd && sp.length >= 3 ? ratioText(2, 0, 1, 1) : '';
+        const r2 = isXabcd && sp.length >= 4 ? ratioText(3, 1, 2, 2) : !isXabcd && sp.length >= 4 ? ratioText(3, 1, 2, 2) : '';
+        const r3 = isXabcd && sp.length >= 5 ? ratioText(4, 2, 3, 3) : '';
+        const r4 = isXabcd && sp.length >= 5 ? ratioText(4, 0, 1, 1) : '';
+
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
+          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
             {sp.length >= 3 && (
-              <polygon points={`${sp[0].x},${sp[0].y} ${sp[1].x},${sp[1].y} ${sp[2].x},${sp[2].y}`} fill={col} fillOpacity={0.14} stroke="none" />
+              <polygon points={`${sp[0].x},${sp[0].y} ${sp[1].x},${sp[1].y} ${sp[2].x},${sp[2].y}`} fill={col} fillOpacity={0.16} stroke="none" />
             )}
-            {sp.length >= 5 && (
-              <polygon points={`${sp[2].x},${sp[2].y} ${sp[3].x},${sp[3].y} ${sp[4].x},${sp[4].y}`} fill={col} fillOpacity={0.14} stroke="none" />
+            {isXabcd && sp.length >= 5 && (
+              <polygon points={`${sp[2].x},${sp[2].y} ${sp[3].x},${sp[3].y} ${sp[4].x},${sp[4].y}`} fill={col} fillOpacity={0.16} stroke="none" />
             )}
-            <polyline points={polyStr} fill="none" stroke={col} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+            {/* TradingView dotted harmonic ratio lines */}
+            {sp.length >= 3 && (
+              <g pointerEvents="none">
+                <line x1={sp[0].x} y1={sp[0].y} x2={sp[2].x} y2={sp[2].y} stroke={col} strokeWidth={1} strokeDasharray="3 3" opacity={0.8} />
+                {r1 && (
+                  <text x={(sp[0].x + sp[2].x) / 2} y={(sp[0].y + sp[2].y) / 2 - 4} fill={col} fontSize={10} fontWeight={600} textAnchor="middle">
+                    {r1}
+                  </text>
+                )}
+              </g>
+            )}
+            {sp.length >= 4 && (
+              <g pointerEvents="none">
+                <line x1={sp[1].x} y1={sp[1].y} x2={sp[3].x} y2={sp[3].y} stroke={col} strokeWidth={1} strokeDasharray="3 3" opacity={0.8} />
+                {r2 && (
+                  <text x={(sp[1].x + sp[3].x) / 2} y={(sp[1].y + sp[3].y) / 2 - 4} fill={col} fontSize={10} fontWeight={600} textAnchor="middle">
+                    {r2}
+                  </text>
+                )}
+              </g>
+            )}
+            {isXabcd && sp.length >= 5 && (
+              <>
+                <g pointerEvents="none">
+                  <line x1={sp[2].x} y1={sp[2].y} x2={sp[4].x} y2={sp[4].y} stroke={col} strokeWidth={1} strokeDasharray="3 3" opacity={0.8} />
+                  {r3 && (
+                    <text x={(sp[2].x + sp[4].x) / 2} y={(sp[2].y + sp[4].y) / 2 - 4} fill={col} fontSize={10} fontWeight={600} textAnchor="middle">
+                      {r3}
+                    </text>
+                  )}
+                </g>
+                <g pointerEvents="none">
+                  <line x1={sp[0].x} y1={sp[0].y} x2={sp[4].x} y2={sp[4].y} stroke={col} strokeWidth={1} strokeDasharray="3 3" opacity={0.65} />
+                  {r4 && (
+                    <text x={(sp[0].x + sp[4].x) / 2} y={(sp[0].y + sp[4].y) / 2 - 4} fill={col} fontSize={10} fontWeight={600} textAnchor="middle">
+                      {r4}
+                    </text>
+                  )}
+                </g>
+              </>
+            )}
+            <polyline points={polyStr} fill="none" stroke={col} strokeWidth={d.lineWidth || 2} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
-                <circle cx={p.x} cy={p.y} r={isSelected ? 6 : 4} fill={isSelected ? '#ffffff' : col} stroke={col} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isSelected ? 6 : 4}
+                  fill={isSelected ? '#131722' : col}
+                  stroke={isSelected ? '#2962ff' : col}
+                  strokeWidth={2}
+                  style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none', touchAction: 'none' }}
+                  onPointerDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined}
+                />
                 <rect x={p.x - 9} y={p.y - 22} width={18} height={15} rx={3} fill={col} pointerEvents="none" />
                 <text x={p.x} y={p.y - 11.5} fill="#ffffff" fontSize={10} fontWeight={700} textAnchor="middle" pointerEvents="none">{labels[idx] || idx}</text>
               </g>
@@ -2075,15 +2145,26 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 3. Head and Shoulders (5-point pattern)
+      // 3. Head and Shoulders (7-point TradingView pattern: Start, LS, Neck1, Head, Neck2, RS, End)
       case 'head_and_shoulders': {
-        // sp: [LS, Neck1, Head, Neck2, RS]
         const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
+        const col = d.color && d.color !== DEFAULT_TOOL_COLOR ? d.color : '#2962ff';
+
+        // Extended Neckline through sp[2] (Neck1) and sp[4] (Neck2)
+        let neckStart = sp[0];
+        let neckEnd = sp[sp.length - 1];
+        if (sp.length >= 5 && Math.abs(sp[4].x - sp[2].x) > 1) {
+          const slope = (sp[4].y - sp[2].y) / (sp[4].x - sp[2].x);
+          const xMin = Math.min(...sp.map((p) => p.x)) - 15;
+          const xMax = Math.max(...sp.map((p) => p.x)) + 15;
+          neckStart = { x: xMin, y: sp[2].y + slope * (xMin - sp[2].x) };
+          neckEnd = { x: xMax, y: sp[2].y + slope * (xMax - sp[2].x) };
+        }
 
         return (
           <g
             key={d.id}
-            style={{ pointerEvents: isPreview ? 'none' : 'all' }}
+            style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }}
             {...getDrawingHandlers(d, isPreview)}
           >
             {!isPreview && (
@@ -2092,36 +2173,39 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 fill="none"
                 stroke="transparent"
                 strokeWidth={24}
-                style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
                 onPointerDown={(e) => startDrag(e, d, 'move_body')}
               />
             )}
-            {/* Shaded area */}
-            <polygon
-              points={polyPoints}
-              fill={d.color}
-              opacity={0.15}
-              pointerEvents="none"
-            />
+            {/* Shaded Shoulders & Head triangles down to neckline */}
+            {sp.length >= 3 && (
+              <polygon points={`${sp[0].x},${sp[0].y} ${sp[1].x},${sp[1].y} ${sp[2].x},${sp[2].y}`} fill={col} opacity={0.16} pointerEvents="none" />
+            )}
+            {sp.length >= 5 && (
+              <polygon points={`${sp[2].x},${sp[2].y} ${sp[3].x},${sp[3].y} ${sp[4].x},${sp[4].y}`} fill={col} opacity={0.16} pointerEvents="none" />
+            )}
+            {sp.length >= 7 && (
+              <polygon points={`${sp[4].x},${sp[4].y} ${sp[5].x},${sp[5].y} ${sp[6].x},${sp[6].y}`} fill={col} opacity={0.16} pointerEvents="none" />
+            )}
             {/* Connected pattern line */}
             <polyline
               points={polyPoints}
               fill="none"
-              stroke={d.color}
-              strokeWidth={d.lineWidth}
+              stroke={col}
+              strokeWidth={d.lineWidth || 2}
               strokeLinejoin="round"
               strokeLinecap="round"
-              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
+              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
-            {/* Neckline between point 1 and 3 if available */}
-            {sp.length >= 4 && (
+            {/* Extended Neckline through Neck1 (2) and Neck2 (4) */}
+            {sp.length >= 5 && (
               <line
-                x1={sp[1].x}
-                y1={sp[1].y}
-                x2={sp[3].x + (sp[3].x - sp[1].x) * 0.5}
-                y2={sp[3].y + (sp[3].y - sp[1].y) * 0.5}
-                stroke="#ffb703"
+                x1={neckStart.x}
+                y1={neckStart.y}
+                x2={neckEnd.x}
+                y2={neckEnd.y}
+                stroke={col}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
                 pointerEvents="none"
@@ -2130,18 +2214,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             {/* Labels and handles */}
             {sp.map((p, idx) => {
               const label =
-                idx === 0
-                  ? 'LS'
-                  : idx === 1
-                  ? 'N1'
-                  : idx === 2
-                  ? 'Head'
+                idx === 1
+                  ? 'Left Shoulder'
                   : idx === 3
-                  ? 'N2'
-                  : idx === 4
-                  ? 'RS'
+                  ? 'Head'
+                  : idx === 5
+                  ? 'Right Shoulder'
                   : '';
-              const isPeak = idx === 0 || idx === 2 || idx === 4;
+              const neckY = sp.length >= 5 ? (sp[2].y + sp[4].y) / 2 : sp[0].y;
+              const isAboveNeck = p.y <= neckY;
 
               return (
                 <g key={idx}>
@@ -2149,24 +2230,33 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                     cx={p.x}
                     cy={p.y}
                     r={isSelected ? 6 : 4}
-                    fill={isSelected ? '#ffffff' : d.color}
-                    stroke={d.color}
+                    fill={isSelected ? '#131722' : col}
+                    stroke={isSelected ? '#2962ff' : col}
                     strokeWidth={2}
-                    style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }}
-                    onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined}
+                    style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none', touchAction: 'none' }}
+                    onPointerDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined}
                   />
                   {label && (
-                    <text
-                      x={p.x}
-                      y={isPeak ? p.y - 12 : p.y + 16}
-                      fill={isPeak ? '#ffffff' : 'var(--tv-text-secondary)'}
-                      fontSize={11}
-                      fontWeight={700}
-                      textAnchor="middle"
-                      pointerEvents="none"
-                    >
-                      {label}
-                    </text>
+                    <g transform={`translate(${p.x}, ${isAboveNeck ? p.y - 24 : p.y + 8})`} pointerEvents="none">
+                      <rect
+                        x={-label.length * 3.3 - 6}
+                        y={0}
+                        width={label.length * 6.6 + 12}
+                        height={16}
+                        rx={3}
+                        fill={col}
+                      />
+                      <text
+                        x={0}
+                        y={11.5}
+                        fill="#ffffff"
+                        fontSize={10}
+                        fontWeight={700}
+                        textAnchor="middle"
+                      >
+                        {label}
+                      </text>
+                    </g>
                   )}
                 </g>
               );
@@ -3607,17 +3697,17 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 12. Elliott Impulse Wave (12345)
+      // 12. Elliott Impulse Wave (12345 - 6 points: 0,1,2,3,4,5)
       case 'elliott_impulse': {
         const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
         const LABELS = ['(0)', '(1)', '(2)', '(3)', '(4)', '(5)'];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
-                <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
+                <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none', touchAction: 'none' }} onPointerDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
                 <text x={p.x} y={p.y + 3.5} fill="#ffffff" fontSize={9} fontWeight={700} textAnchor="middle" pointerEvents="none">
                   {LABELS[idx] || `${idx}`}
                 </text>
@@ -3627,17 +3717,17 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 13. Elliott Correction Wave (ABC)
+      // 13. Elliott Correction Wave (ABC - 4 points: 0,A,B,C)
       case 'elliott_correction': {
         const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
-        const LABELS = ['(A)', '(B)', '(C)'];
+        const LABELS = ['(0)', '(A)', '(B)', '(C)'];
 
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+            <polyline points={polyPoints} fill="none" stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
             {sp.map((p, idx) => (
               <g key={idx}>
-                <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none' }} onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
+                <circle cx={p.x} cy={p.y} r={10} fill="#1e222d" stroke={d.color} strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: isSelected ? 'all' : 'none', touchAction: 'none' }} onPointerDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined} />
                 <text x={p.x} y={p.y + 3.5} fill="#ffffff" fontSize={9} fontWeight={700} textAnchor="middle" pointerEvents="none">
                   {LABELS[idx] || `${idx}`}
                 </text>
