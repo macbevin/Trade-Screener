@@ -1560,15 +1560,28 @@ export function searchAllMarketSymbols(
     }
   }
 
-  dynamicPerps.sort((a, b) => a.score - b.score || b.vol - a.vol);
-  dynamicSpots.sort((a, b) => a.score - b.score || b.vol - a.vol);
+  dynamicPerps.sort((a, b) => a.score - b.score || (b.symObj.price || 0) - (a.symObj.price || 0) || b.vol - a.vol);
+  dynamicSpots.sort((a, b) => a.score - b.score || (b.symObj.price || 0) - (a.symObj.price || 0) || b.vol - a.vol);
 
-  const combinedDynamic = [
-    ...dynamicPerps.slice(0, 60).map((d) => d.symObj),
-    ...dynamicSpots.slice(0, 120).map((d) => d.symObj),
+  const combined = [
+    ...localMatches,
+    ...dynamicPerps.slice(0, 100).map((d) => d.symObj),
+    ...dynamicSpots.slice(0, 150).map((d) => d.symObj),
   ];
 
-  return [...localMatches, ...combinedDynamic];
+  // When searching, sort all relevant symbols with exact matches first, then highest last price
+  combined.sort((a, b) => {
+    const aSym = a.symbol.toUpperCase();
+    const bSym = b.symbol.toUpperCase();
+    const aExact = aSym === q || aSym === `${q}.P` ? 0 : 1;
+    const bExact = bSym === q || bSym === `${q}.P` ? 0 : 1;
+    if (aExact !== bExact) return aExact - bExact;
+    const priceDiff = (b.price || 0) - (a.price || 0);
+    if (priceDiff !== 0) return priceDiff;
+    return aSym.localeCompare(bSym);
+  });
+
+  return combined;
 }
 
 // Create a custom MarketSymbol on demand for ANY TradingView symbol typed by the user

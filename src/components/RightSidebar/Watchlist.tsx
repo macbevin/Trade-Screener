@@ -109,12 +109,12 @@ export function getSavedWatchlistSymbols(): string[] {
     const saved = localStorage.getItem(WATCHLIST_STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         return parsed;
       }
     }
   } catch {}
-  return COMPREHENSIVE_SYMBOLS.map((s) => s.symbol);
+  return [];
 }
 
 export function saveWatchlistSymbols(symbols: string[]) {

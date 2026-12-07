@@ -93,7 +93,17 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 
   return (
     <div className="tv-modal-backdrop" onClick={onClose}>
-      <div className="tv-modal" onClick={(e) => e.stopPropagation()} style={{ width: 680 }}>
+      <div
+        className="tv-modal"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 680,
+          maxWidth: '100vw',
+          maxHeight: '90dvh',
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
         <div className="tv-modal-header">
           <div className="tv-modal-title">Symbol Search</div>
           <button className="tv-btn tv-btn-icon" onClick={onClose}>
@@ -229,7 +239,10 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
         </div>
 
         {/* Symbol List */}
-        <div className="tv-modal-list" style={{ maxHeight: 420 }}>
+        <div
+          className="tv-modal-list"
+          style={{ flex: 1, minHeight: 0, maxHeight: 'none', overflowY: 'auto' }}
+        >
           {filteredSymbols.map((item) => {
             const isSelected =
               item.symbol === currentSymbol.symbol &&
