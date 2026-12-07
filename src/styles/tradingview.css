@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark light;
 
-  /* TradingView Dark Theme Defaults */
-  --tv-bg-primary: #131722;
-  --tv-bg-secondary: #1e222d;
-  --tv-bg-tertiary: #2a2e39;
-  --tv-bg-hover: #2a2e39;
-  --tv-border: #2a2e39;
-  --tv-border-subtle: #232733;
+  /* TradingView Pitch Black Dark Theme Defaults */
+  --tv-bg-primary: #000000;
+  --tv-bg-secondary: #050507;
+  --tv-bg-tertiary: #111216;
+  --tv-bg-hover: #171920;
+  --tv-border: #1d1f27;
+  --tv-border-subtle: #12141a;
 
   --tv-text-primary: #d1d4dc;
   --tv-text-secondary: #787b86;
@@ -51,7 +51,6 @@
   --tv-text-secondary: #787b86;
   --tv-text-muted: #a3a6af;
 
-  --tv-accent: #2962ff;
   --tv-green: #089981;
   --tv-red: #f23645;
 }
@@ -2225,7 +2224,7 @@ body {
 
   .tv-modal-backdrop {
     display: block !important;
-    background: #131722 !important;
+    background: var(--tv-bg-primary) !important;
   }
 
   .tv-modal,
@@ -2248,7 +2247,7 @@ body {
     border: none !important;
     display: block !important;
     overflow: hidden !important;
-    background-color: #131722 !important;
+    background-color: var(--tv-bg-primary) !important;
   }
 
   .tv-modal-list {

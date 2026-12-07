@@ -30,6 +30,7 @@ import {
   MonitorDown,
   User,
   Globe,
+  Palette,
 } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
 import { AuthUser } from '../../services/authClient';
@@ -53,6 +54,8 @@ interface HeaderProps {
   onToggleIndicator: (indicator: IndicatorConfig) => void;
   isDarkMode: boolean;
   onToggleTheme: () => void;
+  accentColor?: string;
+  onChangeAccentColor?: (color: string) => void;
   onTakeSnapshot: () => void;
   onCompareSymbol: (symbol: MarketSymbol, color: string) => void;
   comparedSymbol: string | null;
@@ -112,6 +115,8 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleIndicator,
   isDarkMode,
   onToggleTheme,
+  accentColor = '#2962ff',
+  onChangeAccentColor,
   onTakeSnapshot,
   onCompareSymbol,
   comparedSymbol,
@@ -176,6 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [internalSettingsOpen, setInternalSettingsOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isLayoutOpen, setIsLayoutOpen] = useState(false);
+  const [isAccentOpen, setIsAccentOpen] = useState(false);
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
   const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -916,6 +922,89 @@ export const Header: React.FC<HeaderProps> = ({
             <Save size={15} />
           </button>
 
+          {/* Accent Color Picker */}
+          {onChangeAccentColor && (
+            <div style={{ position: 'relative' }}>
+              <button
+                className="tv-btn tv-btn-icon"
+                onClick={() => setIsAccentOpen((v) => !v)}
+                title="Change Accent Color"
+                style={{ color: accentColor }}
+              >
+                <Palette size={15} />
+              </button>
+              {isAccentOpen && (
+                <>
+                  <div
+                    style={{ position: 'fixed', inset: 0, zIndex: 140 }}
+                    onClick={() => setIsAccentOpen(false)}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 0,
+                      marginTop: 6,
+                      padding: 10,
+                      backgroundColor: 'var(--tv-bg-secondary)',
+                      border: '1px solid var(--tv-border)',
+                      borderRadius: 8,
+                      boxShadow: '0 10px 28px rgba(0, 0, 0, 0.75)',
+                      zIndex: 150,
+                      width: 204,
+                    }}
+                  >
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--tv-text-secondary)', marginBottom: 8 }}>
+                      Accent Color
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {['#2962ff', '#089981', '#8b5cf6', '#f59e0b', '#f43f5e', '#06b6d4', '#eab308'].map((col) => (
+                        <button
+                          key={col}
+                          onClick={() => {
+                            onChangeAccentColor(col);
+                            setIsAccentOpen(false);
+                          }}
+                          title={col}
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: '50%',
+                            backgroundColor: col,
+                            border: accentColor.toLowerCase() === col ? '2px solid #ffffff' : '1px solid var(--tv-border)',
+                            cursor: 'pointer',
+                          }}
+                        />
+                      ))}
+                      <label
+                        title="Custom Accent Color"
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          overflow: 'hidden',
+                          border: '1px solid var(--tv-border)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)',
+                        }}
+                      >
+                        <input
+                          type="color"
+                          value={accentColor}
+                          onChange={(e) => onChangeAccentColor(e.target.value)}
+                          style={{ opacity: 0, width: 22, height: 22, cursor: 'pointer' }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Theme Toggle */}
           <button
             className="tv-btn tv-btn-icon"
@@ -975,6 +1064,8 @@ export const Header: React.FC<HeaderProps> = ({
         settings={chartSettings}
         onUpdateSettings={onUpdateChartSettings}
         initialTab={settingsInitialTab}
+        accentColor={accentColor}
+        onChangeAccentColor={onChangeAccentColor}
       />
 
       <KeyboardShortcutsModal

@@ -1121,8 +1121,15 @@ export function App() {
   const [pineCode, setPineCode] = useState<string>(STRATEGY_TEMPLATES[0].code);
   const [strategyPerformance, setStrategyPerformance] = useState<StrategyPerformance | null>(null);
 
-  // Theme
+  // Theme & Accent Color
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
+  const [accentColor, setAccentColor] = useState<string>(() => {
+    try {
+      return localStorage.getItem('tv_accent_color') || '#2962ff';
+    } catch {
+      return '#2962ff';
+    }
+  });
 
   // Chart API Ref & DOM Area Ref for snapshots
   const chartApiRef = useRef<IChartApi | null>(null);
@@ -1136,10 +1143,23 @@ export function App() {
   const dataFeedRef = useRef<LiveDataFeed | null>(null);
   const replayTimerRef = useRef<number | null>(null);
 
-  // Sync theme attribute to document
+  // Sync theme attribute & accent color to document
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', isDarkMode ? 'dark' : 'light');
   }, [isDarkMode]);
+
+  useEffect(() => {
+    const clean = /^#[0-9a-fA-F]{6}$/.test(accentColor) ? accentColor : '#2962ff';
+    document.documentElement.style.setProperty('--tv-accent', clean);
+    document.documentElement.style.setProperty('--tv-accent-hover', clean);
+    const r = parseInt(clean.slice(1, 3), 16);
+    const g = parseInt(clean.slice(3, 5), 16);
+    const b = parseInt(clean.slice(5, 7), 16);
+    document.documentElement.style.setProperty('--tv-blue-subtle', `rgba(${r}, ${g}, ${b}, 0.16)`);
+    try {
+      localStorage.setItem('tv_accent_color', clean);
+    } catch {}
+  }, [accentColor]);
 
   // Helper to apply a live price tick (driven by Bid/Ask) across ALL cached timeframes of a symbol
   const applyTickAcrossSymbolTimeframes = (
@@ -1510,6 +1530,7 @@ export function App() {
       chartLayout,
       chartType,
       isDarkMode,
+      accentColor,
       siteFont,
       siteLanguage,
       timezone: currentTimezone,
@@ -1570,6 +1591,9 @@ export function App() {
       }
       if (data.chartType) setChartType(data.chartType);
       if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
+      if (typeof data.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(data.accentColor)) {
+        setAccentColor(data.accentColor);
+      }
       if (data.timezone) {
         setCurrentTimezone(data.timezone);
         try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
@@ -1792,6 +1816,7 @@ export function App() {
     authUser,
     chartType,
     isDarkMode,
+    accentColor,
     siteFont,
     siteLanguage,
     currentTimezone,
@@ -1923,6 +1948,9 @@ export function App() {
       }
       if (data.chartType) setChartType(data.chartType);
       if (typeof data.isDarkMode === 'boolean') setIsDarkMode(data.isDarkMode);
+      if (typeof data.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(data.accentColor)) {
+        setAccentColor(data.accentColor);
+      }
       if (data.timezone) {
         let existingTz: string | null = null;
         try {
@@ -2087,6 +2115,7 @@ export function App() {
     chartLayout,
     chartType,
     isDarkMode,
+    accentColor,
     siteFont,
     siteLanguage,
     currentTimezone,
@@ -2692,6 +2721,8 @@ export function App() {
         onToggleIndicator={handleToggleIndicator}
         isDarkMode={isDarkMode}
         onToggleTheme={() => setIsDarkMode(!isDarkMode)}
+        accentColor={accentColor}
+        onChangeAccentColor={setAccentColor}
         onTakeSnapshot={handleTakeSnapshot}
         onCompareSymbol={(sym, col) => {
           setComparedSymbol(sym.symbol);

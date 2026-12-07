@@ -20,6 +20,8 @@ interface ChartSettingsModalProps {
   settings: ChartSettings;
   onUpdateSettings: (newSettings: ChartSettings) => void;
   initialTab?: TabKey;
+  accentColor?: string;
+  onChangeAccentColor?: (color: string) => void;
 }
 
 type TabKey = 'symbol' | 'status_line' | 'scales' | 'canvas' | 'trading';
@@ -30,6 +32,8 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
   settings,
   onUpdateSettings,
   initialTab,
+  accentColor = '#2962ff',
+  onChangeAccentColor,
 }) => {
   const { tr } = useLanguage();
   const [activeTab, setActiveTab] = useState<TabKey>(initialTab || 'symbol');
@@ -739,6 +743,40 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                 </div>
 
                 <div>
+                  {onChangeAccentColor && (
+                    <div style={{ marginBottom: 14 }}>
+                      <div className="tv-settings-section-title">UI Accent Color</div>
+                      <div className="tv-settings-row">
+                        <span className="tv-settings-label">Accent</span>
+                        <div className="tv-settings-control" style={{ gap: 6, flexWrap: 'wrap' }}>
+                          {['#2962ff', '#089981', '#8b5cf6', '#f59e0b', '#f43f5e', '#06b6d4', '#eab308'].map((col) => (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => onChangeAccentColor(col)}
+                              style={{
+                                width: 18,
+                                height: 18,
+                                borderRadius: '50%',
+                                backgroundColor: col,
+                                border: accentColor.toLowerCase() === col ? '2px solid #ffffff' : '1px solid var(--tv-border)',
+                                cursor: 'pointer',
+                              }}
+                            />
+                          ))}
+                          <div className="tv-color-box">
+                            <input
+                              type="color"
+                              className="tv-color-input"
+                              value={accentColor}
+                              onChange={(e) => onChangeAccentColor(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="tv-settings-section-title">Watermark</div>
                   <div className="tv-settings-row">
                     <label className="tv-settings-label">

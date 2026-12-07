@@ -51,7 +51,7 @@ function renderHighlightedSymbol(symbolText: string, query: string): React.React
   return (
     <>
       {symbolText.slice(0, idx)}
-      <span style={{ color: '#2962ff' }}>{symbolText.slice(idx, idx + q.length)}</span>
+      <span style={{ color: 'var(--tv-accent)' }}>{symbolText.slice(idx, idx + q.length)}</span>
       {symbolText.slice(idx + q.length)}
     </>
   );
@@ -177,7 +177,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             ? {
                 width: '100%',
                 height: `${Math.round(viewportHeight)}px`,
-                backgroundColor: '#131722',
+                backgroundColor: 'var(--tv-bg-primary)',
               }
             : {
                 width: 780,
@@ -186,8 +186,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                 maxHeight: 680,
                 display: 'flex',
                 flexDirection: 'column',
-                backgroundColor: '#131722',
-                border: '1px solid #2a2e39',
+                backgroundColor: 'var(--tv-bg-primary)',
+                border: '1px solid var(--tv-border)',
                 borderRadius: 12,
               }
         }
@@ -198,7 +198,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
           style={{
             flexShrink: 0,
             padding: '12px 18px',
-            borderBottom: '1px solid #2a2e39',
+            borderBottom: '1px solid var(--tv-border)',
           }}
         >
           <div className="tv-modal-title" style={{ fontSize: 16, fontWeight: 600 }}>
@@ -221,7 +221,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             alignItems: 'center',
             gap: 10,
             padding: '10px 18px',
-            borderBottom: '1px solid #2a2e39',
+            borderBottom: '1px solid var(--tv-border)',
           }}
         >
           <Search size={17} style={{ color: '#787b86', flexShrink: 0 }} />
@@ -283,7 +283,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             alignItems: 'center',
             gap: 8,
             padding: '10px 18px',
-            borderBottom: '1px solid #2a2e39',
+            borderBottom: '1px solid var(--tv-border)',
             overflowX: 'auto',
           }}
         >
@@ -403,14 +403,14 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                   height: `${mobileListHeight}px`,
                   maxHeight: `${mobileListHeight}px`,
                   overflowY: 'auto',
-                  backgroundColor: '#131722',
+                  backgroundColor: 'var(--tv-bg-primary)',
                 }
               : {
                   flex: 1,
                   minHeight: 0,
                   maxHeight: 'none',
                   overflowY: 'auto',
-                  backgroundColor: '#131722',
+                  backgroundColor: 'var(--tv-bg-primary)',
                 }
           }
         >

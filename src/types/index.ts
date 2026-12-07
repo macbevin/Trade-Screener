@@ -672,11 +672,11 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
 
   // Canvas
   backgroundType: 'solid',
-  backgroundColor: '#131722',
-  backgroundColor2: '#1e222d',
+  backgroundColor: '#000000',
+  backgroundColor2: '#07080a',
   showGridLines: true,
-  vertGridColor: '#1e222d',
-  horzGridColor: '#1e222d',
+  vertGridColor: '#12141a',
+  horzGridColor: '#12141a',
   gridLineStyle: 'dashed',
   crosshairColor: '#787b86',
   crosshairStyle: 'dashed',
