@@ -2232,20 +2232,18 @@ body {
   .tv-ind-modal,
   .tv-settings-modal {
     position: fixed !important;
-    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    height: 100% !important;
-    max-height: 100% !important;
     border-radius: 0 !important;
-    overflow-x: hidden !important;
+    overflow: visible !important;
   }
 
   .tv-modal-list {
     overflow-x: hidden !important;
-    -webkit-overflow-scrolling: touch;
-    transform: translateZ(0);
   }
 
   .tv-ind-body {

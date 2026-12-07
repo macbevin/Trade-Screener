@@ -67,15 +67,38 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   const [activeTab, setActiveTab] = useState<MarketCategory>('all');
   const [selectedExchange, setSelectedExchange] = useState<string>('ALL');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
-  const [visibleCount, setVisibleCount] = useState<number>(80);
+  const [visibleCount, setVisibleCount] = useState<number>(35);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= 768
+      ? window.visualViewport?.height || window.innerHeight
+      : null
+  );
   const [watchlistSet, setWatchlistSet] = useState<Set<string>>(
     () => new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase()))
   );
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    setVisibleCount(80);
+    setVisibleCount(35);
   }, [search, activeTab, selectedExchange, selectedSector]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const updateHeight = () => {
+      if (window.innerWidth <= 768) {
+        setViewportHeight(window.visualViewport?.height || window.innerHeight);
+      } else {
+        setViewportHeight(null);
+      }
+    };
+    updateHeight();
+    window.visualViewport?.addEventListener('resize', updateHeight);
+    window.addEventListener('resize', updateHeight);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', updateHeight);
+      window.removeEventListener('resize', updateHeight);
+    };
+  }, []);
 
   useEffect(() => {
     const handleSymbolsUpdated = () => setTick((t) => t + 1);
@@ -149,8 +172,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
         style={{
           width: 780,
           maxWidth: '94vw',
-          height: '78vh',
-          maxHeight: 680,
+          height: viewportHeight ? `${Math.round(viewportHeight)}px` : '78vh',
+          maxHeight: viewportHeight ? `${Math.round(viewportHeight)}px` : 680,
           display: 'flex',
           flexDirection: 'column',
           backgroundColor: '#131722',
@@ -362,8 +385,6 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             maxHeight: 'none',
             overflowY: 'auto',
             backgroundColor: '#131722',
-            WebkitOverflowScrolling: 'touch',
-            transform: 'translateZ(0)',
           }}
         >
           {filteredSymbols.slice(0, visibleCount).map((item) => {
