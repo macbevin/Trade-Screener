@@ -1611,6 +1611,9 @@ export function App() {
           window.dispatchEvent(new CustomEvent('tv_watchlist_updated', { detail: data.watchlistSymbols }));
         } catch {}
       }
+      if (data.toolPreferences && typeof data.toolPreferences === 'object') {
+        try { localStorage.setItem('tv_tool_settings_v1', JSON.stringify(data.toolPreferences)); } catch {}
+      }
       if (data.defaultMultiMaTemplate && data.defaultMultiMaTemplate.type === 'MultiMA') {
         setDefaultMultiMaTemplate(data.defaultMultiMaTemplate);
         try { localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(data.defaultMultiMaTemplate)); } catch {}

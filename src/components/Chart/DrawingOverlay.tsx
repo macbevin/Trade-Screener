@@ -36,22 +36,37 @@ function calcDrawTicks(diff: number, refPrice: number): number {
   return Math.abs(Math.round(diff * mult));
 }
 
+const toolPreferencesMemory: Record<string, any> = {};
+
 export function getStoredToolPreferences(tool: DrawingTool): {
   color: string;
   lineWidth: number;
   lineStyle: 'solid' | 'dashed' | 'dotted';
   fillOpacity?: number;
+  extraData?: Record<string, any>;
 } {
+  if (toolPreferencesMemory[tool]) {
+    const m = toolPreferencesMemory[tool];
+    return {
+      color: m.color || DEFAULT_TOOL_COLOR,
+      lineWidth: m.lineWidth || DEFAULT_TOOL_WIDTH,
+      lineStyle: m.lineStyle || DEFAULT_TOOL_STYLE,
+      fillOpacity: typeof m.fillOpacity === 'number' ? m.fillOpacity : undefined,
+      extraData: m.extraData ? { ...m.extraData } : undefined,
+    };
+  }
   try {
     const saved = localStorage.getItem('tv_tool_settings_v1');
     if (saved) {
       const map = JSON.parse(saved);
       if (map && map[tool]) {
+        toolPreferencesMemory[tool] = map[tool];
         return {
           color: map[tool].color || DEFAULT_TOOL_COLOR,
           lineWidth: map[tool].lineWidth || DEFAULT_TOOL_WIDTH,
           lineStyle: map[tool].lineStyle || DEFAULT_TOOL_STYLE,
           fillOpacity: typeof map[tool].fillOpacity === 'number' ? map[tool].fillOpacity : undefined,
+          extraData: map[tool].extraData ? { ...map[tool].extraData } : undefined,
         };
       }
     }
@@ -67,19 +82,25 @@ export function getStoredToolPreferences(tool: DrawingTool): {
 
 export function saveToolPreferences(
   tool: DrawingTool,
-  prefs: Partial<{ color: string; lineWidth: number; lineStyle: 'solid' | 'dashed' | 'dotted'; fillOpacity: number }>
+  prefs: Partial<{
+    color: string;
+    lineWidth: number;
+    lineStyle: 'solid' | 'dashed' | 'dotted';
+    fillOpacity: number;
+    extraData: Record<string, any>;
+  }>
 ): void {
+  const existingMem = toolPreferencesMemory[tool] || {
+    color: DEFAULT_TOOL_COLOR,
+    lineWidth: DEFAULT_TOOL_WIDTH,
+    lineStyle: DEFAULT_TOOL_STYLE,
+  };
+  const nextToolPref = { ...existingMem, ...prefs };
+  toolPreferencesMemory[tool] = nextToolPref;
   try {
     const saved = localStorage.getItem('tv_tool_settings_v1');
     const map = saved ? JSON.parse(saved) : {};
-    map[tool] = {
-      ...(map[tool] || {
-        color: DEFAULT_TOOL_COLOR,
-        lineWidth: DEFAULT_TOOL_WIDTH,
-        lineStyle: DEFAULT_TOOL_STYLE,
-      }),
-      ...prefs,
-    };
+    map[tool] = nextToolPref;
     localStorage.setItem('tv_tool_settings_v1', JSON.stringify(map));
   } catch {
     // ignore
@@ -513,7 +534,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         ? prefs.fillOpacity ?? getDefaultFillOpacity(activeTool)
         : undefined,
       text: activeTool === 'text' ? 'Text Note' : activeTool === 'sticky_note' ? 'Sticky Note' : undefined,
-      extraData: activeTool === 'fixed_range_volume_profile' ? { ...DEFAULT_FRVP_OPTIONS } : undefined,
+      extraData:
+        activeTool === 'fixed_range_volume_profile'
+          ? { ...DEFAULT_FRVP_OPTIONS, ...(prefs.extraData || {}) }
+          : prefs.extraData
+          ? { ...prefs.extraData }
+          : undefined,
     };
     onAddDrawing(newDrawing);
     isDrawingRef.current = false;
@@ -929,6 +955,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         lineWidth: updated.lineWidth,
         lineStyle: updated.lineStyle,
         ...(updated.fillOpacity !== undefined ? { fillOpacity: updated.fillOpacity } : {}),
+        ...(updated.extraData ? { extraData: updated.extraData } : {}),
       });
     };
 

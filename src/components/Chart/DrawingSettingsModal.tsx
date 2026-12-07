@@ -75,6 +75,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
         lineWidth: draft.lineWidth,
         lineStyle: draft.lineStyle,
         ...(draft.fillOpacity !== undefined ? { fillOpacity: draft.fillOpacity } : {}),
+        ...(draft.extraData ? { extraData: draft.extraData } : {}),
       });
       onClose();
     }
