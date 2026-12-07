@@ -1425,6 +1425,67 @@ export function parseTradingViewQuery(rawQuery: string): { exchangeFilter: strin
   return { exchangeFilter: null, symQuery: trimmed };
 }
 
+const MARKET_CAP_PRIORITY: string[] = [
+  // Top Crypto & Dominance
+  'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'TRX', 'AVAX', 'TON',
+  'LINK', 'SUI', 'SHIB', 'DOT', 'BCH', 'LTC', 'NEAR', 'UNI', 'APT', 'AAVE',
+  'TAO', 'PEPE', 'ETC', 'ICP', 'RENDER', 'FET', 'INJ', 'ARB', 'OP', 'TIA',
+  'HYPE', 'ONDO', 'SEI', 'WIF', 'BTC.D', 'TOTAL', 'USDT.D', 'ETH.D', 'TOTAL2', 'TOTAL3',
+  // Top Global Stocks & ETFs
+  'NVDA', 'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO', 'BRK.B', 'TSM',
+  '2330', 'LLY', 'WMT', 'JPM', 'V', 'XOM', 'MA', 'UNH', 'ORCL', 'COST',
+  'HD', 'NFLX', 'AMD', 'ASML', 'SAP', '2222', '0700', '005930', '7203', 'MC',
+  'RELIANCE', 'TCS', 'HDFCBANK', 'BHARTIARTL', 'ICICIBANK', 'INFY', 'SBIN', 'ITC', 'LT',
+  'SPY', 'QQQ', 'VOO', 'IWM', 'DIA', 'COIN', 'MSTR', 'PLTR',
+  // Top Indices
+  'SPX', 'NDX', 'DJI', 'RUT', 'DXY', 'VIX', 'NIFTY', 'BANKNIFTY', 'SENSEX',
+  'UKX', 'DAX', 'NI225', 'HSI', 'CAC', 'SX5E', 'KOSPI', 'ASX200', 'TSX', 'IBOV',
+  // Top Forex & Metals
+  'EURUSD', 'USDJPY', 'GBPUSD', 'XAUUSD', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
+  'XAGUSD', 'EURJPY', 'GBPJPY', 'EURGBP', 'USDINR', 'USDCNH',
+  // Top Futures
+  'ES1!', 'NQ1!', 'GC1!', 'CL1!', 'YM1!', 'RTY1!', 'SI1!', 'NG1!', 'ZB1!', 'ZN1!', 'HG1!', 'BRN1!',
+  // Top Bonds & Economy
+  'US10Y', 'US02Y', 'US30Y', 'US05Y', 'DE10Y', 'GB10Y', 'JP10Y', 'IN10Y', 'CN10Y',
+  'USGDP', 'USCPI', 'USPCE', 'FEDFUNDS', 'USUNRATE', 'USM2', 'ECBRATE', 'BOERATE', 'BOJRATE', 'RBIRATE',
+];
+
+const EXCHANGE_PRIORITY: Record<string, number> = {
+  BINANCE: 0,
+  'BINANCE FUTURES': 1,
+  BYBIT: 2,
+  OKX: 3,
+  COINBASE: 4,
+  BINGX: 5,
+  BITGET: 6,
+  MEXC: 7,
+  KRAKEN: 8,
+  NASDAQ: 0,
+  NYSE: 1,
+  NSE: 2,
+  BSE: 3,
+  OANDA: 0,
+  FXCM: 1,
+  FOREXCOM: 2,
+  SP: 0,
+  DJ: 1,
+  TVC: 2,
+  CME: 0,
+  COMEX: 1,
+  NYMEX: 2,
+  CBOT: 3,
+};
+
+function getMarketCapRank(s: MarketSymbol): number {
+  const sym = s.symbol.toUpperCase();
+  const base = (s.baseAsset || sym.replace(/USDT\.P$|USD\.P$|USDT$|USD$/, '')).toUpperCase();
+  const idxSym = MARKET_CAP_PRIORITY.indexOf(sym);
+  if (idxSym !== -1) return idxSym;
+  const idxBase = MARKET_CAP_PRIORITY.indexOf(base);
+  if (idxBase !== -1) return idxBase;
+  return 9999;
+}
+
 // Dynamically search across all curated symbols AND all 1,800+ live Binance symbols
 export function searchAllMarketSymbols(
   query: string,
@@ -1451,18 +1512,27 @@ export function searchAllMarketSymbols(
     return matchesCat && matchesExchange && matchesQ;
   });
 
-  // Sort curated matches by relevance: exact symbol -> prefix -> name/contains
-  if (q) {
+  if (!q) {
+    // Sort by Top Market Cap assets in their respective sectors, then primary exchange, then price
     localMatches.sort((a, b) => {
-      const aSym = a.symbol.toUpperCase();
-      const bSym = b.symbol.toUpperCase();
-      const aExact = aSym === q ? 0 : aSym.startsWith(q) ? 1 : aSym.includes(q) ? 2 : 3;
-      const bExact = bSym === q ? 0 : bSym.startsWith(q) ? 1 : bSym.includes(q) ? 2 : 3;
-      return aExact - bExact;
+      const rankDiff = getMarketCapRank(a) - getMarketCapRank(b);
+      if (rankDiff !== 0) return rankDiff;
+      const aEx = EXCHANGE_PRIORITY[a.exchange.toUpperCase()] ?? 50;
+      const bEx = EXCHANGE_PRIORITY[b.exchange.toUpperCase()] ?? 50;
+      if (aEx !== bEx) return aEx - bEx;
+      return (b.price || 0) - (a.price || 0);
     });
+    return localMatches;
   }
 
-  if (!q) return localMatches;
+  // Sort curated matches by relevance: exact symbol -> prefix -> name/contains
+  localMatches.sort((a, b) => {
+    const aSym = a.symbol.toUpperCase();
+    const bSym = b.symbol.toUpperCase();
+    const aExact = aSym === q ? 0 : aSym.startsWith(q) ? 1 : aSym.includes(q) ? 2 : 3;
+    const bExact = bSym === q ? 0 : bSym.startsWith(q) ? 1 : bSym.includes(q) ? 2 : 3;
+    return aExact - bExact;
+  });
 
   // 2. Dynamic Binance lookup across ALL 1,800+ live Spot & Futures contracts
   const dynamicPerps: Array<{ symObj: MarketSymbol; score: number; vol: number }> = [];

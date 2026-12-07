@@ -67,10 +67,15 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
   const [activeTab, setActiveTab] = useState<MarketCategory>('all');
   const [selectedExchange, setSelectedExchange] = useState<string>('ALL');
   const [selectedSector, setSelectedSector] = useState<string>('ALL');
+  const [visibleCount, setVisibleCount] = useState<number>(80);
   const [watchlistSet, setWatchlistSet] = useState<Set<string>>(
     () => new Set(getSavedWatchlistSymbols().map((s) => s.toUpperCase()))
   );
   const [, setTick] = useState(0);
+
+  useEffect(() => {
+    setVisibleCount(80);
+  }, [search, activeTab, selectedExchange, selectedSector]);
 
   useEffect(() => {
     const handleSymbolsUpdated = () => setTick((t) => t + 1);
@@ -356,9 +361,10 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             minHeight: 0,
             maxHeight: 'none',
             overflowY: 'auto',
+            backgroundColor: '#131722',
           }}
         >
-          {filteredSymbols.map((item) => {
+          {filteredSymbols.slice(0, visibleCount).map((item) => {
             const isSelected =
               item.symbol === currentSymbol.symbol &&
               item.exchange.toUpperCase() === currentSymbol.exchange.toUpperCase();
@@ -575,6 +581,26 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                 </div>
               </div>
               <div style={{ fontSize: 12, color: '#2962ff', fontWeight: 600 }}>Open →</div>
+            </div>
+          )}
+
+          {filteredSymbols.length > visibleCount && (
+            <div style={{ padding: '12px 18px', textAlign: 'center', borderBottom: '1px solid rgba(42, 46, 57, 0.55)' }}>
+              <button
+                onClick={() => setVisibleCount((c) => c + 100)}
+                style={{
+                  background: '#2a2e39',
+                  color: '#d1d4dc',
+                  border: 'none',
+                  borderRadius: 9999,
+                  padding: '6px 18px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Show more ({filteredSymbols.length - visibleCount} remaining)
+              </button>
             </div>
           )}
 
