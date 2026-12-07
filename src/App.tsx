@@ -1519,8 +1519,14 @@ export function App() {
       drawingsHidden,
       drawingsLocked,
       magnetMode,
-      tabs: tabs.map((t) => ({ ...t, symbol: t.symbol })),
-      activeTabId,
+      tabs:
+        typeof window !== 'undefined' && window.innerWidth <= 768 && lastCloudDesktopTabsRef.current.tabs?.length
+          ? lastCloudDesktopTabsRef.current.tabs
+          : tabs.map((t) => ({ ...t, symbol: t.symbol })),
+      activeTabId:
+        typeof window !== 'undefined' && window.innerWidth <= 768 && lastCloudDesktopTabsRef.current.activeTabId
+          ? lastCloudDesktopTabsRef.current.activeTabId
+          : activeTabId,
       alerts,
       pineCode,
       watchlistSymbols: readJsonLS('tv_watchlist_symbols_v1'),
@@ -1539,6 +1545,7 @@ export function App() {
 
   const latestBuildPayloadRef = useRef(buildFullStatePayload);
   latestBuildPayloadRef.current = buildFullStatePayload;
+  const lastCloudDesktopTabsRef = useRef<{ tabs?: WorkspaceTab[]; activeTabId?: string }>({});
 
   const applyCloudSettings = (data: any) => {
     if (!data || typeof data !== 'object' || Object.keys(data).length === 0) return;
@@ -1607,6 +1614,38 @@ export function App() {
       if (data.defaultMultiMaTemplate && data.defaultMultiMaTemplate.type === 'MultiMA') {
         setDefaultMultiMaTemplate(data.defaultMultiMaTemplate);
         try { localStorage.setItem('tv_multima_default_template_v1', JSON.stringify(data.defaultMultiMaTemplate)); } catch {}
+      }
+      if (Array.isArray(data.tabs) && data.tabs.length > 0) {
+        lastCloudDesktopTabsRef.current = {
+          tabs: data.tabs,
+          activeTabId: typeof data.activeTabId === 'string' ? data.activeTabId : data.tabs[0]?.id,
+        };
+        const isDesktopViewport = typeof window === 'undefined' || window.innerWidth > 768;
+        if (isDesktopViewport) {
+          setTabs(data.tabs);
+          try {
+            localStorage.setItem('tv_workspace_tabs_v1', JSON.stringify(data.tabs));
+          } catch {}
+          const nextActiveId =
+            typeof data.activeTabId === 'string' && data.tabs.some((t: any) => t.id === data.activeTabId)
+              ? data.activeTabId
+              : data.tabs[0]?.id;
+          if (nextActiveId) {
+            setActiveTabId(nextActiveId);
+            try {
+              localStorage.setItem('tv_active_tab_id_v1', nextActiveId);
+            } catch {}
+            const activeTabObj = data.tabs.find((t: any) => t.id === nextActiveId);
+            if (activeTabObj?.symbol) {
+              const foundSym =
+                COMPREHENSIVE_SYMBOLS.find((s) => s.symbol === activeTabObj.symbol.symbol) ||
+                activeTabObj.symbol;
+              setCurrentSymbol(foundSym);
+            }
+            if (activeTabObj?.timeframe) setTimeframe(activeTabObj.timeframe);
+            if (activeTabObj?.chartType) setChartType(activeTabObj.chartType);
+          }
+        }
       }
       if (Array.isArray(data.globalIndicators)) {
         setGlobalIndicators(data.globalIndicators);
@@ -1764,6 +1803,7 @@ export function App() {
     pineCode,
     defaultMultiMaTemplate,
     globalIndicators,
+    ...(typeof window === 'undefined' || window.innerWidth > 768 ? [tabs, activeTabId] : [null, null]),
   ]);
 
   // Cross-device live sync: 0ms same-device BroadcastChannel + 1s lightweight pull when visible
@@ -2055,6 +2095,7 @@ export function App() {
     magnetMode,
     alerts,
     pineCode,
+    tabs,
     activeTabId,
   ]);
 
