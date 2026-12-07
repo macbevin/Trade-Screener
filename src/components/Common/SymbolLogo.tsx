@@ -402,3 +402,78 @@ export const SymbolLogo: React.FC<SymbolLogoProps> = ({ symbol, size = 28 }) => 
     </div>
   );
 };
+
+const EXCHANGE_DOMAINS: Record<string, { domain: string; color: string; short: string }> = {
+  BINANCE: { domain: 'binance.com', color: '#F0B90B', short: 'BN' },
+  BINGX: { domain: 'bingx.com', color: '#2354E6', short: 'BX' },
+  BYBIT: { domain: 'bybit.com', color: '#F7A600', short: 'BB' },
+  OKX: { domain: 'okx.com', color: '#111111', short: 'OK' },
+  BITGET: { domain: 'bitget.com', color: '#00F0FF', short: 'BG' },
+  MEXC: { domain: 'mexc.com', color: '#2EBD85', short: 'MX' },
+  COINBASE: { domain: 'coinbase.com', color: '#0052FF', short: 'CB' },
+  KRAKEN: { domain: 'kraken.com', color: '#5741D9', short: 'KR' },
+  OANDA: { domain: 'oanda.com', color: '#00B050', short: 'OA' },
+  FXCM: { domain: 'fxcm.com', color: '#1D4ED8', short: 'FX' },
+  FOREXCOM: { domain: 'forex.com', color: '#0F766E', short: 'FC' },
+  NASDAQ: { domain: 'nasdaq.com', color: '#0096D6', short: 'NQ' },
+  NYSE: { domain: 'nyse.com', color: '#0A2540', short: 'NY' },
+  NSE: { domain: 'nseindia.com', color: '#E11D48', short: 'NS' },
+  BSE: { domain: 'bseindia.com', color: '#DC2626', short: 'BS' },
+  SP: { domain: 'spglobal.com', color: '#CC0000', short: 'SP' },
+  TVC: { domain: 'tradingview.com', color: '#2962FF', short: 'TV' },
+  CRYPTOCAP: { domain: 'tradingview.com', color: '#F59E0B', short: 'CC' },
+  COMEX: { domain: 'cmegroup.com', color: '#0284C7', short: 'CX' },
+  NYMEX: { domain: 'cmegroup.com', color: '#0369A1', short: 'NM' },
+  CBOT: { domain: 'cmegroup.com', color: '#1D4ED8', short: 'CB' },
+  CBOE: { domain: 'cboe.com', color: '#2563EB', short: 'CO' },
+  ECONOMICS: { domain: 'tradingeconomics.com', color: '#4B5563', short: 'EC' },
+  FRED: { domain: 'stlouisfed.org', color: '#1E3A8A', short: 'FR' },
+};
+
+export const ExchangeLogo: React.FC<{ exchange: string; size?: number }> = ({ exchange, size = 14 }) => {
+  const [failed, setFailed] = useState(false);
+  const key = (exchange || '').toUpperCase().trim();
+  const meta = EXCHANGE_DOMAINS[key];
+
+  useEffect(() => {
+    setFailed(false);
+  }, [exchange]);
+
+  if (meta && !failed) {
+    return (
+      <img
+        src={`https://www.google.com/s2/favicons?domain=${meta.domain}&sz=32`}
+        alt={exchange}
+        onError={() => setFailed(true)}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: '50%',
+          objectFit: 'cover',
+          flexShrink: 0,
+          backgroundColor: '#1e222d',
+        }}
+      />
+    );
+  }
+
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        backgroundColor: meta?.color || '#4b5563',
+        color: '#ffffff',
+        fontSize: Math.max(7, Math.round(size * 0.48)),
+        fontWeight: 700,
+        flexShrink: 0,
+      }}
+    >
+      {meta?.short || key.slice(0, 2) || 'EX'}
+    </span>
+  );
+};

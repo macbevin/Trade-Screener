@@ -9,7 +9,7 @@ import {
   formatSymbolPrice,
 } from '../../services/dataFeed';
 import { getSavedWatchlistSymbols, saveWatchlistSymbols } from '../RightSidebar/Watchlist';
-import { SymbolLogo } from '../Common/SymbolLogo';
+import { SymbolLogo, ExchangeLogo } from '../Common/SymbolLogo';
 
 interface SymbolSearchModalProps {
   isOpen: boolean;
@@ -157,7 +157,9 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
         {/* Symbol List */}
         <div className="tv-modal-list" style={{ maxHeight: 420 }}>
           {filteredSymbols.map((item) => {
-            const isSelected = item.symbol === currentSymbol.symbol;
+            const isSelected =
+              item.symbol === currentSymbol.symbol &&
+              item.exchange.toUpperCase() === currentSymbol.exchange.toUpperCase();
             const isUp = item.change24h >= 0;
 
             return (
@@ -180,15 +182,19 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
                       <span style={{ fontWeight: 700, fontSize: 14 }}>{item.symbol}</span>
                       <span
                         style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
                           fontSize: 10,
                           backgroundColor: 'var(--tv-bg-primary)',
-                          padding: '1px 5px',
-                          borderRadius: 3,
+                          padding: '1px 6px',
+                          borderRadius: 4,
                           color: item.exchange === 'CRYPTOCAP' ? '#f59e0b' : 'var(--tv-text-secondary)',
-                          fontWeight: item.exchange === 'CRYPTOCAP' ? 700 : 500,
+                          fontWeight: item.exchange === 'CRYPTOCAP' ? 700 : 600,
                         }}
                       >
-                        {item.exchange}
+                        <ExchangeLogo exchange={item.exchange} size={12} />
+                        <span>{item.exchange}</span>
                       </span>
                       {item.sector && (
                         <span

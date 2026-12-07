@@ -577,6 +577,43 @@ const COMPACT_TRADINGVIEW_DEFS: CompactSymbolDef[] = [
   { symbol: 'BOERATE', name: 'Bank of England Bank Rate', category: 'economy', exchange: 'ECONOMICS', price: 4.75, change24h: 0, volume24h: 'BOE', digits: 2, baseAsset: 'BOE', quoteAsset: '%', sector: 'Central Bank Policy' },
   { symbol: 'BOJRATE', name: 'Bank of Japan Policy Interest Rate', category: 'economy', exchange: 'ECONOMICS', price: 0.25, change24h: 0, volume24h: 'BOJ', digits: 2, baseAsset: 'BOJ', quoteAsset: '%', sector: 'Central Bank Policy' },
   { symbol: 'RBIRATE', name: 'Reserve Bank of India Repo Rate', category: 'economy', exchange: 'ECONOMICS', price: 6.5, change24h: 0, volume24h: 'RBI', digits: 2, baseAsset: 'RBI', quoteAsset: '%', sector: 'Central Bank Policy' },
+
+  // =========================================================================
+  // MULTI-EXCHANGE PERPETUALS & SPOT (BINANCE, BINGX, BYBIT, OKX, BITGET, COINBASE)
+  // =========================================================================
+  { symbol: 'BTCUSDT.P', name: 'Bitcoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINANCE', price: 89420.5, change24h: 2.14, volume24h: '28.4B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'BTCUSDT.P', name: 'Bitcoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINGX', price: 89418.2, change24h: 2.13, volume24h: '9.8B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'BTCUSDT.P', name: 'Bitcoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BYBIT', price: 89425.0, change24h: 2.15, volume24h: '16.2B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'BTCUSDT.P', name: 'Bitcoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'OKX', price: 89419.8, change24h: 2.12, volume24h: '11.4B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'BTCUSDT.P', name: 'Bitcoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BITGET', price: 89421.0, change24h: 2.14, volume24h: '7.1B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'ETHUSDT.P', name: 'Ethereum / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINANCE', price: 3125.4, change24h: 1.85, volume24h: '14.2B', digits: 2, baseAsset: 'ETH', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'ETHUSDT.P', name: 'Ethereum / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINGX', price: 3125.1, change24h: 1.84, volume24h: '4.6B', digits: 2, baseAsset: 'ETH', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'ETHUSDT.P', name: 'Ethereum / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BYBIT', price: 3125.8, change24h: 1.86, volume24h: '8.9B', digits: 2, baseAsset: 'ETH', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'ETHUSDT.P', name: 'Ethereum / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'OKX', price: 3125.2, change24h: 1.84, volume24h: '6.3B', digits: 2, baseAsset: 'ETH', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'SOLUSDT.P', name: 'Solana / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINANCE', price: 188.45, change24h: 3.42, volume24h: '6.1B', digits: 2, baseAsset: 'SOL', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'SOLUSDT.P', name: 'Solana / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINGX', price: 188.42, change24h: 3.41, volume24h: '2.1B', digits: 2, baseAsset: 'SOL', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'SOLUSDT.P', name: 'Solana / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BYBIT', price: 188.49, change24h: 3.44, volume24h: '3.9B', digits: 2, baseAsset: 'SOL', quoteAsset: 'USDT', sector: 'Layer 1 Perpetuals' },
+  { symbol: 'XRPUSDT.P', name: 'Ripple / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINANCE', price: 2.184, change24h: 1.65, volume24h: '4.2B', digits: 4, baseAsset: 'XRP', quoteAsset: 'USDT', sector: 'Payments Perpetuals' },
+  { symbol: 'XRPUSDT.P', name: 'Ripple / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINGX', price: 2.1835, change24h: 1.64, volume24h: '1.4B', digits: 4, baseAsset: 'XRP', quoteAsset: 'USDT', sector: 'Payments Perpetuals' },
+  { symbol: 'DOGEUSDT.P', name: 'Dogecoin / TetherUS Perpetual', category: 'perps', altCategories: ['crypto'], exchange: 'BINGX', price: 0.2845, change24h: 4.12, volume24h: '1.8B', digits: 5, baseAsset: 'DOGE', quoteAsset: 'USDT', sector: 'Meme Perpetuals' },
+  { symbol: 'BTCUSDT', name: 'Bitcoin / TetherUS', category: 'crypto', exchange: 'BINGX', price: 89415.0, change24h: 2.12, volume24h: '3.2B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Spot' },
+  { symbol: 'BTCUSDT', name: 'Bitcoin / TetherUS', category: 'crypto', exchange: 'BYBIT', price: 89421.0, change24h: 2.14, volume24h: '5.1B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Spot' },
+  { symbol: 'BTCUSDT', name: 'Bitcoin / TetherUS', category: 'crypto', exchange: 'OKX', price: 89418.5, change24h: 2.13, volume24h: '4.4B', digits: 2, baseAsset: 'BTC', quoteAsset: 'USDT', sector: 'Layer 1 Spot' },
+
+  // =========================================================================
+  // MULTI-BROKER FOREX & METALS (OANDA, FXCM, FOREXCOM)
+  // =========================================================================
+  { symbol: 'XAUUSD', name: 'Gold Spot / U.S. Dollar', category: 'forex', altCategories: ['futures'], exchange: 'OANDA', price: 2665.4, change24h: 0.78, volume24h: 'FX', digits: 2, baseAsset: 'XAU', quoteAsset: 'USD', sector: 'Precious Metals' },
+  { symbol: 'XAUUSD', name: 'Gold Spot / U.S. Dollar', category: 'forex', altCategories: ['futures'], exchange: 'FXCM', price: 2665.2, change24h: 0.77, volume24h: 'FX', digits: 2, baseAsset: 'XAU', quoteAsset: 'USD', sector: 'Precious Metals' },
+  { symbol: 'XAGUSD', name: 'Silver Spot / U.S. Dollar', category: 'forex', altCategories: ['futures'], exchange: 'OANDA', price: 31.42, change24h: 1.15, volume24h: 'FX', digits: 3, baseAsset: 'XAG', quoteAsset: 'USD', sector: 'Precious Metals' },
+  { symbol: 'EURUSD', name: 'Euro / U.S. Dollar', category: 'forex', exchange: 'OANDA', price: 1.0568, change24h: 0.24, volume24h: 'FX', digits: 5, baseAsset: 'EUR', quoteAsset: 'USD', sector: 'Major Pairs' },
+  { symbol: 'EURUSD', name: 'Euro / U.S. Dollar', category: 'forex', exchange: 'FXCM', price: 1.0569, change24h: 0.25, volume24h: 'FX', digits: 5, baseAsset: 'EUR', quoteAsset: 'USD', sector: 'Major Pairs' },
+  { symbol: 'GBPUSD', name: 'British Pound / U.S. Dollar', category: 'forex', exchange: 'OANDA', price: 1.2742, change24h: 0.19, volume24h: 'FX', digits: 5, baseAsset: 'GBP', quoteAsset: 'USD', sector: 'Major Pairs' },
+  { symbol: 'USDJPY', name: 'U.S. Dollar / Japanese Yen', category: 'forex', exchange: 'OANDA', price: 149.85, change24h: -0.35, volume24h: 'FX', digits: 3, baseAsset: 'USD', quoteAsset: 'JPY', sector: 'Major Pairs' },
+  { symbol: 'AUDUSD', name: 'Australian Dollar / U.S. Dollar', category: 'forex', exchange: 'OANDA', price: 0.6425, change24h: 0.31, volume24h: 'FX', digits: 5, baseAsset: 'AUD', quoteAsset: 'USD', sector: 'Major Pairs' },
+  { symbol: 'USDCAD', name: 'U.S. Dollar / Canadian Dollar', category: 'forex', exchange: 'OANDA', price: 1.4125, change24h: -0.18, volume24h: 'FX', digits: 5, baseAsset: 'USD', quoteAsset: 'CAD', sector: 'Major Pairs' },
+  { symbol: 'USDCHF', name: 'U.S. Dollar / Swiss Franc', category: 'forex', exchange: 'OANDA', price: 0.8812, change24h: -0.14, volume24h: 'FX', digits: 5, baseAsset: 'USD', quoteAsset: 'CHF', sector: 'Major Pairs' },
+  { symbol: 'GBPJPY', name: 'British Pound / Japanese Yen', category: 'forex', exchange: 'OANDA', price: 190.94, change24h: -0.12, volume24h: 'FX', digits: 3, baseAsset: 'GBP', quoteAsset: 'JPY', sector: 'Cross Pairs' },
 ];
 
 export const EXTRA_TRADINGVIEW_SYMBOLS: MarketSymbol[] = COMPACT_TRADINGVIEW_DEFS.map(buildSymbol);

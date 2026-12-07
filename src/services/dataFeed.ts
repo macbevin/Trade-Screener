@@ -10,14 +10,14 @@ export const COMPREHENSIVE_SYMBOLS: MarketSymbol[] = (() => {
   const seen = new Set<string>();
   const merged: MarketSymbol[] = [];
   for (const s of BASE_SYMBOLS) {
-    const key = s.symbol.toUpperCase();
+    const key = `${(s.exchange || 'MARKET').toUpperCase()}:${s.symbol.toUpperCase()}`;
     if (!seen.has(key)) {
       seen.add(key);
       merged.push(s);
     }
   }
   for (const s of EXTRA_TRADINGVIEW_SYMBOLS) {
-    const key = s.symbol.toUpperCase();
+    const key = `${(s.exchange || 'MARKET').toUpperCase()}:${s.symbol.toUpperCase()}`;
     if (!seen.has(key)) {
       seen.add(key);
       merged.push(s);
@@ -31,7 +31,7 @@ export const COMPREHENSIVE_SYMBOLS: MarketSymbol[] = (() => {
         if (Array.isArray(customList)) {
           for (const s of customList) {
             if (s && s.symbol) {
-              const key = s.symbol.toUpperCase();
+              const key = `${(s.exchange || 'MARKET').toUpperCase()}:${s.symbol.toUpperCase()}`;
               if (!seen.has(key)) {
                 seen.add(key);
                 merged.push(s);
