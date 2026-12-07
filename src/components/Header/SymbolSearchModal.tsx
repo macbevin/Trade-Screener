@@ -104,14 +104,14 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
           flexDirection: 'column',
         }}
       >
-        <div className="tv-modal-header">
+        <div className="tv-modal-header" style={{ flexShrink: 0 }}>
           <div className="tv-modal-title">Symbol Search</div>
           <button className="tv-btn tv-btn-icon" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
 
-        <div className="tv-modal-search">
+        <div className="tv-modal-search" style={{ flexShrink: 0 }}>
           <div style={{ position: 'relative' }}>
             <Search
               size={16}
@@ -144,10 +144,13 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
         <div
           style={{
             display: 'flex',
+            alignItems: 'center',
             gap: 4,
             padding: '8px 18px',
             borderBottom: '1px solid var(--tv-border)',
             overflowX: 'auto',
+            flexShrink: 0,
+            scrollbarWidth: 'thin',
           }}
         >
           {(
@@ -166,7 +169,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             <button
               key={tab}
               className={`tv-btn ${activeTab === tab ? 'active' : ''}`}
-              style={{ fontSize: 11, padding: '3px 8px', gap: 4 }}
+              style={{ fontSize: 11, padding: '3px 8px', gap: 4, flexShrink: 0, whiteSpace: 'nowrap' }}
               onClick={() => {
                 setActiveTab(tab as MarketCategory);
                 setSelectedExchange('ALL');
@@ -189,6 +192,8 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             borderBottom: '1px solid var(--tv-border)',
             backgroundColor: 'var(--tv-bg-primary)',
             overflowX: 'auto',
+            flexShrink: 0,
+            scrollbarWidth: 'thin',
           }}
         >
           <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--tv-text-secondary)', flexShrink: 0 }}>
