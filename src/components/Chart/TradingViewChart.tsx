@@ -427,8 +427,11 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   candlesLengthRef.current = candles.length;
   const activeRangeKeyRef = useRef<string>(`${currentSymbol.symbol}_${timeframe}`);
   activeRangeKeyRef.current = `${currentSymbol.symbol}_${timeframe}`;
+  const committedRangeKeyRef = useRef<string>(`${currentSymbol.symbol}_${timeframe}`);
   const restoringRangeRef = useRef<boolean>(false);
-  const savedRangesRef = useRef<Record<string, { from: number; to: number }>>(
+  const savedRangesRef = useRef<
+    Record<string, { from: number; to: number; priceFrom?: number; priceTo?: number; autoScale?: boolean }>
+  >(
     (() => {
       try {
         const raw = localStorage.getItem('tv_chart_visible_ranges_v1');
@@ -439,6 +442,33 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     })()
   );
   const saveRangeTimerRef = useRef<number | null>(null);
+
+  const captureCurrentViewportState = () => {
+    const chart = chartRef.current;
+    if (!chart || restoringRangeRef.current || candlesLengthRef.current === 0) return;
+    const key = committedRangeKeyRef.current;
+    if (!key) return;
+    try {
+      const logical = chart.timeScale().getVisibleLogicalRange();
+      if (!logical || !isFinite(logical.from) || !isFinite(logical.to)) return;
+      const ps = chart.priceScale('right');
+      const psOpts = ps.options();
+      const psRange = ps.getVisibleRange();
+      savedRangesRef.current[key] = {
+        from: logical.from,
+        to: logical.to,
+        autoScale: psOpts.autoScale,
+        priceFrom: psRange && isFinite(psRange.from) ? psRange.from : undefined,
+        priceTo: psRange && isFinite(psRange.to) ? psRange.to : undefined,
+      };
+      if (saveRangeTimerRef.current) window.clearTimeout(saveRangeTimerRef.current);
+      saveRangeTimerRef.current = window.setTimeout(() => {
+        try {
+          localStorage.setItem('tv_chart_visible_ranges_v1', JSON.stringify(savedRangesRef.current));
+        } catch {}
+      }, 200);
+    } catch {}
+  };
   const [scaleAddBtn, setScaleAddBtn] = useState<{
     visible: boolean;
     y: number;
@@ -796,18 +826,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         const logical = chart.timeScale().getVisibleLogicalRange();
         const scrolled = logical ? logical.to < candlesLengthRef.current - 6 : false;
         setIsScrolledBack((prev) => (prev !== scrolled ? scrolled : prev));
-        if (logical && !restoringRangeRef.current && candlesLengthRef.current > 0) {
-          savedRangesRef.current[activeRangeKeyRef.current] = {
-            from: logical.from,
-            to: logical.to,
-          };
-          if (saveRangeTimerRef.current) window.clearTimeout(saveRangeTimerRef.current);
-          saveRangeTimerRef.current = window.setTimeout(() => {
-            try {
-              localStorage.setItem('tv_chart_visible_ranges_v1', JSON.stringify(savedRangesRef.current));
-            } catch {}
-          }, 250);
-        }
+        captureCurrentViewportState();
       } catch {}
       if (drawingsCountRef.current === 0 && !hasBidAskRef.current) return;
       if (rangeRafId === null) {
@@ -1519,7 +1538,26 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           isFinite(savedRange.from) &&
           isFinite(savedRange.to)
         ) {
-          chartRef.current.timeScale().setVisibleLogicalRange(savedRange);
+          chartRef.current.timeScale().setVisibleLogicalRange({
+            from: savedRange.from,
+            to: savedRange.to,
+          });
+          if (
+            savedRange.autoScale === false &&
+            typeof savedRange.priceFrom === 'number' &&
+            typeof savedRange.priceTo === 'number' &&
+            isFinite(savedRange.priceFrom) &&
+            isFinite(savedRange.priceTo) &&
+            savedRange.priceTo > savedRange.priceFrom
+          ) {
+            chartRef.current.priceScale('right').applyOptions({ autoScale: false });
+            chartRef.current.priceScale('right').setVisibleRange({
+              from: savedRange.priceFrom,
+              to: savedRange.priceTo,
+            });
+          } else {
+            chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+          }
         } else {
           const visibleBars = isMobileView ? 65 : 120;
           const rightPad = isMobileView ? 4 : 6;
@@ -1534,11 +1572,12 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               to: seriesData.length + rightPad,
             });
           }
+          chartRef.current.priceScale('right').applyOptions({ autoScale: true });
         }
+        committedRangeKeyRef.current = rangeKey;
         window.setTimeout(() => {
           restoringRangeRef.current = false;
-        }, 80);
-        chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+        }, 120);
         prevTimeframeRef.current = timeframe;
         prevSymbolRef.current = currentSymbol.symbol;
       }
@@ -2416,6 +2455,12 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                 setSelectedIndicatorId(null);
               }
             }
+          }}
+          onMouseUp={() => {
+            window.setTimeout(captureCurrentViewportState, 30);
+          }}
+          onWheel={() => {
+            window.setTimeout(captureCurrentViewportState, 50);
           }}
           onMouseLeave={() => setScaleAddBtn((prev) => ({ ...prev, visible: false }))}
           onDoubleClick={(e) => handleViewportDoubleAction(e.clientX, e.clientY)}
