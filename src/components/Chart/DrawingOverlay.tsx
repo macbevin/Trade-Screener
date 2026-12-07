@@ -4096,6 +4096,11 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         }
       : null;
 
+  const rightScaleWidth = chart ? Math.max(48, Math.round(chart.priceScale('right').width())) : 68;
+  const bottomScaleHeight = chart ? Math.max(22, Math.round(chart.timeScale().height())) : 26;
+  const plotWidthCss = `calc(100% - ${rightScaleWidth}px)`;
+  const plotHeightCss = `calc(100% - ${bottomScaleHeight}px)`;
+
   return (
     <>
       {/* Background Fills SVG (zIndex 1: behind chart canvas so candles stay 100% crisp on top!) */}
@@ -4105,8 +4110,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           position: 'absolute',
           top: 0,
           left: 0,
-          width: '100%',
-          height: '100%',
+          width: plotWidthCss,
+          height: plotHeightCss,
           pointerEvents: 'none',
           zIndex: 1,
         }}
@@ -4115,7 +4120,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         {previewDrawing && renderDrawingFill(previewDrawing)}
       </svg>
 
-      {/* Foreground Interactive SVG (zIndex 20: borders, handles, outside labels & floating toolbar) */}
+      {/* Foreground Interactive SVG (zIndex 20: clipped to plot area so Right Price Scale & Time Scale stay 100% interactive) */}
       <svg
         ref={containerRef}
         className="tv-drawing-svg-overlay"
@@ -4123,8 +4128,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           position: 'absolute',
           top: 0,
           left: 0,
-          width: '100%',
-          height: '100%',
+          width: plotWidthCss,
+          height: plotHeightCss,
           pointerEvents: isCreationMode || activeTool === 'eraser' ? 'all' : 'none',
           touchAction: isCreationMode || activeTool === 'eraser' ? 'none' : 'auto',
           cursor: isCreationMode ? 'crosshair' : activeTool === 'eraser' ? 'crosshair' : 'default',

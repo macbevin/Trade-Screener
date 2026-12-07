@@ -10,6 +10,8 @@ import {
   Bell,
   ChevronRight,
   ChevronLeft,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import {
   MarketSymbol,
@@ -69,6 +71,42 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
   );
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = parseInt(localStorage.getItem('tv_sidebar_width_v1') || '', 10);
+      if (saved >= 220 && saved <= 620) return saved;
+    } catch {}
+    return 330;
+  });
+  const [isResizing, setIsResizing] = useState(false);
+
+  const updateSidebarWidth = (next: number) => {
+    const clamped = Math.max(220, Math.min(620, Math.round(next)));
+    setSidebarWidth(clamped);
+    try {
+      localStorage.setItem('tv_sidebar_width_v1', String(clamped));
+    } catch {}
+    window.dispatchEvent(new Event('resize'));
+  };
+
+  const handleStartResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    setIsResizing(true);
+
+    const onMove = (ev: PointerEvent) => {
+      const delta = startX - ev.clientX;
+      updateSidebarWidth(startW + delta);
+    };
+    const onUp = () => {
+      setIsResizing(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
 
   if (isCollapsed && !mobileOpen) {
     return (
@@ -108,7 +146,31 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   }
 
   return (
-    <aside className="tv-sidebar" style={{ width: 330 }}>
+    <aside
+      className="tv-sidebar"
+      style={{
+        position: 'relative',
+        width: mobileOpen ? undefined : sidebarWidth,
+      }}
+    >
+      {/* Drag-to-resize handle on left edge (desktop) */}
+      {!mobileOpen && (
+        <div
+          onPointerDown={handleStartResize}
+          title="Drag to resize right panel"
+          style={{
+            position: 'absolute',
+            left: -3,
+            top: 0,
+            bottom: 0,
+            width: 6,
+            cursor: 'ew-resize',
+            zIndex: 35,
+            backgroundColor: isResizing ? 'var(--tv-accent)' : 'transparent',
+            transition: 'background-color 0.15s ease',
+          }}
+        />
+      )}
       {/* Top Tab Bar */}
       <div className="tv-sidebar-tabs" style={{ overflowX: 'auto' }}>
         <button
@@ -191,6 +253,24 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           title="Symbol Info"
         >
           <Info size={13} />
+        </button>
+
+        <button
+          className="tv-btn tv-btn-icon"
+          style={{ width: 22, height: 22, minWidth: 22 }}
+          onClick={() => updateSidebarWidth(sidebarWidth - 40)}
+          title="Decrease Right Panel Size"
+        >
+          <Minus size={12} />
+        </button>
+
+        <button
+          className="tv-btn tv-btn-icon"
+          style={{ width: 22, height: 22, minWidth: 22 }}
+          onClick={() => updateSidebarWidth(sidebarWidth + 40)}
+          title="Increase Right Panel Size"
+        >
+          <Plus size={12} />
         </button>
 
         <button

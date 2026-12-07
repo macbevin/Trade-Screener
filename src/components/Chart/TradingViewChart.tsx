@@ -741,6 +741,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         borderColor: border,
         timeVisible: true,
         secondsVisible: false,
+        minBarSpacing: 0.05,
         tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
       },
       kineticScroll: {
@@ -757,7 +758,14 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         vertTouchDrag: true,
       },
       handleScale: {
-        axisPressedMouseMove: true,
+        axisPressedMouseMove: {
+          time: true,
+          price: true,
+        },
+        axisDoubleClickReset: {
+          time: true,
+          price: true,
+        },
         mouseWheel: true,
         pinch: true,
       },
@@ -971,6 +979,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         },
       },
       timeScale: {
+        minBarSpacing: 0.05,
         tickMarkFormatter: (time: any, tickMarkType: any) => formatChartTickMark(time, tickMarkType, ianaTz),
       },
     });
