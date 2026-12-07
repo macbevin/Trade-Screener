@@ -1739,6 +1739,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               title: isIndLabelVisible ? label : '',
               lastValueVisible: isIndLabelVisible,
               priceLineVisible: false,
+              priceScaleId: 'right',
+              priceFormat: indPriceFormat,
             });
             s.setData([
               { time: startTime, value: val },
@@ -1763,6 +1765,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'ZigZag' : '',
           lastValueVisible: false,
           priceLineVisible: false,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
         zzSeries.setData(zzData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
         indicatorSeriesMap.current.set(ind.id, [zzSeries]);
@@ -1774,6 +1778,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'VWAP' : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
         const vwapData = calculateVWAP(candles, ind.source || 'hlc3');
         vwapSeries.setData(vwapData.map((d) => ({ time: d.time as UTCTimestamp, value: d.value })));
@@ -1787,6 +1793,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'BB Upper' : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
         const mid = chartRef.current!.addSeries(LineSeries, {
           color: ind.color || '#2962ff',
@@ -1794,6 +1802,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'BB Basis' : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
         const lower = chartRef.current!.addSeries(LineSeries, {
           color: ind.lowerColor || ind.color || '#2962ff',
@@ -1802,6 +1812,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'BB Lower' : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
 
         upper.setData(bbData.map((d) => ({ time: d.time as UTCTimestamp, value: d.upper })));
@@ -1818,6 +1830,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title: isIndLabelVisible ? 'Supertrend' : '',
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
         const candleCloseMap = new Map(candles.map((c) => [c.time, c.close]));
         stSeries.setData(
@@ -1918,7 +1932,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         indicatorSeriesMap.current.set(ind.id, [convSeries, baseSeries, laggingSeries, spanASeries, spanBSeries]);
       }
     });
-  }, [activeIndicators, candles, timeframe, chartSettings.showIndicatorLastValueLabels, isMobileView]);
+  }, [activeIndicators, candles, timeframe, chartType, chartSettings.precision, currentSymbol.symbol, chartSettings.showIndicatorLastValueLabels, isMobileView]);
 
   // Helper to convert drawing Point to Screen coordinates
   const toScreenPoint = (p: Point): { x: number; y: number } => {
@@ -2237,7 +2251,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       }
     }
 
-    // 3. Chart area double-click -> center & auto-scale chart in the viewport
+    // 3. Chart area double-click -> toggle/collapse subpane indicators (if any) AND center & auto-scale chart
+    if (subIndicators.length > 0) {
+      handleToggleSubPanesHidden();
+    }
     chartRef.current.priceScale('right').applyOptions({ autoScale: true });
     if (candles.length > 0) {
       const total = candles.length;
