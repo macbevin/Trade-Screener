@@ -104,6 +104,7 @@ export function App() {
   const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<number | null>(null);
   const cloudHydratingRef = useRef(false);
   const lastServerSavedAtRef = useRef<string | null>(null);
+  const lastServerUpdatedAtNumRef = useRef<number | null>(null);
   const pendingLocalSyncRef = useRef(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
 
@@ -1715,7 +1716,7 @@ export function App() {
     };
   }, []);
 
-  // Debounced automatic cloud settings sync for signed-in subscribers
+  // Debounced automatic cloud settings sync for signed-in subscribers (150ms)
   useEffect(() => {
     if (!authUser || cloudHydratingRef.current) {
       pendingLocalSyncRef.current = false;
@@ -1731,12 +1732,22 @@ export function App() {
       const payload = latestBuildPayloadRef.current();
       lastServerSavedAtRef.current = payload.savedAt;
       saveCloudUserSettings(payload)
-        .then(() => setLastCloudSyncedAt(Date.now()))
+        .then((res) => {
+          if (res?.updatedAt) lastServerUpdatedAtNumRef.current = res.updatedAt;
+          setLastCloudSyncedAt(Date.now());
+          try {
+            if (typeof BroadcastChannel !== 'undefined') {
+              const ch = new BroadcastChannel('tv_cloud_sync');
+              ch.postMessage({ userId: authUser.id, settings: payload, updatedAt: res?.updatedAt || Date.now() });
+              ch.close();
+            }
+          } catch {}
+        })
         .catch(() => {})
         .finally(() => {
           pendingLocalSyncRef.current = false;
         });
-    }, 1200);
+    }, 150);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -1766,13 +1777,17 @@ export function App() {
     globalIndicators,
   ]);
 
-  // Cross-device live sync: pull newer cloud settings on focus, visibilitychange, and every 5s
+  // Cross-device live sync: 0ms same-device BroadcastChannel + 1s lightweight pull when visible
   useEffect(() => {
     if (!authUser) return;
+    let inFlight = false;
     const pullLatestFromCloud = () => {
-      if (pendingLocalSyncRef.current || cloudHydratingRef.current) return;
-      fetchCloudUserSettings()
+      if (inFlight || pendingLocalSyncRef.current || cloudHydratingRef.current) return;
+      inFlight = true;
+      fetchCloudUserSettings(lastServerUpdatedAtNumRef.current)
         .then((res) => {
+          if (res?.updatedAt) lastServerUpdatedAtNumRef.current = res.updatedAt;
+          if (res?.unchanged) return;
           const remote = res?.settings;
           if (!remote || typeof remote !== 'object') return;
           const remoteStamp = remote.savedAt || (res?.updatedAt ? String(res.updatedAt) : null);
@@ -1787,8 +1802,28 @@ export function App() {
             setLastCloudSyncedAt(Date.now());
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          inFlight = false;
+        });
     };
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('tv_cloud_sync');
+        bc.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.userId !== authUser.id || !msg.settings) return;
+          if (msg.settings.savedAt && msg.settings.savedAt !== lastServerSavedAtRef.current) {
+            if (msg.updatedAt) lastServerUpdatedAtNumRef.current = msg.updatedAt;
+            applyCloudSettings(msg.settings);
+            lastServerSavedAtRef.current = msg.settings.savedAt;
+            setLastCloudSyncedAt(Date.now());
+          }
+        };
+      }
+    } catch {}
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') pullLatestFromCloud();
@@ -1796,11 +1831,14 @@ export function App() {
     pullLatestFromCloud();
     window.addEventListener('focus', pullLatestFromCloud);
     document.addEventListener('visibilitychange', onVisibility);
-    const intervalId = window.setInterval(pullLatestFromCloud, 5000);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') pullLatestFromCloud();
+    }, 1000);
     return () => {
       window.removeEventListener('focus', pullLatestFromCloud);
       document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(intervalId);
+      try { bc?.close(); } catch {}
     };
   }, [authUser]);
 

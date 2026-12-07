@@ -203,18 +203,23 @@ export async function logoutSession() {
   } catch {}
 }
 
-export async function fetchCloudUserSettings(): Promise<{ settings: any; updatedAt: number | null } | null> {
+export async function fetchCloudUserSettings(
+  sinceUpdatedAt?: number | null
+): Promise<{ settings?: any; updatedAt: number | null; unchanged?: boolean } | null> {
   if (!getStoredAuthToken()) return null;
   try {
-    return await apiFetch<{ settings: any; updatedAt: number | null }>('/api/user/settings');
+    const qs = sinceUpdatedAt ? `?since=${encodeURIComponent(String(sinceUpdatedAt))}` : '';
+    return await apiFetch<{ settings?: any; updatedAt: number | null; unchanged?: boolean }>(
+      `/api/user/settings${qs}`
+    );
   } catch {
     return null;
   }
 }
 
-export async function saveCloudUserSettings(settings: Record<string, unknown>) {
-  if (!getStoredAuthToken()) return;
-  await apiFetch('/api/user/settings', {
+export async function saveCloudUserSettings(settings: Record<string, unknown>): Promise<{ updatedAt?: number } | null> {
+  if (!getStoredAuthToken()) return null;
+  return apiFetch<{ ok: boolean; updatedAt?: number }>('/api/user/settings', {
     method: 'PUT',
     body: JSON.stringify(settings),
   });
