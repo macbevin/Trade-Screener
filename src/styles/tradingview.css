@@ -2224,8 +2224,8 @@ body {
   }
 
   .tv-modal-backdrop {
-    align-items: flex-start !important;
-    justify-content: flex-start !important;
+    display: block !important;
+    background: #131722 !important;
   }
 
   .tv-modal,
@@ -2238,12 +2238,22 @@ body {
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
     border-radius: 0 !important;
-    overflow: visible !important;
+    overflow-x: hidden !important;
+  }
+
+  .tv-modal.tv-symbol-search-modal {
+    border: none !important;
+    display: block !important;
+    overflow: hidden !important;
+    background-color: #131722 !important;
   }
 
   .tv-modal-list {
     overflow-x: hidden !important;
+    overflow-y: auto !important;
   }
 
   .tv-ind-body {

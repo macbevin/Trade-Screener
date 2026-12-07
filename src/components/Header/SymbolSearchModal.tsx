@@ -164,22 +164,33 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 
   const activeTabLabel = CATEGORY_TABS.find((t) => t.id === activeTab)?.label || 'All';
 
+  const isMobile = viewportHeight !== null;
+  const mobileListHeight = isMobile ? Math.max(180, Math.round(viewportHeight - 148)) : undefined;
+
   return (
     <div className="tv-modal-backdrop" onClick={onClose}>
       <div
-        className="tv-modal"
+        className="tv-modal tv-symbol-search-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: 780,
-          maxWidth: '94vw',
-          height: viewportHeight ? `${Math.round(viewportHeight)}px` : '78vh',
-          maxHeight: viewportHeight ? `${Math.round(viewportHeight)}px` : 680,
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: '#131722',
-          border: '1px solid #2a2e39',
-          borderRadius: 12,
-        }}
+        style={
+          isMobile
+            ? {
+                width: '100%',
+                height: `${Math.round(viewportHeight)}px`,
+                backgroundColor: '#131722',
+              }
+            : {
+                width: 780,
+                maxWidth: '94vw',
+                height: '78vh',
+                maxHeight: 680,
+                display: 'flex',
+                flexDirection: 'column',
+                backgroundColor: '#131722',
+                border: '1px solid #2a2e39',
+                borderRadius: 12,
+              }
+        }
       >
         {/* Header */}
         <div
@@ -219,6 +230,13 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
             placeholder="Symbol, ISIN, or exchange (e.g. BTCUSDT.P, NVDA, SPX, XAUUSD)..."
             autoFocus={typeof window !== 'undefined' && window.innerWidth > 768}
             value={search}
+            onFocus={() => {
+              if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+                setTimeout(() => {
+                  setViewportHeight(window.visualViewport?.height || window.innerHeight);
+                }, 120);
+              }
+            }}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -379,13 +397,22 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
         {/* Symbol List */}
         <div
           className="tv-modal-list"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            maxHeight: 'none',
-            overflowY: 'auto',
-            backgroundColor: '#131722',
-          }}
+          style={
+            isMobile
+              ? {
+                  height: `${mobileListHeight}px`,
+                  maxHeight: `${mobileListHeight}px`,
+                  overflowY: 'auto',
+                  backgroundColor: '#131722',
+                }
+              : {
+                  flex: 1,
+                  minHeight: 0,
+                  maxHeight: 'none',
+                  overflowY: 'auto',
+                  backgroundColor: '#131722',
+                }
+          }
         >
           {filteredSymbols.slice(0, visibleCount).map((item) => {
             const isSelected =
