@@ -2679,7 +2679,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const textColor = ed.textColor || '#ffffff';
         const fontSize = typeof ed.fontSize === 'number' ? ed.fontSize : 10.5;
         const showPriceLabels = ed.showPriceLabels !== false;
-        const alwaysShowStats = ed.alwaysShowStats !== false;
+        const alwaysShowStats = Boolean(ed.alwaysShowStats);
         const compactMode = Boolean(ed.compactMode);
         const accountSize = typeof ed.accountSize === 'number' && ed.accountSize > 0 ? ed.accountSize : 1000;
         const riskValue = typeof ed.riskValue === 'number' && ed.riskValue > 0 ? ed.riskValue : 25;
@@ -2814,8 +2814,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   height={entryPillH}
                   rx={4}
                   fill={entryPillFill}
-                  fillOpacity={0.94}
-                  stroke="rgba(255, 255, 255, 0.55)"
+                  fillOpacity={0.82}
+                  stroke="rgba(255, 255, 255, 0.45)"
                   strokeWidth={1}
                 />
                 {compactMode ? (

@@ -424,7 +424,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
-                  checked={posEd.alwaysShowStats !== false}
+                  checked={Boolean(posEd.alwaysShowStats)}
                   onChange={(e) => updatePosExtra({ alwaysShowStats: e.target.checked })}
                 />
                 <span>Always show stats</span>
