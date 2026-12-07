@@ -343,7 +343,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     activeTool !== 'cursor' &&
     activeTool !== 'crosshair' &&
     activeTool !== 'dot' &&
-    activeTool !== 'arrow' &&
     activeTool !== 'eraser';
 
   // Whenever a tool is selected, close any open color options and cancel uncommitted draft
@@ -1785,13 +1784,35 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const a2x = p2.x - headLen * Math.cos(ang + Math.PI / 6);
         const a2y = p2.y - headLen * Math.sin(ang + Math.PI / 6);
         return (
-          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all' }} {...getDrawingHandlers(d, isPreview)}>
-            <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={d.color} strokeWidth={d.lineWidth} style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }} onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined} />
+          <g key={d.id} style={{ pointerEvents: isPreview ? 'none' : 'all', touchAction: 'none' }} {...getDrawingHandlers(d, isPreview)}>
+            {!isPreview && (
+              <line
+                x1={p1.x}
+                y1={p1.y}
+                x2={p2.x}
+                y2={p2.y}
+                stroke="transparent"
+                strokeWidth={22}
+                style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
+              />
+            )}
+            <line
+              x1={p1.x}
+              y1={p1.y}
+              x2={p2.x}
+              y2={p2.y}
+              stroke={d.color}
+              strokeWidth={d.lineWidth}
+              strokeDasharray={isPreview ? '4 4' : d.lineStyle === 'dashed' ? '6 6' : d.lineStyle === 'dotted' ? '2 4' : undefined}
+              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+            />
             <polygon points={`${p2.x},${p2.y} ${a1x},${a1y} ${a2x},${a2y}`} fill={d.color} pointerEvents="none" />
             {isSelected && (
               <>
-                <circle cx={p1.x} cy={p1.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
-                <circle cx={p2.x} cy={p2.y} r={6} fill="#ffffff" stroke="var(--tv-accent)" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
+                <circle cx={p1.x} cy={p1.y} r={6} fill="#131722" stroke="#2962ff" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }} onPointerDown={(e) => startDrag(e, d, 'handle_0')} />
+                <circle cx={p2.x} cy={p2.y} r={6} fill="#131722" stroke="#2962ff" strokeWidth={2} style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }} onPointerDown={(e) => startDrag(e, d, 'handle_1')} />
               </>
             )}
           </g>
