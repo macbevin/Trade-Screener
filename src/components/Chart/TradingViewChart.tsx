@@ -1561,6 +1561,33 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     const mainIndicators = activeIndicators.filter((i) => i.pane === 'main' && i.visible);
     const showIndScaleLabels = chartSettings.showIndicatorLastValueLabels !== false;
 
+    const latestClose = candles.length > 0 ? candles[candles.length - 1].close : currentSymbol.price || 1;
+    const autoDigits =
+      latestClose >= 1000 ? 2 : latestClose >= 1 ? 3 : latestClose >= 0.01 ? 5 : 6;
+    const effectiveDigits =
+      chartSettings.precision === 'auto' || chartSettings.precision === undefined
+        ? autoDigits
+        : Number(chartSettings.precision) || autoDigits;
+
+    const indPriceFormat =
+      currentSymbol.quoteAsset === '%'
+        ? {
+            type: 'custom' as const,
+            minMove: 1 / Math.pow(10, effectiveDigits),
+            formatter: (p: number) => `${p.toFixed(effectiveDigits)}%`,
+          }
+        : currentSymbol.quoteAsset === 'B'
+        ? {
+            type: 'custom' as const,
+            minMove: 0.01,
+            formatter: (p: number) => (p >= 1000 ? `${(p / 1000).toFixed(2)}T` : `${p.toFixed(2)}B`),
+          }
+        : {
+            type: 'price' as const,
+            precision: effectiveDigits,
+            minMove: 1 / Math.pow(10, effectiveDigits),
+          };
+
     const toLwStyle = (st?: string) =>
       st === 'dashed' ? LineStyle.Dashed : st === 'dotted' ? LineStyle.Dotted : LineStyle.Solid;
 
@@ -1591,6 +1618,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           title,
           lastValueVisible: isIndLabelVisible,
           priceLineVisible: isIndPriceLineVisible,
+          priceScaleId: 'right',
+          priceFormat: indPriceFormat,
         });
       }
       return chartRef.current!.addSeries(LineSeries, {
@@ -1601,6 +1630,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         title,
         lastValueVisible: isIndLabelVisible,
         priceLineVisible: isIndPriceLineVisible,
+        priceScaleId: 'right',
+        priceFormat: indPriceFormat,
       });
     };
 
@@ -1684,6 +1715,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             title: showAxisTitle ? `${line.kind} ${line.period}` : '',
             lastValueVisible: !isMobileView && isIndLabelVisible,
             priceLineVisible: isIndPriceLineVisible,
+            priceScaleId: 'right',
+            priceFormat: indPriceFormat,
           });
           const data =
             line.kind === 'SMA'
@@ -2182,7 +2215,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       if (candles.length > 0) {
         const total = candles.length;
         const visibleCount = Math.min(120, Math.max(40, total));
-        const rightPad = Math.max(12, Math.round(visibleCount * 0.15));
+        const rightPad = Math.max(15, Math.round(visibleCount * 0.45));
         chartRef.current?.timeScale().setVisibleLogicalRange({
           from: Math.max(0, total - visibleCount),
           to: total + rightPad,
@@ -2204,28 +2237,12 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       }
     }
 
-    // 3. Check if double-clicked/tapped near ANY indicator curve
-    for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
-      const indDist = getIndicatorCurveDistance(ind, clickX, clickY);
-      if (indDist <= 18) {
-        onConfigureIndicator?.(ind);
-        return;
-      }
-    }
-
-    // 4. Check if double-clicked/tapped directly on a candlestick bar
-    const candleHit = isClickOnCandle(clickX, clickY);
-    if (candleHit) {
-      onOpenSettings?.('symbol');
-      return;
-    }
-
-    // 5. Blank background canvas -> center & auto-scale chart in the viewport
+    // 3. Chart area double-click -> center & auto-scale chart in the viewport
     chartRef.current.priceScale('right').applyOptions({ autoScale: true });
     if (candles.length > 0) {
       const total = candles.length;
       const visibleCount = Math.min(120, Math.max(40, total));
-      const rightPad = Math.max(12, Math.round(visibleCount * 0.15));
+      const rightPad = Math.max(15, Math.round(visibleCount * 0.45));
       chartRef.current.timeScale().setVisibleLogicalRange({
         from: Math.max(0, total - visibleCount),
         to: total + rightPad,
