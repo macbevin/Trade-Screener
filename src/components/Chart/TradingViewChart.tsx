@@ -2179,6 +2179,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         }
       }
       chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
+      if (candles.length > 0) {
+        const total = candles.length;
+        const visibleCount = Math.min(120, Math.max(40, total));
+        const rightPad = Math.max(12, Math.round(visibleCount * 0.15));
+        chartRef.current?.timeScale().setVisibleLogicalRange({
+          from: Math.max(0, total - visibleCount),
+          to: total + rightPad,
+        });
+      } else {
+        chartRef.current?.timeScale().fitContent();
+      }
       window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
       return;
     }
@@ -2209,12 +2220,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       return;
     }
 
-    // 5. Blank background canvas -> toggles indicator subpanes or opens canvas settings
-    if (subIndicators.length > 0) {
-      handleToggleSubPanesHidden();
+    // 5. Blank background canvas -> center & auto-scale chart in the viewport
+    chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+    if (candles.length > 0) {
+      const total = candles.length;
+      const visibleCount = Math.min(120, Math.max(40, total));
+      const rightPad = Math.max(12, Math.round(visibleCount * 0.15));
+      chartRef.current.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, total - visibleCount),
+        to: total + rightPad,
+      });
     } else {
-      onOpenSettings?.('canvas');
+      chartRef.current.timeScale().fitContent();
     }
+    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
   };
 
   const viewportDoubleTap = useDoubleTap<HTMLDivElement>((cx, cy) => {
