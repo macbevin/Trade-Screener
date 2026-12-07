@@ -28,7 +28,6 @@ import {
   Grid2X2,
   Star,
   MonitorDown,
-  Code2,
   User,
   Globe,
 } from 'lucide-react';
@@ -180,14 +179,34 @@ export const Header: React.FC<HeaderProps> = ({
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
   const [isStandaloneApp, setIsStandaloneApp] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    try {
+      if (localStorage.getItem('tv_app_installed') === '1') return true;
+    } catch {}
     return (
       window.matchMedia?.('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true
+      window.matchMedia?.('(display-mode: window-controls-overlay)').matches ||
+      window.matchMedia?.('(display-mode: minimal-ui)').matches ||
+      (window.navigator as any).standalone === true ||
+      Boolean((window as any).Capacitor?.isNativePlatform?.())
     );
   });
   const [installHintOpen, setInstallHintOpen] = useState(false);
 
   useEffect(() => {
+    const checkInstalled = async () => {
+      try {
+        const nav = navigator as any;
+        if (typeof nav.getInstalledRelatedApps === 'function') {
+          const apps = await nav.getInstalledRelatedApps();
+          if (Array.isArray(apps) && apps.length > 0) {
+            setIsStandaloneApp(true);
+            try { localStorage.setItem('tv_app_installed', '1'); } catch {}
+          }
+        }
+      } catch {}
+    };
+    checkInstalled();
+
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredInstallPrompt(e);
@@ -196,6 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
       setDeferredInstallPrompt(null);
       setIsStandaloneApp(true);
       setInstallHintOpen(false);
+      try { localStorage.setItem('tv_app_installed', '1'); } catch {}
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
@@ -885,22 +905,11 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Embeddable Widget Builder */}
-          {onOpenWidgetModal && (
-            <button
-              className="tv-btn tv-btn-icon"
-              onClick={onOpenWidgetModal}
-              title="Create Embeddable Widget"
-            >
-              <Code2 size={15} />
-            </button>
-          )}
-
-          {/* Save to Local PC / GitHub */}
+          {/* Save */}
           <button
             className="tv-btn tv-btn-icon"
             onClick={onSaveLocalState}
-            title="Save all settings & drawings to local PC for GitHub (Ctrl+S)"
+            title="Save"
           >
             <Save size={15} />
           </button>
