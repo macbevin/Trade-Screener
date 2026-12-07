@@ -1051,6 +1051,19 @@ export class LiveDataFeed {
     this.start();
   }
 
+  public syncLastPrice(price: number) {
+    if (!price || !isFinite(price) || price <= 0) return;
+    const digits = this.currentSymbol.digits ?? 2;
+    this.lastPrice = Number(price.toFixed(digits));
+    const halfSpread = this.getSpreadStep();
+    this.bestBid = Number(Math.max(0.00000001, this.lastPrice - halfSpread).toFixed(digits));
+    this.bestAsk = Number((this.lastPrice + halfSpread).toFixed(digits));
+    liveBidAskMap.set(this.currentSymbol.symbol, {
+      bid: this.bestBid,
+      ask: this.bestAsk,
+    });
+  }
+
   public updateConfig(symbol: MarketSymbol, timeframe: Timeframe) {
     this.stop();
     this.isStopped = false;

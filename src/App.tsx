@@ -1275,6 +1275,9 @@ export function App() {
       fetchHistoricalCandles(currentSymbol, timeframe).then((data) => {
         if (isMounted) {
           setCandlesCache((prev) => ({ ...prev, [targetKey]: data }));
+          if (data.length > 0) {
+            dataFeedRef.current?.syncLastPrice(data[data.length - 1].close);
+          }
           if (replayState.isActive) {
             setReplayState((prev) => ({
               ...prev,

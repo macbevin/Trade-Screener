@@ -302,8 +302,19 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const prevIndFirstTimeRef = useRef<any>(null);
   const drawingsCountRef = useRef<number>(drawings.length);
   drawingsCountRef.current = drawings.length;
-  const hasBidAskRef = useRef<boolean>(Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false));
-  hasBidAskRef.current = Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false);
+  const isNonTradableIndex =
+    currentSymbol.exchange === 'CRYPTOCAP' ||
+    currentSymbol.symbol.endsWith('.D') ||
+    currentSymbol.symbol.startsWith('TOTAL') ||
+    currentSymbol.category === 'indices' ||
+    currentSymbol.category === 'bonds' ||
+    currentSymbol.category === 'economy';
+  const hasBidAskRef = useRef<boolean>(
+    Boolean(!isNonTradableIndex && chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false)
+  );
+  hasBidAskRef.current = Boolean(
+    !isNonTradableIndex && chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false
+  );
   const [sessionHighLow, setSessionHighLow] = useState<{ high: number; low: number } | null>(null);
   const [isMobileView, setIsMobileView] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth <= 768 : false
@@ -1155,7 +1166,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   useEffect(() => {
     if (!mainSeriesRef.current || !currentSymbol.price) return;
 
-    if (chartSettings.showBidAskLines) {
+    if (chartSettings.showBidAskLines && !isNonTradableIndex) {
       const bid = liveBid;
       const ask = liveAsk;
       const showLabels = chartSettings.showBidAskPriceLabels !== false;
@@ -2386,7 +2397,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             }}
           >
             <div>
-              {currentSymbol.symbol} {timeframe}
+              {currentSymbol.symbol}, {timeframe}
             </div>
             <div style={{ fontSize: '0.28em', fontWeight: 600, opacity: 0.78, marginTop: 4 }}>
               {currentSymbol.name || currentSymbol.sector || currentSymbol.exchange}
@@ -2876,7 +2887,9 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 70;
           const containerHeight = chartContainerRef.current?.clientHeight ?? 400;
 
-          const hasBidAskLabels = Boolean(chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false);
+          const hasBidAskLabels = Boolean(
+            !isNonTradableIndex && chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false
+          );
 
           let actualBidY: number | null = null;
           let actualAskY: number | null = null;
