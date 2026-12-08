@@ -1531,55 +1531,67 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         const rangeKey = `${currentSymbol.symbol}_${timeframe}`;
         const savedRange = savedRangesRef.current[rangeKey];
         restoringRangeRef.current = true;
-        if (
-          savedRange &&
-          typeof savedRange.from === 'number' &&
-          typeof savedRange.to === 'number' &&
-          isFinite(savedRange.from) &&
-          isFinite(savedRange.to)
-        ) {
-          chartRef.current.timeScale().setVisibleLogicalRange({
-            from: savedRange.from,
-            to: savedRange.to,
-          });
-          if (
-            savedRange.autoScale === false &&
-            typeof savedRange.priceFrom === 'number' &&
-            typeof savedRange.priceTo === 'number' &&
-            isFinite(savedRange.priceFrom) &&
-            isFinite(savedRange.priceTo) &&
-            savedRange.priceTo > savedRange.priceFrom
-          ) {
-            chartRef.current.priceScale('right').applyOptions({ autoScale: false });
-            chartRef.current.priceScale('right').setVisibleRange({
-              from: savedRange.priceFrom,
-              to: savedRange.priceTo,
-            });
-          } else {
-            chartRef.current.priceScale('right').applyOptions({ autoScale: true });
-          }
-        } else {
-          const visibleBars = isMobileView ? 65 : 120;
-          const rightPad = isMobileView ? 4 : 6;
-          if (seriesData.length > visibleBars) {
-            chartRef.current.timeScale().setVisibleLogicalRange({
-              from: seriesData.length - visibleBars,
-              to: seriesData.length + rightPad,
-            });
-          } else {
-            chartRef.current.timeScale().setVisibleLogicalRange({
-              from: -2,
-              to: seriesData.length + rightPad,
-            });
-          }
-          chartRef.current.priceScale('right').applyOptions({ autoScale: true });
-        }
-        committedRangeKeyRef.current = rangeKey;
-        window.setTimeout(() => {
-          restoringRangeRef.current = false;
-        }, 120);
         prevTimeframeRef.current = timeframe;
         prevSymbolRef.current = currentSymbol.symbol;
+
+        const applySavedOrDefaultViewport = () => {
+          if (!chartRef.current) {
+            restoringRangeRef.current = false;
+            return;
+          }
+          if (
+            savedRange &&
+            typeof savedRange.from === 'number' &&
+            typeof savedRange.to === 'number' &&
+            isFinite(savedRange.from) &&
+            isFinite(savedRange.to)
+          ) {
+            chartRef.current.timeScale().setVisibleLogicalRange({
+              from: savedRange.from,
+              to: savedRange.to,
+            });
+            if (
+              savedRange.autoScale === false &&
+              typeof savedRange.priceFrom === 'number' &&
+              typeof savedRange.priceTo === 'number' &&
+              isFinite(savedRange.priceFrom) &&
+              isFinite(savedRange.priceTo) &&
+              savedRange.priceTo > savedRange.priceFrom
+            ) {
+              chartRef.current.priceScale('right').applyOptions({ autoScale: false });
+              chartRef.current.priceScale('right').setVisibleRange({
+                from: savedRange.priceFrom,
+                to: savedRange.priceTo,
+              });
+            } else {
+              chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+            }
+          } else {
+            const visibleBars = isMobileView ? 65 : 120;
+            const rightPad = isMobileView ? 4 : 6;
+            if (seriesData.length > visibleBars) {
+              chartRef.current.timeScale().setVisibleLogicalRange({
+                from: seriesData.length - visibleBars,
+                to: seriesData.length + rightPad,
+              });
+            } else {
+              chartRef.current.timeScale().setVisibleLogicalRange({
+                from: -2,
+                to: seriesData.length + rightPad,
+              });
+            }
+            chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+          }
+          committedRangeKeyRef.current = rangeKey;
+          setRangeRevision((r) => (r + 1) % 1000000);
+          window.setTimeout(() => {
+            restoringRangeRef.current = false;
+          }, 120);
+        };
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(applySavedOrDefaultViewport);
+        });
       }
 
       lastFullDatasetKeyRef.current = datasetKey;

@@ -324,6 +324,7 @@ export function App() {
 
   const [reloadingTabId, setReloadingTabId] = useState<string | null>(null);
   const [tabReloadNonce, setTabReloadNonce] = useState(0);
+  const lastFetchedAtRef = useRef<Record<string, number>>({});
 
   const handleReorderTabs = (fromId: string, toId: string) => {
     setTabs((prev) => {
@@ -349,14 +350,13 @@ export function App() {
     if (!tab) return;
     setReloadingTabId(id);
     const cacheKey = `${tab.symbol.symbol}_${tab.timeframe}`;
-    setCandlesCache((prev) => {
-      const next = { ...prev };
-      delete next[cacheKey];
-      return next;
-    });
     fetchHistoricalCandles(tab.symbol, tab.timeframe)
       .then((data) => {
+        lastFetchedAtRef.current[cacheKey] = Date.now();
         setCandlesCache((prev) => ({ ...prev, [cacheKey]: data }));
+        if (id === activeTabId && data.length > 0) {
+          dataFeedRef.current?.syncLastPrice(data[data.length - 1].close);
+        }
       })
       .finally(() => {
         setTimeout(() => setReloadingTabId((cur) => (cur === id ? null : cur)), 350);
@@ -1323,9 +1323,11 @@ export function App() {
     let isMounted = true;
     const targetKey = `${currentSymbol.symbol}_${timeframe}`;
 
-    if (!candlesCache[targetKey]) {
+    const isStale = Date.now() - (lastFetchedAtRef.current[targetKey] || 0) > 10000;
+    if (!candlesCache[targetKey] || isStale) {
       fetchHistoricalCandles(currentSymbol, timeframe).then((data) => {
         if (isMounted) {
+          lastFetchedAtRef.current[targetKey] = Date.now();
           setCandlesCache((prev) => ({ ...prev, [targetKey]: data }));
           if (data.length > 0) {
             dataFeedRef.current?.syncLastPrice(data[data.length - 1].close);
