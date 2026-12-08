@@ -28,6 +28,7 @@ import {
   getTimeframeSeconds,
   LiveDataFeed,
   sounds,
+  syncAllMarketTickers,
 } from './services/dataFeed';
 import { runPineStrategy, STRATEGY_TEMPLATES } from './services/pineScriptEngine';
 import { Header } from './components/Header/Header';
@@ -325,6 +326,11 @@ export function App() {
   const [reloadingTabId, setReloadingTabId] = useState<string | null>(null);
   const [tabReloadNonce, setTabReloadNonce] = useState(0);
   const lastFetchedAtRef = useRef<Record<string, number>>({});
+  const lastHiddenAtRef = useRef<number>(Date.now());
+  const latestSymbolTfRef = useRef<{ symbol: MarketSymbol; timeframe: Timeframe }>({
+    symbol: COMPREHENSIVE_SYMBOLS[0],
+    timeframe: '1D',
+  });
 
   const handleReorderTabs = (fromId: string, toId: string) => {
     setTabs((prev) => {
@@ -365,6 +371,70 @@ export function App() {
       setTabReloadNonce((n) => n + 1);
     }
   };
+
+  // Keep latest symbol/timeframe ref updated for mobile resume refresh
+  latestSymbolTfRef.current = { symbol: currentSymbol, timeframe };
+
+  // Refresh live candles, tickers & WebSocket when mobile/desktop app reopens or returns to foreground
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let refreshing = false;
+
+    const handleMarkHidden = () => {
+      lastHiddenAtRef.current = Date.now();
+    };
+
+    const handleResumeRefresh = (force = false) => {
+      if (refreshing) return;
+      const elapsed = Date.now() - lastHiddenAtRef.current;
+      if (!force && elapsed < 2000) return;
+      refreshing = true;
+      lastHiddenAtRef.current = Date.now();
+
+      const { symbol, timeframe: tf } = latestSymbolTfRef.current;
+      const key = `${symbol.symbol}_${tf}`;
+      syncAllMarketTickers().catch(() => {});
+      fetchHistoricalCandles(symbol, tf)
+        .then((data) => {
+          if (data.length > 0) {
+            lastFetchedAtRef.current[key] = Date.now();
+            setCandlesCache((prev) => ({ ...prev, [key]: data }));
+            dataFeedRef.current?.syncLastPrice(data[data.length - 1].close);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          refreshing = false;
+        });
+      setTabReloadNonce((n) => n + 1);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        handleMarkHidden();
+      } else if (document.visibilityState === 'visible') {
+        handleResumeRefresh(false);
+      }
+    };
+    const onNativeResume = () => handleResumeRefresh(true);
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) handleResumeRefresh(true);
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('resume', onNativeResume);
+    document.addEventListener('pause', handleMarkHidden);
+    window.addEventListener('pagehide', handleMarkHidden);
+    window.addEventListener('pageshow', onPageShow);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('resume', onNativeResume);
+      document.removeEventListener('pause', handleMarkHidden);
+      window.removeEventListener('pagehide', handleMarkHidden);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, []);
 
   // Multi-chart Layout (1x1, 2x1, 1x2, 2x2)
   const [chartLayout, setChartLayout] = useState<'1x1' | '2x1' | '1x2' | '2x2'>(() => {
