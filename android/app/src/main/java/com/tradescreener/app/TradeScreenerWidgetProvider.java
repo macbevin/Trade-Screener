@@ -11,6 +11,16 @@ import android.widget.RemoteViews;
 
 public class TradeScreenerWidgetProvider extends AppWidgetProvider {
     private static final String ACTION_REFRESH = "com.tradescreener.app.WIDGET_REFRESH";
+    private static final String ACTION_SWITCH_WATCHLIST = "com.tradescreener.app.WIDGET_SWITCH_WATCHLIST";
+    public static final String PREFS_NAME = "tv_widget_prefs";
+    public static final String KEY_WATCHLIST_IDX = "watchlist_idx";
+    public static final String[] WATCHLIST_NAMES = {
+            "All Markets",
+            "Crypto",
+            "US Tech",
+            "India NSE",
+            "Forex & Gold"
+    };
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -22,6 +32,21 @@ public class TradeScreenerWidgetProvider extends AppWidgetProvider {
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
         String action = intent.getAction();
+        if (ACTION_SWITCH_WATCHLIST.equals(action)) {
+            int cur = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_WATCHLIST_IDX, 0);
+            int next = (cur + 1) % WATCHLIST_NAMES.length;
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(KEY_WATCHLIST_IDX, next)
+                    .apply();
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
+            if (ids != null && ids.length > 0) {
+                bindAllWidgets(context, mgr, ids);
+                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
+            }
+            return;
+        }
         if (ACTION_REFRESH.equals(action) || Intent.ACTION_USER_PRESENT.equals(action) || Intent.ACTION_SCREEN_ON.equals(action)) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
@@ -49,8 +74,12 @@ public class TradeScreenerWidgetProvider extends AppWidgetProvider {
     }
 
     private void bindAllWidgets(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
+        int wlIdx = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_WATCHLIST_IDX, 0);
+        if (wlIdx < 0 || wlIdx >= WATCHLIST_NAMES.length) wlIdx = 0;
+
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.trade_screener_widget);
+            views.setTextViewText(R.id.widget_watchlist_btn, WATCHLIST_NAMES[wlIdx] + " ▾");
 
             Intent serviceIntent = new Intent(context, TradeScreenerWidgetService.class);
             serviceIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
@@ -62,6 +91,12 @@ public class TradeScreenerWidgetProvider extends AppWidgetProvider {
             PendingIntent launchPending = PendingIntent.getActivity(
                     context, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             views.setOnClickPendingIntent(R.id.widget_header, launchPending);
+
+            Intent switchIntent = new Intent(context, TradeScreenerWidgetProvider.class);
+            switchIntent.setAction(ACTION_SWITCH_WATCHLIST);
+            PendingIntent switchPending = PendingIntent.getBroadcast(
+                    context, 3, switchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            views.setOnClickPendingIntent(R.id.widget_watchlist_btn, switchPending);
 
             Intent refreshIntent = new Intent(context, TradeScreenerWidgetProvider.class);
             refreshIntent.setAction(ACTION_REFRESH);

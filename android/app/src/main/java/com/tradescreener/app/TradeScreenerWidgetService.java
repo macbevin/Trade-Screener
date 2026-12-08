@@ -44,20 +44,57 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
 
         private void initItems() {
             items.clear();
-            items.add(new QuoteEntry("BTCUSDT", "BINANCE", 96500.0, 1.25));
-            items.add(new QuoteEntry("ETHUSDT", "BINANCE", 3650.0, 0.85));
-            items.add(new QuoteEntry("SOLUSDT", "BINANCE", 232.0, 2.10));
-            items.add(new QuoteEntry("AAPL", "NASDAQ · Apple", 242.50, 0.65));
-            items.add(new QuoteEntry("NVDA", "NASDAQ · NVIDIA", 145.20, 1.90));
-            items.add(new QuoteEntry("TSLA", "NASDAQ · Tesla", 355.80, -0.45));
-            items.add(new QuoteEntry("MSFT", "NASDAQ · Microsoft", 438.10, 0.55));
-            items.add(new QuoteEntry("GOOGL", "NASDAQ · Alphabet", 176.40, 0.72));
-            items.add(new QuoteEntry("AMZN", "NASDAQ · Amazon", 218.60, 1.12));
-            items.add(new QuoteEntry("RELIANCE.NS", "NSE · Reliance", 1315.40, 0.48));
-            items.add(new QuoteEntry("TCS.NS", "NSE · TCS", 4420.00, 0.34));
-            items.add(new QuoteEntry("INFY.NS", "NSE · Infosys", 1920.50, -0.28));
-            items.add(new QuoteEntry("EURUSD", "FX · EUR/USD", 1.0562, 0.14));
-            items.add(new QuoteEntry("XAUUSD", "COMEX · Gold", 2648.50, 0.42));
+            int wlIdx = context.getSharedPreferences(
+                    TradeScreenerWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE
+            ).getInt(TradeScreenerWidgetProvider.KEY_WATCHLIST_IDX, 0);
+
+            if (wlIdx == 1) {
+                // Crypto
+                items.add(new QuoteEntry("BTCUSDT", "BINANCE", 96500.0, 1.25));
+                items.add(new QuoteEntry("ETHUSDT", "BINANCE", 3650.0, 0.85));
+                items.add(new QuoteEntry("SOLUSDT", "BINANCE", 232.0, 2.10));
+                items.add(new QuoteEntry("BNBUSDT", "BINANCE", 642.0, 1.12));
+                items.add(new QuoteEntry("XRPUSDT", "BINANCE", 2.18, 1.65));
+                items.add(new QuoteEntry("DOGEUSDT", "BINANCE", 0.28, 4.12));
+                items.add(new QuoteEntry("ADAUSDT", "BINANCE", 0.89, 2.35));
+            } else if (wlIdx == 2) {
+                // US Tech
+                items.add(new QuoteEntry("AAPL", "NASDAQ · Apple", 242.50, 0.65));
+                items.add(new QuoteEntry("NVDA", "NASDAQ · NVIDIA", 145.20, 1.90));
+                items.add(new QuoteEntry("TSLA", "NASDAQ · Tesla", 355.80, -0.45));
+                items.add(new QuoteEntry("MSFT", "NASDAQ · Microsoft", 438.10, 0.55));
+                items.add(new QuoteEntry("GOOGL", "NASDAQ · Alphabet", 176.40, 0.72));
+                items.add(new QuoteEntry("AMZN", "NASDAQ · Amazon", 218.60, 1.12));
+            } else if (wlIdx == 3) {
+                // India NSE
+                items.add(new QuoteEntry("RELIANCE.NS", "NSE · Reliance", 1315.40, 0.48));
+                items.add(new QuoteEntry("TCS.NS", "NSE · TCS", 4420.00, 0.34));
+                items.add(new QuoteEntry("HDFCBANK.NS", "NSE · HDFC Bank", 1845.20, 0.62));
+                items.add(new QuoteEntry("INFY.NS", "NSE · Infosys", 1920.50, -0.28));
+            } else if (wlIdx == 4) {
+                // Forex & Gold
+                items.add(new QuoteEntry("XAUUSD", "COMEX · Gold", 2648.50, 0.42));
+                items.add(new QuoteEntry("XAGUSD", "COMEX · Silver", 31.42, 0.85));
+                items.add(new QuoteEntry("EURUSD", "FX · EUR/USD", 1.0562, 0.14));
+                items.add(new QuoteEntry("GBPUSD", "FX · GBP/USD", 1.2742, 0.19));
+                items.add(new QuoteEntry("USDJPY", "FX · USD/JPY", 149.85, -0.35));
+            } else {
+                // All Markets (Default)
+                items.add(new QuoteEntry("BTCUSDT", "BINANCE", 96500.0, 1.25));
+                items.add(new QuoteEntry("ETHUSDT", "BINANCE", 3650.0, 0.85));
+                items.add(new QuoteEntry("SOLUSDT", "BINANCE", 232.0, 2.10));
+                items.add(new QuoteEntry("AAPL", "NASDAQ · Apple", 242.50, 0.65));
+                items.add(new QuoteEntry("NVDA", "NASDAQ · NVIDIA", 145.20, 1.90));
+                items.add(new QuoteEntry("TSLA", "NASDAQ · Tesla", 355.80, -0.45));
+                items.add(new QuoteEntry("MSFT", "NASDAQ · Microsoft", 438.10, 0.55));
+                items.add(new QuoteEntry("GOOGL", "NASDAQ · Alphabet", 176.40, 0.72));
+                items.add(new QuoteEntry("AMZN", "NASDAQ · Amazon", 218.60, 1.12));
+                items.add(new QuoteEntry("RELIANCE.NS", "NSE · Reliance", 1315.40, 0.48));
+                items.add(new QuoteEntry("TCS.NS", "NSE · TCS", 4420.00, 0.34));
+                items.add(new QuoteEntry("INFY.NS", "NSE · Infosys", 1920.50, -0.28));
+                items.add(new QuoteEntry("EURUSD", "FX · EUR/USD", 1.0562, 0.14));
+                items.add(new QuoteEntry("XAUUSD", "COMEX · Gold", 2648.50, 0.42));
+            }
         }
 
         @Override
@@ -65,6 +102,7 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
 
         @Override
         public void onDataSetChanged() {
+            initItems();
             for (QuoteEntry entry : items) {
                 double[] cached = CACHE.get(entry.symbol);
                 if (cached != null) {
@@ -93,8 +131,10 @@ public class TradeScreenerWidgetService extends RemoteViewsService {
             rv.setTextViewText(R.id.item_name, item.label);
 
             String priceStr;
-            if (item.symbol.equals("EURUSD")) {
+            if (item.symbol.equals("EURUSD") || item.symbol.equals("GBPUSD") || item.symbol.equals("DOGEUSDT") || item.symbol.equals("ADAUSDT")) {
                 priceStr = String.format(Locale.US, "%.4f", item.price);
+            } else if (item.symbol.equals("USDJPY")) {
+                priceStr = String.format(Locale.US, "%.2f", item.price);
             } else if (item.symbol.endsWith(".NS")) {
                 priceStr = String.format(Locale.US, "₹%,.2f", item.price);
             } else if (item.price >= 1000) {

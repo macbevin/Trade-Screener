@@ -115,7 +115,7 @@ public class WidgetLiveUpdateService extends Service {
 
     private void fetchBinanceQuotes() {
         try {
-            URL url = new URL("https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22%5D");
+            URL url = new URL("https://api.binance.com/api/v3/ticker/24hr?symbols=%5B%22BTCUSDT%22,%22ETHUSDT%22,%22SOLUSDT%22,%22BNBUSDT%22,%22XRPUSDT%22,%22DOGEUSDT%22,%22ADAUSDT%22%5D");
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(1500);
             conn.setReadTimeout(1500);
@@ -148,9 +148,13 @@ public class WidgetLiveUpdateService extends Service {
                 {"AMZN", "AMZN"},
                 {"RELIANCE.NS", "RELIANCE.NS"},
                 {"TCS.NS", "TCS.NS"},
+                {"HDFCBANK.NS", "HDFCBANK.NS"},
                 {"INFY.NS", "INFY.NS"},
                 {"EURUSD", "EURUSD=X"},
-                {"XAUUSD", "GC=F"}
+                {"GBPUSD", "GBPUSD=X"},
+                {"USDJPY", "USDJPY=X"},
+                {"XAUUSD", "GC=F"},
+                {"XAGUSD", "SI=F"}
         };
         for (String[] pair : pairs) {
             try {
