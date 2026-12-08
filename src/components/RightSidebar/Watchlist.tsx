@@ -43,6 +43,7 @@ const WATCHLIST_SORT_KEY = 'tv_watchlist_sort_v1';
 const WATCHLIST_CATEGORY_KEY = 'tv_watchlist_category_v1';
 const WATCHLIST_FLAGS_KEY = 'tv_watchlist_flags_v1';
 const WATCHLIST_LISTS_KEY = 'tv_watchlist_lists_v1';
+const WATCHLIST_ACTIVE_LIST_KEY = 'tv_active_watchlist_id_v1';
 
 export type FlagColor = 'none' | 'red' | 'blue' | 'green' | 'orange' | 'purple';
 
@@ -153,12 +154,49 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
     return [
       { id: 'main', name: 'Main Watchlist', symbols: [] },
       { id: 'us_tech', name: 'US Tech & AI', symbols: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AMD'] },
-      { id: 'india_nse', name: 'India NSE', symbols: ['RELIANCE.NS', 'TCS.NS', 'HDFCBANK.NS', 'INFY.NS', 'ICICIBANK.NS', 'SBIN.NS'] },
+      { id: 'india_nse', name: 'India NSE', symbols: ['RELIANCE', 'TCS', 'HDFCBANK', 'INFY', 'ICICIBANK', 'SBIN'] },
       { id: 'fx_gold', name: 'Forex & Gold', symbols: ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD', 'USDINR'] },
     ];
   });
-  const [activeListId, setActiveListId] = useState<string>('main');
+  const [activeListId, setActiveListId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(WATCHLIST_ACTIVE_LIST_KEY) || 'main';
+    } catch {
+      return 'main';
+    }
+  });
   const [isListMenuOpen, setIsListMenuOpen] = useState(false);
+  const listMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const selectWatchlist = (id: string) => {
+    setActiveListId(id);
+    setIsListMenuOpen(false);
+    try {
+      localStorage.setItem(WATCHLIST_ACTIVE_LIST_KEY, id);
+    } catch {}
+  };
+
+  const handleRenameList = (e: React.MouseEvent, id: string, currentName: string) => {
+    e.stopPropagation();
+    const nextName = window.prompt('Rename Watchlist:', currentName);
+    if (!nextName || !nextName.trim()) return;
+    const next = namedLists.map((l) => (l.id === id ? { ...l, name: nextName.trim() } : l));
+    setNamedLists(next);
+    try {
+      localStorage.setItem(WATCHLIST_LISTS_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleDeleteList = (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (id === 'main') return;
+    const next = namedLists.filter((l) => l.id !== id);
+    setNamedLists(next);
+    if (activeListId === id) selectWatchlist('main');
+    try {
+      localStorage.setItem(WATCHLIST_LISTS_KEY, JSON.stringify(next));
+    } catch {}
+  };
 
   const cycleSymbolFlag = (sym: string) => {
     const upper = sym.toUpperCase();
@@ -218,17 +256,20 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
     };
   }, []);
 
-  // Close sort dropdown on outside click
+  // Close sort & list dropdowns on outside click
   useEffect(() => {
-    if (!isSortMenuOpen) return;
+    if (!isSortMenuOpen && !isListMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
+      if (isSortMenuOpen && sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) {
         setIsSortMenuOpen(false);
+      }
+      if (isListMenuOpen && listMenuRef.current && !listMenuRef.current.contains(e.target as Node)) {
+        setIsListMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [isSortMenuOpen]);
+  }, [isSortMenuOpen, isListMenuOpen]);
 
   const updateCategory = (cat: MarketCategory) => {
     setActiveCategory(cat);
@@ -258,21 +299,48 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
     }
   };
 
+  const activeSymbolList = useMemo(() => {
+    if (activeListId === 'main') return watchlistOrder;
+    const foundList = namedLists.find((l) => l.id === activeListId);
+    return foundList ? foundList.symbols : watchlistOrder;
+  }, [activeListId, namedLists, watchlistOrder]);
+
   const handleAddToWatchlist = (item: MarketSymbol) => {
     registerDynamicSymbol(item);
     const upper = item.symbol.toUpperCase();
-    const exists = watchlistOrder.some((s) => s.toUpperCase() === upper);
-    if (!exists) {
-      const next = [item.symbol, ...watchlistOrder];
-      setWatchlistOrder(next);
-      saveWatchlistSymbols(next);
+    if (activeListId === 'main') {
+      const exists = watchlistOrder.some((s) => s.toUpperCase() === upper);
+      if (!exists) {
+        const next = [item.symbol, ...watchlistOrder];
+        setWatchlistOrder(next);
+        saveWatchlistSymbols(next);
+      }
+    } else {
+      const nextLists = namedLists.map((l) => {
+        if (l.id !== activeListId) return l;
+        if (l.symbols.some((s) => s.toUpperCase() === upper)) return l;
+        return { ...l, symbols: [item.symbol, ...l.symbols] };
+      });
+      setNamedLists(nextLists);
+      try { localStorage.setItem(WATCHLIST_LISTS_KEY, JSON.stringify(nextLists)); } catch {}
     }
   };
 
   const handleRemoveFromWatchlist = (symbolName: string) => {
-    const next = watchlistOrder.filter((s) => s.toUpperCase() !== symbolName.toUpperCase());
-    setWatchlistOrder(next);
-    saveWatchlistSymbols(next);
+    const upper = symbolName.toUpperCase();
+    if (activeListId === 'main') {
+      const next = watchlistOrder.filter((s) => s.toUpperCase() !== upper);
+      setWatchlistOrder(next);
+      saveWatchlistSymbols(next);
+    } else {
+      const nextLists = namedLists.map((l) =>
+        l.id === activeListId
+          ? { ...l, symbols: l.symbols.filter((s) => s.toUpperCase() !== upper) }
+          : l
+      );
+      setNamedLists(nextLists);
+      try { localStorage.setItem(WATCHLIST_LISTS_KEY, JSON.stringify(nextLists)); } catch {}
+    }
   };
 
   const handleResetDefaultWatchlist = () => {
@@ -289,24 +357,19 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
       map.set(s.symbol.toUpperCase(), s);
     }
     const items: MarketSymbol[] = [];
-    for (const symStr of watchlistOrder) {
-      const found = map.get(symStr.toUpperCase());
+    for (const symStr of activeSymbolList) {
+      const clean = symStr.toUpperCase();
+      const found = map.get(clean) || map.get(clean.replace(/\.NS$/i, ''));
       if (found) items.push(found);
     }
     return items;
-  }, [watchlistOrder, /* liveTick intentionally triggers live re-read */ COMPREHENSIVE_SYMBOLS.length]);
+  }, [activeSymbolList, /* liveTick intentionally triggers live re-read */ COMPREHENSIVE_SYMBOLS.length]);
 
   // Filter + Sort
   const displayedItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const activeList = namedLists.find((l) => l.id === activeListId);
-    const activeListSet =
-      activeList && activeList.id !== 'main'
-        ? new Set(activeList.symbols.map((sym) => sym.toUpperCase()))
-        : null;
 
     const filtered = watchlistItems.filter((s) => {
-      if (activeListSet && !activeListSet.has(s.symbol.toUpperCase())) return false;
       if (flagFilter !== 'none' && (symbolFlags[s.symbol.toUpperCase()] || 'none') !== flagFilter) {
         return false;
       }
@@ -370,7 +433,7 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
       {/* Header & Controls */}
       <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--tv-border-subtle)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
+          <div ref={listMenuRef} style={{ display: 'flex', alignItems: 'center', gap: 6, position: 'relative' }}>
             <button
               className="tv-btn"
               onClick={() => setIsListMenuOpen((prev) => !prev)}
@@ -406,20 +469,51 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
                   padding: 4,
                 }}
               >
-                {namedLists.map((list) => (
-                  <div
-                    key={list.id}
-                    className={`tv-menu-item ${activeListId === list.id ? 'active' : ''}`}
-                    style={{ padding: '6px 8px', borderRadius: 4, fontSize: 12, cursor: 'pointer', display: 'flex', justifyContent: 'space-between' }}
-                    onClick={() => {
-                      setActiveListId(list.id);
-                      setIsListMenuOpen(false);
-                    }}
-                  >
-                    <span>{list.name}</span>
-                    {activeListId === list.id && <Check size={12} color="var(--tv-accent)" />}
-                  </div>
-                ))}
+                {namedLists.map((list) => {
+                  const count = list.id === 'main' ? watchlistOrder.length : list.symbols.length;
+                  return (
+                    <div
+                      key={list.id}
+                      className={`tv-menu-item ${activeListId === list.id ? 'active' : ''}`}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: 4,
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 6,
+                      }}
+                      onClick={() => selectWatchlist(list.id)}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                        {list.name} <span style={{ opacity: 0.55, fontSize: 10 }}>({count})</span>
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                        {activeListId === list.id && <Check size={12} color="var(--tv-accent)" />}
+                        {list.id !== 'main' && (
+                          <>
+                            <button
+                              onClick={(e) => handleRenameList(e, list.id, list.name)}
+                              title="Rename Watchlist"
+                              style={{ background: 'transparent', border: 'none', color: 'var(--tv-text-secondary)', cursor: 'pointer', padding: '0 2px', fontSize: 10 }}
+                            >
+                              ✎
+                            </button>
+                            <button
+                              onClick={(e) => handleDeleteList(e, list.id)}
+                              title="Delete Watchlist"
+                              style={{ background: 'transparent', border: 'none', color: 'var(--tv-red)', cursor: 'pointer', padding: '0 2px', fontSize: 11 }}
+                            >
+                              ×
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
                 <div style={{ height: 1, backgroundColor: 'var(--tv-border)', margin: '4px 0' }} />
                 <div
                   className="tv-menu-item"
