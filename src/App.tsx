@@ -893,25 +893,9 @@ export function App() {
 
   // Active symbol's drawings
   const currentDrawings = symbolDrawings[currentSymbol.symbol] || [];
-  const hasAnyLockedDrawing = drawingsLocked || currentDrawings.some((d) => Boolean(d.locked));
 
   const handleToggleLockDrawings = () => {
-    if (drawingsLocked) {
-      setDrawingsLocked(false);
-    }
-    if (currentDrawings.some((d) => Boolean(d.locked))) {
-      setSymbolDrawings((prev) => ({
-        ...prev,
-        [currentSymbol.symbol]: (prev[currentSymbol.symbol] || []).map((d) =>
-          d.locked ? { ...d, locked: false } : d
-        ),
-      }));
-      if (drawingsLocked) return;
-      return;
-    }
-    if (!drawingsLocked) {
-      setDrawingsLocked(true);
-    }
+    setDrawingsLocked((prev) => !prev);
   };
 
   // Favorite drawing tools
@@ -1703,7 +1687,6 @@ export function App() {
         try { localStorage.setItem('tv_chart_timezone', data.timezone); } catch {}
       }
       if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
-      if (typeof data.drawingsLocked === 'boolean') setDrawingsLocked(data.drawingsLocked);
       if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
       if (typeof data.pineCode === 'string') setPineCode(data.pineCode);
       if (data.symbolSettings && typeof data.symbolSettings === 'object') {
@@ -2066,7 +2049,6 @@ export function App() {
         }
       }
       if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
-      if (typeof data.drawingsLocked === 'boolean') setDrawingsLocked(data.drawingsLocked);
       if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
       if (data.pineCode && typeof data.pineCode === 'string') setPineCode(data.pineCode);
 
