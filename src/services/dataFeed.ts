@@ -1028,6 +1028,7 @@ export class LiveDataFeed {
   private bestBid: number;
   private bestAsk: number;
   private lastWsTickMs = 0;
+  private hasSyncedLastPrice = false;
 
   constructor(
     symbol: MarketSymbol,
@@ -1053,6 +1054,7 @@ export class LiveDataFeed {
 
   public syncLastPrice(price: number) {
     if (!price || !isFinite(price) || price <= 0) return;
+    this.hasSyncedLastPrice = true;
     const digits = this.currentSymbol.digits ?? 2;
     this.lastPrice = Number(price.toFixed(digits));
     const halfSpread = this.getSpreadStep();
@@ -1067,6 +1069,8 @@ export class LiveDataFeed {
   public updateConfig(symbol: MarketSymbol, timeframe: Timeframe) {
     this.stop();
     this.isStopped = false;
+    this.lastWsTickMs = 0;
+    this.hasSyncedLastPrice = false;
     this.currentSymbol = symbol;
     this.currentTimeframe = timeframe;
     const digits = symbol.digits ?? 2;
@@ -1299,6 +1303,8 @@ export class LiveDataFeed {
     if (this.heartbeatTimer) window.clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = window.setInterval(() => {
       if (this.isStopped) return;
+      // Never emit stale catalog price before live WebSocket or historical candles have synced
+      if (this.lastWsTickMs === 0 && !this.hasSyncedLastPrice) return;
       const digits = this.currentSymbol.digits ?? 2;
       const nowMs = Date.now();
       const nowSec = Math.floor(nowMs / 1000);
@@ -1873,8 +1879,9 @@ export function startGlobalSecondTicker() {
   window.setInterval(() => {
     let anyChanged = false;
     for (const sym of COMPREHENSIVE_SYMBOLS) {
-      // Macro economic releases don't tick every second
+      // Macro economic releases don't tick every second; wait for real Binance tickers for crypto/perps
       if (sym.category === 'economy') continue;
+      if (isBinanceStreamable(sym) && binanceSpotTickers.size === 0 && binancePerpTickers.size === 0) continue;
 
       const volatility = isCryptocapIndex(sym)
         ? 0.00018

@@ -1282,8 +1282,8 @@ export function App() {
       if (!prev || prev.length === 0) continue;
       const last = prev[prev.length - 1];
 
-      // Guard against impossible jumps
-      if (Math.abs(newPrice - last.close) > Math.min(newPrice, last.close) * 1.5) continue;
+      // Guard against impossible jumps (e.g. stale catalog price vs live market price)
+      if (Math.abs(newPrice - last.close) > Math.min(newPrice, last.close) * 0.25) continue;
 
       const tf = key.slice(prefix.length) as Timeframe;
       const step = getTimeframeSeconds(tf);
