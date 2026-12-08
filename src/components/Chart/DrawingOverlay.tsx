@@ -1001,8 +1001,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     };
   }, [getScreenPoint, toChartPoint, onUpdateDrawing]);
 
-  if (drawingsHidden && !isCreationMode) return null;
-
   const selectedDrawing = drawings.find((d) => d.id === selectedId);
   const [floatingToolbarPos, setFloatingToolbarPos] = useState<{ x: number; y: number } | null>(() => {
     try {
@@ -4119,6 +4117,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             : undefined,
         }
       : null;
+
+  if (drawingsHidden && !isCreationMode) return null;
 
   const rightScaleWidth = chart ? Math.max(48, Math.round(chart.priceScale('right').width())) : 68;
   const bottomScaleHeight = chart ? Math.max(22, Math.round(chart.timeScale().height())) : 26;
