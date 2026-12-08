@@ -8,23 +8,29 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.widget.RemoteViews;
+import java.util.List;
 
 public class TradeScreenerWidgetProvider extends AppWidgetProvider {
     private static final String ACTION_REFRESH = "com.tradescreener.app.WIDGET_REFRESH";
     private static final String ACTION_SWITCH_WATCHLIST = "com.tradescreener.app.WIDGET_SWITCH_WATCHLIST";
     public static final String PREFS_NAME = "tv_widget_prefs";
     public static final String KEY_WATCHLIST_IDX = "watchlist_idx";
-    public static final String[] WATCHLIST_NAMES = {
-            "All Markets",
-            "Crypto",
-            "US Tech",
-            "India NSE",
-            "Forex & Gold"
-    };
+    public static final String KEY_SYNCED_JSON = "synced_watchlists_json";
+
+    public static void refreshAllWidgets(Context context) {
+        try {
+            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
+            if (ids != null && ids.length > 0) {
+                bindAllWidgetsStatic(context, mgr, ids);
+                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
+            }
+        } catch (Exception ignored) {}
+    }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        bindAllWidgets(context, appWidgetManager, appWidgetIds);
+        bindAllWidgetsStatic(context, appWidgetManager, appWidgetIds);
         startLiveService(context);
     }
 
@@ -33,28 +39,20 @@ public class TradeScreenerWidgetProvider extends AppWidgetProvider {
         super.onReceive(context, intent);
         String action = intent.getAction();
         if (ACTION_SWITCH_WATCHLIST.equals(action)) {
+            List<TradeScreenerWidgetService.WatchlistDef> lists = TradeScreenerWidgetService.getAvailableWatchlists(context);
+            int count = Math.max(1, lists.size());
             int cur = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_WATCHLIST_IDX, 0);
-            int next = (cur + 1) % WATCHLIST_NAMES.length;
+            int next = (cur + 1) % count;
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                     .edit()
                     .putInt(KEY_WATCHLIST_IDX, next)
                     .apply();
-            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
-            if (ids != null && ids.length > 0) {
-                bindAllWidgets(context, mgr, ids);
-                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
-            }
+            refreshAllWidgets(context);
             return;
         }
         if (ACTION_REFRESH.equals(action) || Intent.ACTION_USER_PRESENT.equals(action) || Intent.ACTION_SCREEN_ON.equals(action)) {
-            AppWidgetManager mgr = AppWidgetManager.getInstance(context);
-            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, TradeScreenerWidgetProvider.class));
-            if (ids != null && ids.length > 0) {
-                bindAllWidgets(context, mgr, ids);
-                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
-                startLiveService(context);
-            }
+            refreshAllWidgets(context);
+            startLiveService(context);
         }
     }
 
@@ -73,13 +71,15 @@ public class TradeScreenerWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
-    private void bindAllWidgets(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
+    private static void bindAllWidgetsStatic(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
+        List<TradeScreenerWidgetService.WatchlistDef> lists = TradeScreenerWidgetService.getAvailableWatchlists(context);
         int wlIdx = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_WATCHLIST_IDX, 0);
-        if (wlIdx < 0 || wlIdx >= WATCHLIST_NAMES.length) wlIdx = 0;
+        if (wlIdx < 0 || wlIdx >= lists.size()) wlIdx = 0;
+        String activeName = lists.isEmpty() ? "Main Watchlist" : lists.get(wlIdx).name;
 
         for (int appWidgetId : appWidgetIds) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.trade_screener_widget);
-            views.setTextViewText(R.id.widget_watchlist_btn, WATCHLIST_NAMES[wlIdx] + " ▾");
+            views.setTextViewText(R.id.widget_watchlist_btn, activeName + " ▾");
 
             Intent serviceIntent = new Intent(context, TradeScreenerWidgetService.class);
             serviceIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);

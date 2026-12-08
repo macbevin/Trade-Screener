@@ -56,6 +56,17 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().getSettings().setTextZoom(100);
             getBridge().getWebView().getSettings().setUseWideViewPort(true);
             getBridge().getWebView().getSettings().setLoadWithOverviewMode(true);
+            getBridge().getWebView().addJavascriptInterface(new Object() {
+                @android.webkit.JavascriptInterface
+                public void syncWatchlists(String json) {
+                    if (json == null || json.isEmpty()) return;
+                    getSharedPreferences(TradeScreenerWidgetProvider.PREFS_NAME, MODE_PRIVATE)
+                            .edit()
+                            .putString(TradeScreenerWidgetProvider.KEY_SYNCED_JSON, json)
+                            .apply();
+                    TradeScreenerWidgetProvider.refreshAllWidgets(MainActivity.this);
+                }
+            }, "TradeScreenerWidget");
         }
 
         handleWidgetIntent(getIntent());

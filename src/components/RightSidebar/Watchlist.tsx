@@ -240,6 +240,21 @@ export const Watchlist: React.FC<WatchlistProps> = ({ currentSymbol, onSelectSym
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addSearch, setAddSearch] = useState('');
 
+  // Sync watchlists to native Android Home Screen Widget when running in Android APK
+  useEffect(() => {
+    try {
+      const bridge = (window as any).TradeScreenerWidget;
+      if (bridge && typeof bridge.syncWatchlists === 'function') {
+        bridge.syncWatchlists(
+          JSON.stringify({
+            main: watchlistOrder,
+            lists: namedLists,
+          })
+        );
+      }
+    } catch {}
+  }, [watchlistOrder, namedLists]);
+
   // Keep watchlist prices up-to-date with 1-second live ticker synchronization
   useEffect(() => {
     const handleSymbolsUpdated = () => {

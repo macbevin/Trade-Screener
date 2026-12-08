@@ -147,14 +147,23 @@ public class WidgetLiveUpdateService extends Service {
                 {"GOOGL", "GOOGL"},
                 {"AMZN", "AMZN"},
                 {"RELIANCE.NS", "RELIANCE.NS"},
+                {"RELIANCE", "RELIANCE.NS"},
                 {"TCS.NS", "TCS.NS"},
+                {"TCS", "TCS.NS"},
                 {"HDFCBANK.NS", "HDFCBANK.NS"},
+                {"HDFCBANK", "HDFCBANK.NS"},
                 {"INFY.NS", "INFY.NS"},
+                {"INFY", "INFY.NS"},
                 {"EURUSD", "EURUSD=X"},
                 {"GBPUSD", "GBPUSD=X"},
                 {"USDJPY", "USDJPY=X"},
                 {"XAUUSD", "GC=F"},
-                {"XAGUSD", "SI=F"}
+                {"XAGUSD", "SI=F"},
+                {"SPX", "^GSPC"},
+                {"NDX", "^IXIC"},
+                {"DJI", "^DJI"},
+                {"DXY", "DX-Y.NYB"},
+                {"NIFTY", "^NSEI"}
         };
         for (String[] pair : pairs) {
             try {
