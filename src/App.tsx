@@ -2902,7 +2902,7 @@ export function App() {
           }}
           magnetMode={magnetMode}
           onToggleMagnet={() => setMagnetMode(!magnetMode)}
-          drawingsLocked={hasAnyLockedDrawing}
+          drawingsLocked={drawingsLocked}
           onToggleLock={handleToggleLockDrawings}
           drawingsHidden={drawingsHidden}
           onToggleHide={() => setDrawingsHidden(!drawingsHidden)}

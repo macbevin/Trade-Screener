@@ -574,6 +574,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [selectedIndicatorId, setSelectedIndicatorId] = useState<string | null>(null);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  const findLockedDrawingNearClient = (clientX: number, clientY: number, maxDist = 16): DrawingElement | null => {
+    if (drawingsHidden || drawingsLocked) return null;
+    for (let i = drawings.length - 1; i >= 0; i--) {
+      const d = drawings[i];
+      if (!d.locked) continue;
+      if (getDrawingDistance(d, clientX, clientY) <= maxDist) return d;
+    }
+    return null;
+  };
 
   const handleViewportContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -582,13 +593,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     const price =
       (mainSeriesRef.current && mainSeriesRef.current.coordinateToPrice(y)) ||
       (candles.length > 0 ? candles[candles.length - 1].close : currentSymbol.price);
+    const lockedHit = findLockedDrawingNearClient(e.clientX, e.clientY, 18);
+    if (lockedHit) {
+      setSelectedDrawingId(lockedHit.id);
+    }
 
     setContextMenu({
       isOpen: true,
       x: e.clientX,
       y: e.clientY,
       price: price || currentSymbol.price,
-      targetDrawing: null,
+      targetDrawing: lockedHit,
     });
   };
 
@@ -2443,6 +2458,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           onContextMenu={handleViewportContextMenu}
           onMouseMove={handleViewportMouseMove}
           onMouseDown={(e) => {
+            pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
             const rect = chartContainerRef.current?.getBoundingClientRect();
             const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 75;
             if (rect && e.clientX >= rect.right - scaleWidth) {
@@ -2468,7 +2484,23 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               }
             }
           }}
-          onMouseUp={() => {
+          onMouseUp={(e) => {
+            if (
+              pointerDownPosRef.current &&
+              (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS')
+            ) {
+              const moved = Math.hypot(
+                e.clientX - pointerDownPosRef.current.x,
+                e.clientY - pointerDownPosRef.current.y
+              );
+              if (moved <= 5) {
+                const lockedHit = findLockedDrawingNearClient(e.clientX, e.clientY, 16);
+                if (lockedHit) {
+                  setSelectedDrawingId(lockedHit.id);
+                }
+              }
+            }
+            pointerDownPosRef.current = null;
             window.setTimeout(captureCurrentViewportState, 30);
           }}
           onWheel={() => {
