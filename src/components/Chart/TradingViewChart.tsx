@@ -825,6 +825,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           width: 1,
           color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
           style: crossStyle,
+          labelVisible: false,
         },
       },
       rightPriceScale: {
@@ -1068,6 +1069,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         horzLine: {
           color: chartSettings.crosshairColor || (isDarkMode ? '#787b86' : '#9598a1'),
           style: crossStyle,
+          labelVisible: false,
         },
       },
       rightPriceScale: {
@@ -3443,27 +3445,101 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           />
         )}
 
-        {/* Price Scale Hover / Crosshair (+) Button - positioned NEXT TO the price scale on Desktop & Mobile */}
-        {scaleAddBtn.visible && (
-          <button
-            ref={scaleAddBtnRef}
-            className="tv-scale-add-button"
-            style={{
-              top: Math.max(8, Math.min(scaleAddBtn.y - 12, (chartContainerRef.current?.clientHeight ?? 400) - 30)),
-              right: (chartRef.current ? chartRef.current.priceScale('right').width() : 68) + 6,
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              setScaleQuickMenu((prev) =>
-                prev ? null : { y: scaleAddBtn.y, price: scaleAddBtn.price }
-              );
-            }}
-            title={`Quick Actions at ${scaleAddBtn.price.toFixed(effectiveDigits)}`}
-          >
-            <Plus size={12} strokeWidth={2.5} />
-            <span className="tv-scale-add-price">{scaleAddBtn.price.toFixed(effectiveDigits)}</span>
-          </button>
-        )}
+        {/* TradingView Crosshair Price Tag + attached (+) Quick Action Button (always on top of static scale tags) */}
+        {scaleAddBtn.visible && (() => {
+          const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 70;
+          const containerHeight = chartContainerRef.current?.clientHeight ?? 400;
+          const tagWidth = Math.max(54, scaleWidth - 2);
+          const tagTop = Math.max(4, Math.min(scaleAddBtn.y - 10, containerHeight - 30));
+          const formattedCrossPrice =
+            currentSymbol.quoteAsset === '%'
+              ? `${scaleAddBtn.price.toFixed(effectiveDigits)}%`
+              : currentSymbol.quoteAsset === 'B'
+              ? (scaleAddBtn.price >= 1000 ? `${(scaleAddBtn.price / 1000).toFixed(2)}T` : `${scaleAddBtn.price.toFixed(2)}B`)
+              : scaleAddBtn.price.toLocaleString('en-US', {
+                  minimumFractionDigits: effectiveDigits,
+                  maximumFractionDigits: effectiveDigits,
+                });
+          const crossBg = isDarkMode ? '#363a45' : '#4c525e';
+
+          return (
+            <button
+              ref={scaleAddBtnRef}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setScaleQuickMenu((prev) =>
+                  prev ? null : { y: scaleAddBtn.y, price: scaleAddBtn.price }
+                );
+              }}
+              title={`Quick Actions at ${formattedCrossPrice}`}
+              style={{
+                position: 'absolute',
+                top: tagTop,
+                right: 1,
+                height: 20,
+                display: 'flex',
+                alignItems: 'center',
+                padding: 0,
+                margin: 0,
+                border: 'none',
+                background: 'transparent',
+                cursor: 'pointer',
+                zIndex: 32,
+                fontSize: 11,
+                fontVariantNumeric: 'tabular-nums',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: 22,
+                  height: 20,
+                  backgroundColor: crossBg,
+                  color: '#ffffff',
+                  borderTopLeftRadius: 2,
+                  borderBottomLeftRadius: 2,
+                  borderRight: '1px solid rgba(255,255,255,0.12)',
+                }}
+              >
+                <span
+                  style={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: '50%',
+                    border: '1.3px solid #d1d4dc',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Plus size={10} strokeWidth={2.4} />
+                </span>
+              </span>
+              <span
+                style={{
+                  width: tagWidth,
+                  height: 20,
+                  lineHeight: '20px',
+                  backgroundColor: crossBg,
+                  color: '#ffffff',
+                  fontWeight: 600,
+                  padding: '0 6px',
+                  textAlign: 'left',
+                  borderTopRightRadius: 2,
+                  borderBottomRightRadius: 2,
+                  boxSizing: 'border-box',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {formattedCrossPrice}
+              </span>
+            </button>
+          );
+        })()}
 
         {/* Crosshair + Quick Action Menu */}
         {scaleQuickMenu && (
