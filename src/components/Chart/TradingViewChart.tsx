@@ -2502,6 +2502,22 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       }
     }
 
+    // 2.5. Check if double-clicked/tapped near ANY visible main-pane indicator curve (EMA, SMA, MultiMA, BB, etc.)
+    let hitInd: IndicatorConfig | null = null;
+    let bestIndDist = 16;
+    for (const ind of activeIndicators.filter((i) => i.pane === 'main' && i.visible)) {
+      const dist = getIndicatorCurveDistance(ind, clickX, clickY);
+      if (dist <= bestIndDist) {
+        bestIndDist = dist;
+        hitInd = ind;
+      }
+    }
+    if (hitInd) {
+      setSelectedIndicatorId(hitInd.id);
+      onConfigureIndicator?.(hitInd);
+      return;
+    }
+
     // 3. Chart area double-click -> toggle/collapse subpane indicators (if any) AND center & auto-scale chart
     if (subIndicators.length > 0) {
       handleToggleSubPanesHidden();
