@@ -62,6 +62,10 @@ import {
   convertToHeikinAshi,
   IndicatorPoint,
 } from '../../services/indicators';
+import {
+  calculateFixedRangeVolumeProfile,
+  mergeFrvpOptions,
+} from '../../services/volumeProfile';
 import { DrawingOverlay, timeToScreenCoordinate, safeLogicalToCoordinate } from './DrawingOverlay';
 import { ChartContextMenu } from './ChartContextMenu';
 import { SubIndicatorPane } from './SubIndicatorPane';
@@ -2166,6 +2170,39 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         const top = Math.min(p1.y, p2.y);
         const bottom = Math.max(p1.y, p2.y);
         if (cx >= left - 6 && cx <= right + 6 && cy >= top - 6 && cy <= bottom + 6) {
+          return 0;
+        }
+        return Math.min(
+          distToSegment(cx, cy, left, top, right, top),
+          distToSegment(cx, cy, right, top, right, bottom),
+          distToSegment(cx, cy, right, bottom, left, bottom),
+          distToSegment(cx, cy, left, bottom, left, top)
+        );
+      }
+      case 'fixed_range_volume_profile': {
+        const opts = mergeFrvpOptions(d.extraData);
+        const left = Math.min(p1.x, p2.x);
+        const rawRight = Math.max(p1.x, p2.x, left + 24);
+        const svgWidth = chartContainerRef.current?.clientWidth || 1200;
+        const right = opts.extendRight ? Math.max(rawRight, svgWidth - 65) : rawRight;
+        const t1 = d.points[0]?.time ?? 0;
+        const t2 = (d.points[1] || d.points[0])?.time ?? t1;
+        const vp = calculateFixedRangeVolumeProfile(candles, t1, t2, opts);
+        let top = Math.min(p1.y, p2.y);
+        let bottom = Math.max(p1.y, p2.y);
+        if (vp && mainSeriesRef.current) {
+          try {
+            const ty = mainSeriesRef.current.priceToCoordinate(vp.rangeHigh);
+            const by = mainSeriesRef.current.priceToCoordinate(vp.rangeLow);
+            if (ty !== null && !isNaN(ty)) top = Math.min(ty, by ?? ty);
+            if (by !== null && !isNaN(by)) bottom = Math.max(by, ty ?? by);
+          } catch {}
+        }
+        if (Math.abs(bottom - top) < 20) {
+          top -= 20;
+          bottom += 20;
+        }
+        if (cx >= left - 8 && cx <= right + 8 && cy >= top - 8 && cy <= bottom + 8) {
           return 0;
         }
         return Math.min(
