@@ -578,10 +578,14 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
   const findLockedDrawingNearClient = (clientX: number, clientY: number, maxDist = 16): DrawingElement | null => {
     if (drawingsHidden || drawingsLocked) return null;
+    const rect = chartContainerRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
       if (!d.locked) continue;
-      if (getDrawingDistance(d, clientX, clientY) <= maxDist) return d;
+      if (getDrawingDistance(d, localX, localY) <= maxDist) return d;
     }
     return null;
   };
@@ -2121,12 +2125,17 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         return cx >= p1.x - 5 ? Math.abs(cy - p1.y) : 9999;
       case 'vertical':
         return Math.abs(cx - p1.x);
-      case 'rectangle': {
+      case 'rectangle':
+      case 'price_range':
+      case 'date_price_range':
+      case 'date_range':
+      case 'measure':
+      case 'gann_box': {
         const left = Math.min(p1.x, p2.x);
         const right = Math.max(p1.x, p2.x);
         const top = Math.min(p1.y, p2.y);
         const bottom = Math.max(p1.y, p2.y);
-        if (cx >= left - 5 && cx <= right + 5 && cy >= top - 5 && cy <= bottom + 5) {
+        if (cx >= left - 6 && cx <= right + 6 && cy >= top - 6 && cy <= bottom + 6) {
           return 0;
         }
         return Math.min(
@@ -2135,6 +2144,35 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           distToSegment(cx, cy, right, bottom, left, bottom),
           distToSegment(cx, cy, left, bottom, left, top)
         );
+      }
+      case 'long_position':
+      case 'short_position': {
+        const p3 = sp[2] || p2;
+        const left = Math.min(p1.x, p2.x);
+        const right = Math.max(p1.x, p2.x, left + 40);
+        const top = Math.min(p1.y, p2.y, p3.y);
+        const bottom = Math.max(p1.y, p2.y, p3.y);
+        if (cx >= left - 6 && cx <= right + 6 && cy >= top - 6 && cy <= bottom + 6) {
+          return 0;
+        }
+        return Math.min(
+          distToSegment(cx, cy, left, top, right, top),
+          distToSegment(cx, cy, right, top, right, bottom),
+          distToSegment(cx, cy, right, bottom, left, bottom),
+          distToSegment(cx, cy, left, bottom, left, top)
+        );
+      }
+      case 'path':
+      case 'brush':
+      case 'highlighter':
+      case 'head_and_shoulders':
+      case 'triangle': {
+        if (sp.length === 1) return Math.hypot(cx - p1.x, cy - p1.y);
+        let minDist = 9999;
+        for (let i = 0; i < sp.length - 1; i++) {
+          minDist = Math.min(minDist, distToSegment(cx, cy, sp[i].x, sp[i].y, sp[i + 1].x, sp[i + 1].y));
+        }
+        return minDist;
       }
       case 'circle': {
         const center = p1;
@@ -2457,15 +2495,37 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         }}
           onContextMenu={handleViewportContextMenu}
           onMouseMove={handleViewportMouseMove}
-          onMouseDown={(e) => {
+          onPointerDown={(e) => {
             pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+            if (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS') {
+              setSelectedDrawingId(null);
+            }
+          }}
+          onPointerUp={(e) => {
+            if (
+              pointerDownPosRef.current &&
+              (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS')
+            ) {
+              const moved = Math.hypot(
+                e.clientX - pointerDownPosRef.current.x,
+                e.clientY - pointerDownPosRef.current.y
+              );
+              if (moved <= 6) {
+                const lockedHit = findLockedDrawingNearClient(e.clientX, e.clientY, 16);
+                if (lockedHit) {
+                  setSelectedDrawingId(lockedHit.id);
+                }
+              }
+            }
+            pointerDownPosRef.current = null;
+          }}
+          onMouseDown={(e) => {
             const rect = chartContainerRef.current?.getBoundingClientRect();
             const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 75;
             if (rect && e.clientX >= rect.right - scaleWidth) {
               window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
             }
             if (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS') {
-              setSelectedDrawingId(null);
               if (rect && chartRef.current && mainSeriesRef.current) {
                 const clickX = e.clientX - rect.left;
                 const clickY = e.clientY - rect.top;
@@ -2484,23 +2544,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               }
             }
           }}
-          onMouseUp={(e) => {
-            if (
-              pointerDownPosRef.current &&
-              (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS')
-            ) {
-              const moved = Math.hypot(
-                e.clientX - pointerDownPosRef.current.x,
-                e.clientY - pointerDownPosRef.current.y
-              );
-              if (moved <= 5) {
-                const lockedHit = findLockedDrawingNearClient(e.clientX, e.clientY, 16);
-                if (lockedHit) {
-                  setSelectedDrawingId(lockedHit.id);
-                }
-              }
-            }
-            pointerDownPosRef.current = null;
+          onMouseUp={() => {
             window.setTimeout(captureCurrentViewportState, 30);
           }}
           onWheel={() => {
