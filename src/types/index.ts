@@ -253,8 +253,8 @@ export type ToolSettingsMap = Record<string, ToolPreferences>;
 export const FILL_OPACITY_DEFAULTS: Partial<Record<DrawingTool, number>> = {
   long_position: 0.20,
   short_position: 0.20,
-  price_range: 0.12,
-  date_price_range: 0.12,
+  price_range: 0.20,
+  date_price_range: 0.20,
   date_range: 0.15,
   measure: 0.15,
   rectangle: 0.15,

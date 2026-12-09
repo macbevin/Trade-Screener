@@ -2941,10 +2941,11 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'price_range':
       case 'date_price_range': {
         const x = Math.min(p1.x, p2.x);
+        const rightX = Math.max(p1.x, p2.x);
+        const w = Math.max(1, rightX - x);
         const y = Math.min(p1.y, p2.y);
-        const w = Math.max(60, Math.abs(p2.x - p1.x));
-        const h = Math.max(1, Math.abs(p2.y - p1.y));
-        const rightX = x + w;
+        const bottomY = Math.max(p1.y, p2.y);
+        const h = Math.max(1, bottomY - y);
         const centerX = x + w / 2;
 
         const cp1 = d.points[0];
@@ -2995,9 +2996,15 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             : isUp
             ? '#2962ff'
             : '#f23645';
+        const strokeW = Math.max(1, Math.min(4, d.lineWidth || 1.5));
+        const dashArr = d.lineStyle === 'dashed' ? '5 4' : d.lineStyle === 'dotted' ? '2 3' : undefined;
         const isDatePrice = d.tool === 'date_price_range';
-        const badgeH = isDatePrice ? 38 : 22;
-        const badgeY = isUp ? Math.max(8, y - badgeH - 6) : y + h + 6;
+        const priceLabelText = `${priceDiff} (${pricePct}%) ${ticks}`;
+        const dateLabelText = isDatePrice ? `${barCount} bars${durationStr ? `, ${durationStr}` : ''}` : '';
+        const badgeW = Math.max(84, Math.round(Math.max(priceLabelText.length, dateLabelText.length) * 6.8 + 20));
+        const badgeH = isDatePrice ? 40 : 24;
+        const badgeY = isUp ? Math.max(6, y - badgeH - 6) : bottomY + 6;
+        const arrowSize = Math.min(7, Math.max(2.5, h * 0.45));
 
         return (
           <g
@@ -3007,10 +3014,10 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
           >
             {/* Transparent Hitbox (shaded fill rendered behind candles) */}
             <rect
-              x={x}
-              y={y}
-              width={w}
-              height={h}
+              x={x - (w < 16 ? 8 : 0)}
+              y={y - (h < 12 ? 6 : 0)}
+              width={Math.max(16, w)}
+              height={Math.max(12, h)}
               fill="transparent"
               stroke="none"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
@@ -3024,21 +3031,23 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               x2={rightX}
               y2={y}
               stroke={dirColor}
-              strokeWidth={1.5}
+              strokeWidth={strokeW}
+              strokeDasharray={dashArr}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_top') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
             {/* Bottom Boundary Line */}
             <line
               x1={x}
-              y1={y + h}
+              y1={bottomY}
               x2={rightX}
-              y2={y + h}
+              y2={bottomY}
               stroke={dirColor}
-              strokeWidth={1.5}
+              strokeWidth={strokeW}
+              strokeDasharray={dashArr}
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
-              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'price_bottom') : undefined}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
 
             {/* Center Vertical Solid Arrow Line (TradingView Price Range style) */}
@@ -3046,112 +3055,94 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               x1={centerX}
               y1={y}
               x2={centerX}
-              y2={y + h}
+              y2={bottomY}
               stroke={dirColor}
-              strokeWidth={1.5}
+              strokeWidth={strokeW}
               pointerEvents="none"
             />
             {/* Open Chevron Arrowhead pointing in direction of price movement */}
-            {isUp ? (
+            {h >= 3 && (isUp ? (
               <polyline
-                points={`${centerX - 6},${y + 7} ${centerX},${y} ${centerX + 6},${y + 7}`}
+                points={`${centerX - arrowSize},${y + arrowSize + 1} ${centerX},${y} ${centerX + arrowSize},${y + arrowSize + 1}`}
                 fill="none"
                 stroke={dirColor}
-                strokeWidth={1.5}
+                strokeWidth={strokeW}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 pointerEvents="none"
               />
             ) : (
               <polyline
-                points={`${centerX - 6},${y + h - 7} ${centerX},${y + h} ${centerX + 6},${y + h - 7}`}
+                points={`${centerX - arrowSize},${bottomY - arrowSize - 1} ${centerX},${bottomY} ${centerX + arrowSize},${bottomY - arrowSize - 1}`}
                 fill="none"
                 stroke={dirColor}
-                strokeWidth={1.5}
+                strokeWidth={strokeW}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 pointerEvents="none"
               />
-            )}
+            ))}
 
             {/* TradingView Outside Measurement Badge */}
             <g transform={`translate(${centerX}, ${badgeY})`} pointerEvents="none">
               <rect
-                x={-88}
+                x={-badgeW / 2}
                 y={0}
-                width={176}
+                width={badgeW}
                 height={badgeH}
                 rx={4}
                 fill={dirColor}
-                fillOpacity={0.94}
-                style={{ filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.45))' }}
+                fillOpacity={0.95}
+                style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.4))' }}
               />
               <text
                 x={0}
-                y={14.5}
+                y={isDatePrice ? 15 : 15.5}
                 fill="#ffffff"
-                fontSize={11}
-                fontWeight={700}
+                fontSize={11.5}
+                fontWeight={600}
+                fontFamily="-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif"
                 textAnchor="middle"
               >
-                {priceDiff} ({pricePct}%) {ticks}
+                {priceLabelText}
               </text>
               {isDatePrice && (
                 <text
                   x={0}
-                  y={30}
-                  fill="rgba(255,255,255,0.9)"
-                  fontSize={10}
+                  y={31}
+                  fill="rgba(255,255,255,0.92)"
+                  fontSize={10.5}
                   fontWeight={500}
+                  fontFamily="-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif"
                   textAnchor="middle"
                 >
-                  {barCount} bars{durationStr ? `, ${durationStr}` : ''}
+                  {dateLabelText}
                 </text>
               )}
             </g>
 
-            {/* Handles when Selected */}
+            {/* TradingView 2 Endpoint Anchor Handles when Selected */}
             {isSelected && (
               <>
                 <circle
-                  cx={centerX}
-                  cy={y}
-                  r={5}
-                  fill="#ffffff"
+                  cx={p1.x}
+                  cy={p1.y}
+                  r={5.5}
+                  fill="#131722"
                   stroke={dirColor}
                   strokeWidth={2}
-                  style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onPointerDown={(e) => startDrag(e, d, 'price_top')}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
                 <circle
-                  cx={centerX}
-                  cy={y + h}
-                  r={5}
-                  fill="#ffffff"
+                  cx={p2.x}
+                  cy={p2.y}
+                  r={5.5}
+                  fill="#131722"
                   stroke={dirColor}
                   strokeWidth={2}
-                  style={{ cursor: 'ns-resize', pointerEvents: 'all' }}
-                  onPointerDown={(e) => startDrag(e, d, 'price_bottom')}
-                />
-                <circle
-                  cx={x}
-                  cy={y + h / 2}
-                  r={5}
-                  fill="#ffffff"
-                  stroke={dirColor}
-                  strokeWidth={2}
-                  style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onPointerDown={(e) => startDrag(e, d, 'price_left')}
-                />
-                <circle
-                  cx={rightX}
-                  cy={y + h / 2}
-                  r={5}
-                  fill="#ffffff"
-                  stroke={dirColor}
-                  strokeWidth={2}
-                  style={{ cursor: 'ew-resize', pointerEvents: 'all' }}
-                  onPointerDown={(e) => startDrag(e, d, 'price_right')}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
               </>
             )}
@@ -4017,7 +4008,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'date_price_range': {
         const x = Math.min(p1.x, p2.x);
         const y = Math.min(p1.y, p2.y);
-        const w = Math.max(60, Math.abs(p2.x - p1.x));
+        const w = Math.max(1, Math.abs(p2.x - p1.x));
         const h = Math.max(1, Math.abs(p2.y - p1.y));
         const rawDiff =
           d.points[0]?.price !== undefined && d.points[1]?.price !== undefined
