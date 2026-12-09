@@ -18,10 +18,11 @@ import {
   PriceScaleMode,
   UTCTimestamp,
 } from 'lightweight-charts';
-import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap } from 'lucide-react';
+import { Clock, Plus, Eye, EyeOff, Settings, X as LucideX, ChevronDown, ChevronUp, Minus, Zap, Scissors, Play, Pause, SkipForward } from 'lucide-react';
 import { useDoubleTap } from '../../utils/doubleTap';
 import { SymbolLogo, ExchangeLogo } from '../Common/SymbolLogo';
 import {
+  BarReplayState,
   Candle,
   ChartSettings,
   ChartType,
@@ -112,6 +113,13 @@ interface TradingViewChartProps {
   askPrice?: number;
   onExecutePaperOrder?: (order: PaperOrder) => void;
   onOpenDrawingSettings?: (drawing: DrawingElement) => void;
+  replayState?: BarReplayState;
+  onSelectReplayCut?: (cutIndex: number) => void;
+  onJumpToReplay?: () => void;
+  onPlayReplay?: () => void;
+  onStepReplay?: () => void;
+  onReplaySpeedChange?: (speedMs: number) => void;
+  onExitReplay?: () => void;
 }
 
 export function getBarCloseCountdown(timeframe: Timeframe): string {
@@ -277,6 +285,13 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   askPrice,
   onExecutePaperOrder,
   onOpenDrawingSettings,
+  replayState,
+  onSelectReplayCut,
+  onJumpToReplay,
+  onPlayReplay,
+  onStepReplay,
+  onReplaySpeedChange,
+  onExitReplay,
 }) => {
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -575,6 +590,13 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const [selectedDrawingId, setSelectedDrawingId] = useState<string | null>(null);
   const [selectedIndicatorId, setSelectedIndicatorId] = useState<string | null>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+  const [replayHover, setReplayHover] = useState<{ x: number; index: number } | null>(null);
+
+  useEffect(() => {
+    if (!replayState?.isActive || !replayState.isSelectingCut) {
+      setReplayHover(null);
+    }
+  }, [replayState?.isActive, replayState?.isSelectingCut]);
 
   const findLockedDrawingNearClient = (clientX: number, clientY: number, maxDist = 16): DrawingElement | null => {
     if (drawingsHidden || drawingsLocked) return null;
@@ -3526,6 +3548,258 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           onOpenDrawingSettings={onOpenDrawingSettings}
           symbolName={currentSymbol.symbol}
         />
+
+        {/* TradingView Bar Replay: Cut-Point Selection Overlay */}
+        {replayState?.isActive && replayState.isSelectingCut && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 42,
+              cursor: 'crosshair',
+              touchAction: 'none',
+            }}
+            onPointerMove={(e) => {
+              const rect = chartContainerRef.current?.getBoundingClientRect();
+              if (!rect || !chartRef.current || candles.length === 0) return;
+              const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+              let barIdx = candles.length - 1;
+              try {
+                const logical = chartRef.current.timeScale().coordinateToLogical(localX);
+                if (logical !== null && !isNaN(logical)) {
+                  barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
+                }
+              } catch {}
+              let snapX = localX;
+              try {
+                const sx = chartRef.current.timeScale().logicalToCoordinate(barIdx as any);
+                if (sx !== null && !isNaN(sx)) snapX = sx;
+              } catch {}
+              setReplayHover({ x: snapX, index: barIdx });
+            }}
+            onPointerLeave={() => setReplayHover(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              const rect = chartContainerRef.current?.getBoundingClientRect();
+              if (!rect || !chartRef.current || candles.length === 0) return;
+              const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+              let barIdx = replayHover?.index ?? candles.length - 1;
+              try {
+                const logical = chartRef.current.timeScale().coordinateToLogical(localX);
+                if (logical !== null && !isNaN(logical)) {
+                  barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
+                }
+              } catch {}
+              onSelectReplayCut?.(barIdx);
+            }}
+          >
+            {replayHover && (
+              <>
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: replayHover.x,
+                    right: 0,
+                    background: 'rgba(41, 98, 255, 0.10)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    bottom: 0,
+                    left: replayHover.x - 1,
+                    width: 2,
+                    background: '#2962ff',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 10,
+                    left: Math.max(60, Math.min((chartContainerRef.current?.clientWidth || 600) - 90, replayHover.x)),
+                    transform: 'translateX(-50%)',
+                    background: '#2962ff',
+                    color: '#ffffff',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '4px 10px',
+                    borderRadius: 4,
+                    whiteSpace: 'nowrap',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                  }}
+                >
+                  <Scissors size={12} />
+                  <span>Jump to bar</span>
+                </div>
+              </>
+            )}
+            {!replayHover && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 12,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: 'rgba(41, 98, 255, 0.94)',
+                  color: '#ffffff',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: '6px 14px',
+                  borderRadius: 6,
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+                  pointerEvents: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Scissors size={13} />
+                <span>Click any bar to start Bar Replay</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TradingView Floating Bar Replay Control Bar */}
+        {replayState?.isActive && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              position: 'absolute',
+              bottom: 34,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 45,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              backgroundColor: isDarkMode ? 'rgba(30, 34, 45, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+              border: `1px solid ${isDarkMode ? '#363a45' : '#e0e3eb'}`,
+              boxShadow: '0 6px 20px rgba(0, 0, 0, 0.4)',
+              color: isDarkMode ? '#d1d4dc' : '#131722',
+              backdropFilter: 'blur(8px)',
+              maxWidth: 'calc(100% - 16px)',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+            }}
+          >
+            <button
+              className="tv-btn"
+              onClick={() => onJumpToReplay?.()}
+              title="Jump to another bar"
+              style={{
+                height: 28,
+                padding: '0 8px',
+                fontSize: 12,
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: replayState.isSelectingCut ? 'rgba(41, 98, 255, 0.2)' : 'transparent',
+                color: replayState.isSelectingCut ? '#2962ff' : 'inherit',
+                borderRadius: 5,
+              }}
+            >
+              <Scissors size={13} />
+              <span>Jump to</span>
+            </button>
+
+            <div style={{ width: 1, height: 18, backgroundColor: isDarkMode ? '#363a45' : '#e0e3eb' }} />
+
+            <button
+              className="tv-btn tv-btn-icon"
+              onClick={() => onPlayReplay?.()}
+              disabled={replayState.isSelectingCut}
+              title={replayState.isPlaying ? 'Pause' : 'Play'}
+              style={{
+                width: 28,
+                height: 28,
+                opacity: replayState.isSelectingCut ? 0.4 : 1,
+                color: replayState.isPlaying ? '#2962ff' : 'inherit',
+              }}
+            >
+              {replayState.isPlaying ? <Pause size={15} /> : <Play size={15} />}
+            </button>
+
+            <button
+              className="tv-btn tv-btn-icon"
+              onClick={() => onStepReplay?.()}
+              disabled={replayState.isSelectingCut || replayState.currentIndex >= replayState.originalCandles.length}
+              title="Forward 1 bar"
+              style={{
+                width: 28,
+                height: 28,
+                opacity: replayState.isSelectingCut || replayState.currentIndex >= replayState.originalCandles.length ? 0.4 : 1,
+              }}
+            >
+              <SkipForward size={15} />
+            </button>
+
+            <select
+              value={replayState.speedMs}
+              onChange={(e) => onReplaySpeedChange?.(Number(e.target.value))}
+              title="Replay Speed"
+              style={{
+                height: 28,
+                padding: '0 6px',
+                fontSize: 11,
+                fontWeight: 600,
+                borderRadius: 5,
+                border: `1px solid ${isDarkMode ? '#363a45' : '#e0e3eb'}`,
+                backgroundColor: isDarkMode ? '#131722' : '#f8fafd',
+                color: isDarkMode ? '#d1d4dc' : '#131722',
+                cursor: 'pointer',
+                outline: 'none',
+              }}
+            >
+              <option value={1600}>0.5x</option>
+              <option value={1000}>1x</option>
+              <option value={500}>2x</option>
+              <option value={333}>3x</option>
+              <option value={200}>5x</option>
+              <option value={100}>10x</option>
+            </select>
+
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: isDarkMode ? '#787b86' : '#6a6d78',
+                padding: '0 6px',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {replayState.isSelectingCut
+                ? 'Select bar'
+                : `${replayState.currentIndex} / ${replayState.originalCandles.length}`}
+            </span>
+
+            <div style={{ width: 1, height: 18, backgroundColor: isDarkMode ? '#363a45' : '#e0e3eb' }} />
+
+            <button
+              className="tv-btn tv-btn-icon"
+              onClick={() => onExitReplay?.()}
+              title="Exit Bar Replay (Jump to real-time)"
+              style={{ width: 28, height: 28, color: '#f23645' }}
+            >
+              <LucideX size={15} />
+            </button>
+          </div>
+        )}
 
         {/* TradingView Right-Click Context Menu */}
         <ChartContextMenu

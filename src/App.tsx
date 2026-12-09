@@ -1185,6 +1185,7 @@ export function App() {
   // Bar Replay State
   const [replayState, setReplayState] = useState<BarReplayState>({
     isActive: false,
+    isSelectingCut: false,
     isPlaying: false,
     speedMs: 1000,
     originalCandles: [],
@@ -1543,58 +1544,123 @@ export function App() {
     }));
   }, [paperPositions]);
 
-  // Bar Replay Logic
+  // Bar Replay Logic (TradingView-style cut-point selection + playback)
   const handleToggleReplay = () => {
     if (!replayState.isActive) {
-      const sliceIdx = Math.max(10, Math.floor(candles.length * 0.7));
+      if (candles.length < 2) return;
       setReplayState({
         isActive: true,
+        isSelectingCut: true,
         isPlaying: false,
-        speedMs: 800,
+        speedMs: replayState.speedMs || 1000,
         originalCandles: candles,
-        currentIndex: sliceIdx,
+        currentIndex: candles.length,
       });
-      setCandles(candles.slice(0, sliceIdx));
     } else {
-      if (replayTimerRef.current) clearInterval(replayTimerRef.current);
-      setCandles(replayState.originalCandles);
-      setReplayState({
+      if (replayTimerRef.current) {
+        clearInterval(replayTimerRef.current);
+        replayTimerRef.current = null;
+      }
+      if (replayState.originalCandles.length > 0) {
+        setCandles(replayState.originalCandles);
+      }
+      setReplayState((prev) => ({
         isActive: false,
+        isSelectingCut: false,
         isPlaying: false,
-        speedMs: 800,
+        speedMs: prev.speedMs || 1000,
         originalCandles: [],
         currentIndex: 0,
-      });
+      }));
     }
+  };
+
+  const handleJumpToReplay = () => {
+    if (!replayState.isActive) return;
+    setReplayState((prev) => ({
+      ...prev,
+      isPlaying: false,
+      isSelectingCut: true,
+    }));
+  };
+
+  const handleSelectReplayCut = (cutIndex: number) => {
+    setReplayState((prev) => {
+      if (!prev.isActive || prev.originalCandles.length === 0) return prev;
+      const clampedIdx = Math.max(1, Math.min(prev.originalCandles.length, cutIndex + 1));
+      return {
+        ...prev,
+        isSelectingCut: false,
+        isPlaying: false,
+        currentIndex: clampedIdx,
+      };
+    });
   };
 
   const handleStepReplay = () => {
-    if (!replayState.isActive || replayState.currentIndex >= replayState.originalCandles.length)
-      return;
-    const nextIdx = replayState.currentIndex + 1;
-    setReplayState((prev) => ({ ...prev, currentIndex: nextIdx }));
-    setCandles(replayState.originalCandles.slice(0, nextIdx));
+    setReplayState((prev) => {
+      if (!prev.isActive || prev.isSelectingCut || prev.currentIndex >= prev.originalCandles.length) {
+        return prev;
+      }
+      return {
+        ...prev,
+        isPlaying: false,
+        currentIndex: prev.currentIndex + 1,
+      };
+    });
   };
 
   const handlePlayReplay = () => {
-    if (replayState.isPlaying) {
-      if (replayTimerRef.current) clearInterval(replayTimerRef.current);
-      setReplayState((prev) => ({ ...prev, isPlaying: false }));
-    } else {
-      setReplayState((prev) => ({ ...prev, isPlaying: true }));
-      replayTimerRef.current = window.setInterval(() => {
-        setReplayState((prev) => {
-          if (prev.currentIndex >= prev.originalCandles.length - 1) {
-            clearInterval(replayTimerRef.current!);
-            return { ...prev, isPlaying: false };
-          }
-          const nextIdx = prev.currentIndex + 1;
-          setCandles(prev.originalCandles.slice(0, nextIdx));
-          return { ...prev, currentIndex: nextIdx };
-        });
-      }, replayState.speedMs);
-    }
+    setReplayState((prev) => {
+      if (!prev.isActive || prev.isSelectingCut) return prev;
+      if (prev.isPlaying) {
+        return { ...prev, isPlaying: false };
+      }
+      if (prev.currentIndex >= prev.originalCandles.length) {
+        return prev;
+      }
+      return { ...prev, isPlaying: true };
+    });
   };
+
+  const handleReplaySpeedChange = (speedMs: number) => {
+    setReplayState((prev) => ({ ...prev, speedMs }));
+  };
+
+  // Sync chart candles with Bar Replay state
+  useEffect(() => {
+    if (!replayState.isActive || replayState.originalCandles.length === 0) return;
+    if (replayState.isSelectingCut) {
+      setCandles(replayState.originalCandles);
+    } else {
+      setCandles(replayState.originalCandles.slice(0, Math.max(1, replayState.currentIndex)));
+    }
+  }, [replayState.isActive, replayState.isSelectingCut, replayState.currentIndex, replayState.originalCandles]);
+
+  // Bar Replay playback interval
+  useEffect(() => {
+    if (!replayState.isActive || !replayState.isPlaying || replayState.isSelectingCut) {
+      if (replayTimerRef.current) {
+        clearInterval(replayTimerRef.current);
+        replayTimerRef.current = null;
+      }
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setReplayState((prev) => {
+        if (!prev.isActive || !prev.isPlaying || prev.isSelectingCut) return prev;
+        if (prev.currentIndex >= prev.originalCandles.length) {
+          return { ...prev, isPlaying: false };
+        }
+        return { ...prev, currentIndex: prev.currentIndex + 1 };
+      });
+    }, replayState.speedMs);
+    replayTimerRef.current = timer;
+    return () => {
+      clearInterval(timer);
+      if (replayTimerRef.current === timer) replayTimerRef.current = null;
+    };
+  }, [replayState.isActive, replayState.isPlaying, replayState.isSelectingCut, replayState.speedMs]);
 
   // Floating flash notification for Ctrl+S local save
   const [saveFlashMsg, setSaveFlashMsg] = useState<{ text: string; success: boolean } | null>(null);
@@ -2981,6 +3047,13 @@ export function App() {
               askPrice={asks[0]?.price}
               onExecutePaperOrder={handleExecutePaperOrder}
               onOpenDrawingSettings={(d) => setEditingDrawing(d)}
+              replayState={replayState}
+              onSelectReplayCut={handleSelectReplayCut}
+              onJumpToReplay={handleJumpToReplay}
+              onPlayReplay={handlePlayReplay}
+              onStepReplay={handleStepReplay}
+              onReplaySpeedChange={handleReplaySpeedChange}
+              onExitReplay={handleToggleReplay}
             />
           ) : (
             <div className={`tv-layout-grid tv-layout-grid-${chartLayout}`}>

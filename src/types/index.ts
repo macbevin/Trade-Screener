@@ -570,6 +570,7 @@ export interface CompareConfig {
 
 export interface BarReplayState {
   isActive: boolean;
+  isSelectingCut?: boolean;
   isPlaying: boolean;
   speedMs: number;
   originalCandles: Candle[];
