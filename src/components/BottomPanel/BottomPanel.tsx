@@ -63,7 +63,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<BottomTab>('pine');
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isAutoScale, setIsAutoScale] = useState<boolean>(true);
+  const [isAutoScale, setIsAutoScale] = useState<boolean>(false);
 
   // Timezone State & Selector
   const [isTimezoneOpen, setIsTimezoneOpen] = useState(false);
@@ -255,15 +255,18 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
             className={`tv-btn ${isAutoScale ? 'active' : ''}`}
             style={{ height: 22, padding: '0 6px', fontSize: 10 }}
             onClick={() => {
-              setIsAutoScale(true);
-              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
-              onUpdateChartSettings({
-                ...chartSettings,
-                priceScaleMode: 'normal',
-              });
-              onResetScale?.();
+              const nextAuto = !isAutoScale;
+              setIsAutoScale(nextAuto);
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: nextAuto }));
+              if (nextAuto) {
+                onUpdateChartSettings({
+                  ...chartSettings,
+                  priceScaleMode: 'normal',
+                });
+                onResetScale?.();
+              }
             }}
-            title="Auto fit scale (auto)"
+            title="Toggle Auto Scale (off by default)"
           >
             auto
           </button>

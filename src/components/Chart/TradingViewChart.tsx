@@ -595,6 +595,21 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const [selectedIndicatorId, setSelectedIndicatorId] = useState<string | null>(null);
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const [replayHover, setReplayHover] = useState<{ x: number; index: number } | null>(null);
+  const [isAutoScale, setIsAutoScale] = useState<boolean>(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const ce = e as CustomEvent<boolean>;
+      if (typeof ce.detail === 'boolean') {
+        setIsAutoScale(ce.detail);
+        try {
+          chartRef.current?.priceScale('right').applyOptions({ autoScale: ce.detail });
+        } catch {}
+      }
+    };
+    window.addEventListener('tv_autoscale_changed', handler);
+    return () => window.removeEventListener('tv_autoscale_changed', handler);
+  }, []);
 
   useEffect(() => {
     if (!replayState?.isActive || !replayState.isSelectingCut) {
@@ -682,12 +697,48 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     setSelectedDrawingId(cloned.id);
   };
 
+  const centerPriceScaleOnRange = useCallback((fromIdx: number, toIdx: number, keepAuto = false) => {
+    if (!chartRef.current || candles.length === 0) return;
+    const start = Math.max(0, Math.floor(fromIdx));
+    const end = Math.min(candles.length - 1, Math.ceil(toIdx));
+    let minLow = Infinity;
+    let maxHigh = -Infinity;
+    for (let i = start; i <= end; i++) {
+      const c = candles[i];
+      if (!c) continue;
+      if (c.low < minLow) minLow = c.low;
+      if (c.high > maxHigh) maxHigh = c.high;
+    }
+    if (!isFinite(minLow) || !isFinite(maxHigh) || maxHigh <= minLow) return;
+    const span = maxHigh - minLow;
+    const padTop = span * ((chartSettings.topMarginPercent || 12) / 100 + 0.06);
+    const padBottom = span * ((chartSettings.bottomMarginPercent || 20) / 100 + 0.08);
+    try {
+      chartRef.current.priceScale('right').applyOptions({ autoScale: keepAuto });
+      if (!keepAuto) {
+        chartRef.current.priceScale('right').setVisibleRange({
+          from: minLow - padBottom,
+          to: maxHigh + padTop,
+        });
+      }
+    } catch {}
+  }, [candles, chartSettings.topMarginPercent, chartSettings.bottomMarginPercent]);
+
   const handleResetChart = () => {
     delete savedRangesRef.current[activeRangeKeyRef.current];
     try { localStorage.setItem('tv_chart_visible_ranges_v1', JSON.stringify(savedRangesRef.current)); } catch {}
-    chartRef.current?.timeScale().fitContent();
-    chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
-    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+    if (candles.length > 0) {
+      const total = candles.length;
+      const visibleCount = Math.min(120, Math.max(40, total));
+      const from = Math.max(0, total - visibleCount);
+      const to = total + Math.max(10, Math.round(visibleCount * 0.25));
+      chartRef.current?.timeScale().setVisibleLogicalRange({ from, to });
+      centerPriceScaleOnRange(from, total - 1, false);
+    } else {
+      chartRef.current?.timeScale().fitContent();
+      chartRef.current?.priceScale('right').applyOptions({ autoScale: false });
+    }
+    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
   };
 
   // Crosshair legend OHLC state
@@ -1610,8 +1661,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               from: savedRange.from,
               to: savedRange.to,
             });
-            if (
-              savedRange.autoScale === false &&
+            if (savedRange.autoScale === true) {
+              chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+            } else if (
               typeof savedRange.priceFrom === 'number' &&
               typeof savedRange.priceTo === 'number' &&
               isFinite(savedRange.priceFrom) &&
@@ -1623,15 +1676,18 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                 from: savedRange.priceFrom,
                 to: savedRange.priceTo,
               });
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
             } else {
-              chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+              centerPriceScaleOnRange(savedRange.from, savedRange.to, false);
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
             }
           } else {
             const visibleBars = isMobileView ? 65 : 120;
             const rightPad = isMobileView ? 4 : 6;
+            const fromIdx = seriesData.length > visibleBars ? seriesData.length - visibleBars : 0;
             if (seriesData.length > visibleBars) {
               chartRef.current.timeScale().setVisibleLogicalRange({
-                from: seriesData.length - visibleBars,
+                from: fromIdx,
                 to: seriesData.length + rightPad,
               });
             } else {
@@ -1640,7 +1696,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                 to: seriesData.length + rightPad,
               });
             }
-            chartRef.current.priceScale('right').applyOptions({ autoScale: true });
+            centerPriceScaleOnRange(fromIdx, seriesData.length - 1, false);
+            window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
           }
           committedRangeKeyRef.current = rangeKey;
           setRangeRevision((r) => (r + 1) % 1000000);
@@ -2476,19 +2533,21 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           }
         }
       }
-      chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
       if (candles.length > 0) {
         const total = candles.length;
         const visibleCount = Math.min(120, Math.max(40, total));
         const rightPad = Math.max(15, Math.round(visibleCount * 0.45));
+        const fromIdx = Math.max(0, total - visibleCount);
         chartRef.current?.timeScale().setVisibleLogicalRange({
-          from: Math.max(0, total - visibleCount),
+          from: fromIdx,
           to: total + rightPad,
         });
+        centerPriceScaleOnRange(fromIdx, total - 1, false);
       } else {
+        chartRef.current?.priceScale('right').applyOptions({ autoScale: false });
         chartRef.current?.timeScale().fitContent();
       }
-      window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+      window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
       return;
     }
 
@@ -2518,23 +2577,25 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       return;
     }
 
-    // 3. Chart area double-click -> toggle/collapse subpane indicators (if any) AND center & auto-scale chart
+    // 3. Chart area double-click -> toggle/collapse subpane indicators (if any) AND center chart stably (autoScale stays OFF)
     if (subIndicators.length > 0) {
       handleToggleSubPanesHidden();
     }
-    chartRef.current.priceScale('right').applyOptions({ autoScale: true });
     if (candles.length > 0) {
       const total = candles.length;
       const visibleCount = Math.min(120, Math.max(40, total));
       const rightPad = Math.max(15, Math.round(visibleCount * 0.45));
+      const fromIdx = Math.max(0, total - visibleCount);
       chartRef.current.timeScale().setVisibleLogicalRange({
-        from: Math.max(0, total - visibleCount),
+        from: fromIdx,
         to: total + rightPad,
       });
+      centerPriceScaleOnRange(fromIdx, total - 1, false);
     } else {
+      chartRef.current.priceScale('right').applyOptions({ autoScale: false });
       chartRef.current.timeScale().fitContent();
     }
-    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
+    window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
   };
 
   const viewportDoubleTap = useDoubleTap<HTMLDivElement>((cx, cy) => {
@@ -3672,10 +3733,15 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              chartRef.current?.priceScale('right').applyOptions({ autoScale: true });
-              chartRef.current?.timeScale().fitContent();
+              const nextAuto = !isAutoScale;
+              setIsAutoScale(nextAuto);
+              chartRef.current?.priceScale('right').applyOptions({ autoScale: nextAuto });
+              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: nextAuto }));
+              if (nextAuto) {
+                chartRef.current?.timeScale().fitContent();
+              }
             }}
-            title="Auto Scale (A)"
+            title="Toggle Auto Scale (A) — off by default"
             style={{
               border: 'none',
               borderRadius: 4,
@@ -3683,8 +3749,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               fontSize: 10,
               fontWeight: 700,
               cursor: 'pointer',
-              background: 'transparent',
-              color: 'var(--tv-text-secondary)',
+              background: isAutoScale ? '#2962ff' : 'transparent',
+              color: isAutoScale ? '#ffffff' : 'var(--tv-text-secondary)',
             }}
           >
             A
