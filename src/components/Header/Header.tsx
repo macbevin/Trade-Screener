@@ -97,6 +97,7 @@ interface HeaderProps {
   onToggleFullscreen?: () => void;
   onOpenWidgetModal?: () => void;
   authUser?: AuthUser | null;
+  accountName?: string;
   onOpenAuthModal?: () => void;
   siteLanguage?: SiteLanguageCode;
   onOpenLanguageModal?: () => void;
@@ -158,6 +159,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleFullscreen,
   onOpenWidgetModal,
   authUser = null,
+  accountName = '',
   onOpenAuthModal,
   siteLanguage = 'en',
   onOpenLanguageModal,
@@ -890,7 +892,9 @@ export const Header: React.FC<HeaderProps> = ({
                 <User size={14} />
               )}
               <span>
-                {authUser
+                {accountName
+                  ? accountName
+                  : authUser
                   ? authUser.name || authUser.email.split('@')[0]
                   : t(siteLanguage, 'signIn')}
               </span>

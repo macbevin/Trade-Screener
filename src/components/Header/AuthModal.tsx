@@ -42,6 +42,8 @@ interface AuthModalProps {
   lastSyncedAt: number | null;
   siteLanguage?: SiteLanguageCode;
   onOpenLanguageModal?: () => void;
+  accountName?: string;
+  onUpdateAccountName?: (name: string) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -56,11 +58,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   lastSyncedAt,
   siteLanguage = 'en',
   onOpenLanguageModal,
+  accountName = '',
+  onUpdateAccountName,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [accountNameDraft, setAccountNameDraft] = useState(accountName);
+  const [accountNameSaved, setAccountNameSaved] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setAccountNameDraft(accountName);
+      setAccountNameSaved(false);
+    }
+  }, [isOpen, accountName]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -673,6 +686,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </button>
               </form>
             </>
+          )}
+
+          {onUpdateAccountName && (
+            <div
+              style={{
+                marginTop: 8,
+                paddingTop: 12,
+                borderTop: '1px solid var(--tv-border)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, color: 'var(--tv-text-secondary)' }}>
+                <span>Account Name (used in chart screenshots)</span>
+                {accountNameSaved && <span style={{ color: '#089981', fontSize: 11 }}>Saved</span>}
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                <input
+                  type="text"
+                  className="tv-input"
+                  value={accountNameDraft}
+                  onChange={(e) => {
+                    setAccountNameDraft(e.target.value);
+                    setAccountNameSaved(false);
+                  }}
+                  placeholder="Enter account name (e.g. macbevin)"
+                  maxLength={40}
+                  style={{ flex: 1, height: 32, fontSize: 12.5 }}
+                />
+                <button
+                  type="button"
+                  className="tv-btn tv-btn-primary"
+                  onClick={() => {
+                    onUpdateAccountName(accountNameDraft.trim());
+                    setAccountNameSaved(true);
+                  }}
+                  style={{ height: 32, padding: '0 12px', fontSize: 12, fontWeight: 600 }}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
           )}
 
           {onOpenLanguageModal && (

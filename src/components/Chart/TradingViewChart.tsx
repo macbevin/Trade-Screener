@@ -3372,6 +3372,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
         {/* Bottom-left Small Brand Logo (TradingView-style chart badge) */}
         <div
+          className="tv-brand-chart-badge"
           title="Trade Screener"
           style={{
             position: 'absolute',

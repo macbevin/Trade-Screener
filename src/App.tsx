@@ -102,6 +102,29 @@ export function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [customAccountName, setCustomAccountName] = useState<string>(() => {
+    try {
+      return localStorage.getItem('tv_account_display_name_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const effectiveAccountName =
+    customAccountName.trim() ||
+    authUser?.name ||
+    (authUser?.email ? authUser.email.split('@')[0] : '') ||
+    'Trader';
+  const handleUpdateAccountName = (nextName: string) => {
+    const cleaned = nextName.trim();
+    setCustomAccountName(cleaned);
+    try {
+      if (cleaned) {
+        localStorage.setItem('tv_account_display_name_v1', cleaned);
+      } else {
+        localStorage.removeItem('tv_account_display_name_v1');
+      }
+    } catch {}
+  };
   const [lastCloudSyncedAt, setLastCloudSyncedAt] = useState<number | null>(null);
   const cloudHydratingRef = useRef(false);
   const lastServerSavedAtRef = useRef<string | null>(null);
@@ -1734,6 +1757,7 @@ export function App() {
       importedIndicators: readJsonLS('tv_imported_indicators_v1'),
       defaultMultiMaTemplate,
       globalIndicators,
+      accountDisplayName: customAccountName,
     };
   };
 
@@ -1770,6 +1794,16 @@ export function App() {
       }
       if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
       if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
+      if (typeof data.accountDisplayName === 'string') {
+        setCustomAccountName(data.accountDisplayName);
+        try {
+          if (data.accountDisplayName) {
+            localStorage.setItem('tv_account_display_name_v1', data.accountDisplayName);
+          } else {
+            localStorage.removeItem('tv_account_display_name_v1');
+          }
+        } catch {}
+      }
       if (typeof data.pineCode === 'string') setPineCode(data.pineCode);
       if (data.symbolSettings && typeof data.symbolSettings === 'object') {
         setSymbolSettings(data.symbolSettings);
@@ -2132,6 +2166,16 @@ export function App() {
       }
       if (typeof data.drawingsHidden === 'boolean') setDrawingsHidden(data.drawingsHidden);
       if (typeof data.magnetMode === 'boolean') setMagnetMode(data.magnetMode);
+      if (typeof data.accountDisplayName === 'string') {
+        setCustomAccountName(data.accountDisplayName);
+        try {
+          if (data.accountDisplayName) {
+            localStorage.setItem('tv_account_display_name_v1', data.accountDisplayName);
+          } else {
+            localStorage.removeItem('tv_account_display_name_v1');
+          }
+        } catch {}
+      }
       if (data.pineCode && typeof data.pineCode === 'string') setPineCode(data.pineCode);
 
       if (data.symbolSettings && Object.keys(data.symbolSettings).length > 0) {
@@ -2610,6 +2654,99 @@ export function App() {
     }
   };
 
+  const composeTradingViewScreenshot = (
+    sourceCanvas: HTMLCanvasElement,
+    accountLabel: string,
+    dark: boolean,
+    refClientWidth: number
+  ): HTMLCanvasElement => {
+    const scale = Math.max(1, sourceCanvas.width / Math.max(1, refClientWidth));
+    const topBarH = Math.round(28 * scale);
+    const bottomBarH = Math.round(34 * scale);
+
+    const out = document.createElement('canvas');
+    out.width = sourceCanvas.width;
+    out.height = topBarH + sourceCanvas.height + bottomBarH;
+
+    const ctx = out.getContext('2d');
+    if (!ctx) return sourceCanvas;
+
+    const bg = dark ? '#131722' : '#ffffff';
+    const textMuted = dark ? '#b2b5be' : '#434651';
+    const textPrimary = dark ? '#d1d4dc' : '#131722';
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    // Top-left attribution header with local date/time + UTC offset
+    const now = new Date();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const datePart = `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const offsetMin = -now.getTimezoneOffset();
+    const sign = offsetMin >= 0 ? '+' : '-';
+    const absMin = Math.abs(offsetMin);
+    const offH = Math.floor(absMin / 60);
+    const offM = absMin % 60;
+    const utcStr = offM === 0 ? `UTC${sign}${offH}` : `UTC${sign}${offH}:${String(offM).padStart(2, '0')}`;
+    const headerText = `${accountLabel} created with Trade Screener, ${datePart} ${hh}:${mm} ${utcStr}`;
+
+    ctx.fillStyle = textMuted;
+    ctx.font = `500 ${Math.round(11.5 * scale)}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(headerText, Math.round(12 * scale), Math.round(topBarH / 2));
+
+    // Chart body
+    ctx.drawImage(sourceCanvas, 0, topBarH);
+
+    // Bottom-left Trade Screener logo + brand name
+    const footerCenterY = topBarH + sourceCanvas.height + Math.round(bottomBarH / 2);
+    const logoSize = Math.round(18 * scale);
+    const logoX = Math.round(12 * scale);
+    const logoY = footerCenterY - Math.round(logoSize / 2);
+    const s = logoSize / 24;
+
+    ctx.save();
+    ctx.translate(logoX, logoY);
+    ctx.scale(s, s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.4;
+
+    // T mark
+    ctx.strokeStyle = dark ? '#ffffff' : '#0a0e20';
+    ctx.beginPath();
+    ctx.moveTo(4.3, 7.2);
+    ctx.lineTo(12, 7.2);
+    ctx.moveTo(8.2, 7.2);
+    ctx.lineTo(8.2, 17.3);
+    ctx.stroke();
+
+    // Upward chart line
+    ctx.strokeStyle = '#00e6b4';
+    ctx.beginPath();
+    ctx.moveTo(11, 16.3);
+    ctx.lineTo(13.9, 11.5);
+    ctx.lineTo(16.3, 13.9);
+    ctx.lineTo(19.9, 6.7);
+    ctx.stroke();
+
+    // Accent dot
+    ctx.fillStyle = dark ? '#ffffff' : '#00d4ff';
+    ctx.beginPath();
+    ctx.arc(19.9, 6.7, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = textPrimary;
+    ctx.font = `700 ${Math.round(14 * scale)}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Trade Screener', logoX + logoSize + Math.round(7 * scale), footerCenterY);
+
+    return out;
+  };
+
   // Take Snapshot & Copy to Clipboard function (Ctrl+Shift+S or Camera button)
   const handleTakeSnapshot = async () => {
     const target = chartsAreaRef.current;
@@ -2618,13 +2755,17 @@ export function App() {
     try {
       setScreenshotLoading(true);
 
-      const canvas = await html2canvas(target, {
+      const rawCanvas = await html2canvas(target, {
         backgroundColor: isDarkMode ? '#131722' : '#ffffff',
         scale: Math.max(2, window.devicePixelRatio || 2),
         logging: false,
         useCORS: true,
         allowTaint: true,
         onclone: (_clonedDoc, element) => {
+          // Hide floating in-chart brand badge since the screenshot adds the full bottom footer brand bar
+          element.querySelectorAll('.tv-brand-chart-badge').forEach((el) => {
+            (el as HTMLElement).style.display = 'none';
+          });
           // Clone all live HTML5 canvases into the cloned DOM so full candlestick charts & indicators are visible
           const origCanvases = target.querySelectorAll('canvas');
           const clonedCanvases = element.querySelectorAll('canvas');
@@ -2644,6 +2785,13 @@ export function App() {
           }
         },
       });
+
+      const canvas = composeTradingViewScreenshot(
+        rawCanvas,
+        effectiveAccountName,
+        isDarkMode,
+        target.clientWidth || rawCanvas.width
+      );
 
       canvas.toBlob(async (blob) => {
         if (blob) {
@@ -2681,7 +2829,13 @@ export function App() {
       setScreenshotLoading(false);
       if (chartApiRef.current) {
         try {
-          const fallbackCanvas = chartApiRef.current.takeScreenshot();
+          const rawFallback = chartApiRef.current.takeScreenshot();
+          const fallbackCanvas = composeTradingViewScreenshot(
+            rawFallback,
+            effectiveAccountName,
+            isDarkMode,
+            target.clientWidth || rawFallback.width
+          );
           fallbackCanvas.toBlob(async (blob) => {
             if (blob) {
               const dataUrl = fallbackCanvas.toDataURL('image/png');
@@ -2948,6 +3102,7 @@ export function App() {
         onToggleFullscreen={toggleChartFullscreen}
         onOpenWidgetModal={() => setIsWidgetModalOpen(true)}
         authUser={authUser}
+        accountName={customAccountName}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         siteLanguage={siteLanguage}
         onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
@@ -3468,7 +3623,13 @@ export function App() {
                       }}
                     >
                       <User size={14} />
-                      <span>{authUser ? `${authUser.name || authUser.email.split('@')[0]} (${authUser.role})` : t(siteLanguage, 'accountAndSync')}</span>
+                      <span>
+                        {customAccountName
+                          ? customAccountName
+                          : authUser
+                          ? `${authUser.name || authUser.email.split('@')[0]} (${authUser.role})`
+                          : t(siteLanguage, 'accountAndSync')}
+                      </span>
                     </button>
                     <button
                       className="tv-mobile-tf-btn"
@@ -3897,6 +4058,8 @@ export function App() {
         lastSyncedAt={lastCloudSyncedAt}
         siteLanguage={siteLanguage}
         onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
+        accountName={customAccountName || authUser?.name || ''}
+        onUpdateAccountName={handleUpdateAccountName}
       />
 
       {/* World Languages Modal */}
