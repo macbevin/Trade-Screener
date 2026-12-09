@@ -595,8 +595,16 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   useEffect(() => {
     if (!replayState?.isActive || !replayState.isSelectingCut) {
       setReplayHover(null);
+      return;
     }
-  }, [replayState?.isActive, replayState?.isSelectingCut]);
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onExitReplay?.();
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [replayState?.isActive, replayState?.isSelectingCut, onExitReplay]);
 
   const findLockedDrawingNearClient = (clientX: number, clientY: number, maxDist = 16): DrawingElement | null => {
     if (drawingsHidden || drawingsLocked) return null;
@@ -2517,6 +2525,25 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         }}
           onContextMenu={handleViewportContextMenu}
           onMouseMove={handleViewportMouseMove}
+          onPointerMove={(e) => {
+            if (!replayState?.isActive || !replayState.isSelectingCut) return;
+            const rect = chartContainerRef.current?.getBoundingClientRect();
+            if (!rect || !chartRef.current || candles.length === 0) return;
+            const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+            let barIdx = candles.length - 1;
+            try {
+              const logical = chartRef.current.timeScale().coordinateToLogical(localX);
+              if (logical !== null && !isNaN(logical)) {
+                barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
+              }
+            } catch {}
+            let snapX = localX;
+            try {
+              const sx = chartRef.current.timeScale().logicalToCoordinate(barIdx as any);
+              if (sx !== null && !isNaN(sx)) snapX = sx;
+            } catch {}
+            setReplayHover({ x: snapX, index: barIdx });
+          }}
           onPointerDown={(e) => {
             pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
             if (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS') {
@@ -2533,6 +2560,22 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                 e.clientY - pointerDownPosRef.current.y
               );
               if (moved <= 6) {
+                if (replayState?.isActive && replayState.isSelectingCut) {
+                  const rect = chartContainerRef.current?.getBoundingClientRect();
+                  if (rect && chartRef.current && candles.length > 0) {
+                    const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+                    let barIdx = replayHover?.index ?? candles.length - 1;
+                    try {
+                      const logical = chartRef.current.timeScale().coordinateToLogical(localX);
+                      if (logical !== null && !isNaN(logical)) {
+                        barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
+                      }
+                    } catch {}
+                    onSelectReplayCut?.(barIdx);
+                    pointerDownPosRef.current = null;
+                    return;
+                  }
+                }
                 const lockedHit = findLockedDrawingNearClient(e.clientX, e.clientY, 16);
                 if (lockedHit) {
                   setSelectedDrawingId(lockedHit.id);
@@ -3549,48 +3592,14 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           symbolName={currentSymbol.symbol}
         />
 
-        {/* TradingView Bar Replay: Cut-Point Selection Overlay */}
+        {/* TradingView Bar Replay: Cut-Point Selection Visual Overlay (non-blocking so pan/zoom still work) */}
         {replayState?.isActive && replayState.isSelectingCut && (
           <div
             style={{
               position: 'absolute',
               inset: 0,
               zIndex: 42,
-              cursor: 'crosshair',
-              touchAction: 'none',
-            }}
-            onPointerMove={(e) => {
-              const rect = chartContainerRef.current?.getBoundingClientRect();
-              if (!rect || !chartRef.current || candles.length === 0) return;
-              const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-              let barIdx = candles.length - 1;
-              try {
-                const logical = chartRef.current.timeScale().coordinateToLogical(localX);
-                if (logical !== null && !isNaN(logical)) {
-                  barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
-                }
-              } catch {}
-              let snapX = localX;
-              try {
-                const sx = chartRef.current.timeScale().logicalToCoordinate(barIdx as any);
-                if (sx !== null && !isNaN(sx)) snapX = sx;
-              } catch {}
-              setReplayHover({ x: snapX, index: barIdx });
-            }}
-            onPointerLeave={() => setReplayHover(null)}
-            onClick={(e) => {
-              e.stopPropagation();
-              const rect = chartContainerRef.current?.getBoundingClientRect();
-              if (!rect || !chartRef.current || candles.length === 0) return;
-              const localX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-              let barIdx = replayHover?.index ?? candles.length - 1;
-              try {
-                const logical = chartRef.current.timeScale().coordinateToLogical(localX);
-                if (logical !== null && !isNaN(logical)) {
-                  barIdx = Math.max(0, Math.min(candles.length - 1, Math.round(logical)));
-                }
-              } catch {}
-              onSelectReplayCut?.(barIdx);
+              pointerEvents: 'none',
             }}
           >
             {replayHover && (

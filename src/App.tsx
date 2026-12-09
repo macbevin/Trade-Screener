@@ -1627,6 +1627,22 @@ export function App() {
     setReplayState((prev) => ({ ...prev, speedMs }));
   };
 
+  // Exit Bar Replay cleanly if user switches symbol or timeframe
+  useEffect(() => {
+    setReplayState((prev) =>
+      prev.isActive
+        ? {
+            isActive: false,
+            isSelectingCut: false,
+            isPlaying: false,
+            speedMs: prev.speedMs || 1000,
+            originalCandles: [],
+            currentIndex: 0,
+          }
+        : prev
+    );
+  }, [currentSymbol.symbol, timeframe]);
+
   // Sync chart candles with Bar Replay state
   useEffect(() => {
     if (!replayState.isActive || replayState.originalCandles.length === 0) return;
