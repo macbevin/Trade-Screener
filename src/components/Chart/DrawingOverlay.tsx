@@ -357,6 +357,11 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   }, [activeTool]);
 
   const lastSelectedAtRef = useRef<number>(0);
+  useEffect(() => {
+    if (selectedDrawingId) {
+      lastSelectedAtRef.current = Date.now();
+    }
+  }, [selectedDrawingId]);
   const selectDrawingWithGuard = useCallback(
     (id: string | null) => {
       if (id !== null) {
@@ -371,7 +376,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   useEffect(() => {
     if (!selectedId) return;
     const handlePointerOutside = (e: Event) => {
-      if (Date.now() - lastSelectedAtRef.current < 120) return;
+      if (Date.now() - lastSelectedAtRef.current < 300) return;
       const target = e.target as Node | null;
       if (!target) return;
       if (floatingToolbarRef.current && floatingToolbarRef.current.contains(target)) return;

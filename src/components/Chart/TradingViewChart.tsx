@@ -2546,14 +2546,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           }}
           onPointerDown={(e) => {
             pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
-            if (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS') {
+            if (
+              e.target === chartContainerRef.current ||
+              (e.target as HTMLElement)?.tagName === 'CANVAS' ||
+              Boolean(chartContainerRef.current?.contains(e.target as Node))
+            ) {
               setSelectedDrawingId(null);
             }
           }}
           onPointerUp={(e) => {
             if (
               pointerDownPosRef.current &&
-              (e.target === chartContainerRef.current || (e.target as HTMLElement)?.tagName === 'CANVAS')
+              (e.target === chartContainerRef.current ||
+                (e.target as HTMLElement)?.tagName === 'CANVAS' ||
+                Boolean(chartContainerRef.current?.contains(e.target as Node)))
             ) {
               const moved = Math.hypot(
                 e.clientX - pointerDownPosRef.current.x,
