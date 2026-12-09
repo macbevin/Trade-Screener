@@ -882,9 +882,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       rightPriceScale: {
         borderColor: border,
         mode: priceMode,
+        autoScale: false,
         invertScale: !!chartSettings.invertScale,
         scaleMargins: {
-          top: (chartSettings.topMarginPercent || 10) / 100,
+          top: (chartSettings.topMarginPercent || 12) / 100,
           bottom: (chartSettings.bottomMarginPercent || 20) / 100,
         },
       },
@@ -1655,16 +1656,15 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             typeof savedRange.from === 'number' &&
             typeof savedRange.to === 'number' &&
             isFinite(savedRange.from) &&
-            isFinite(savedRange.to)
+            isFinite(savedRange.to) &&
+            savedRange.from < seriesData.length - 2
           ) {
             chartRef.current.timeScale().setVisibleLogicalRange({
               from: savedRange.from,
               to: savedRange.to,
             });
-            if (savedRange.autoScale === true) {
-              chartRef.current.priceScale('right').applyOptions({ autoScale: true });
-              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: true }));
-            } else if (
+            if (
+              savedRange.autoScale === false &&
               typeof savedRange.priceFrom === 'number' &&
               typeof savedRange.priceTo === 'number' &&
               isFinite(savedRange.priceFrom) &&
@@ -1676,11 +1676,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
                 from: savedRange.priceFrom,
                 to: savedRange.priceTo,
               });
-              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
             } else {
-              centerPriceScaleOnRange(savedRange.from, savedRange.to, false);
-              window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
+              centerPriceScaleOnRange(savedRange.from, Math.min(seriesData.length - 1, savedRange.to), false);
             }
+            window.dispatchEvent(new CustomEvent('tv_autoscale_changed', { detail: false }));
           } else {
             const visibleBars = isMobileView ? 65 : 120;
             const rightPad = isMobileView ? 4 : 6;
