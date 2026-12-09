@@ -3024,11 +3024,11 @@ export function App() {
               chartType={chartType}
               activeIndicators={activeIndicators}
               activeDrawingTool={activeDrawingTool}
-              drawings={currentDrawings}
+              drawings={replayState.isActive ? [] : currentDrawings}
               onAddDrawing={handleAddDrawing}
               onUpdateDrawing={handleUpdateDrawing}
               onDeleteDrawing={handleDeleteDrawing}
-              drawingsHidden={drawingsHidden}
+              drawingsHidden={drawingsHidden || replayState.isActive}
               drawingsLocked={drawingsLocked}
               isDarkMode={isDarkMode}
               chartSettings={chartSettings}
