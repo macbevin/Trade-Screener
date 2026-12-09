@@ -1102,7 +1102,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         wickUpColor: wickUp,
         wickDownColor: wickDown,
         priceLineVisible: chartSettings.showLastPriceLine,
-        lastValueVisible: chartSettings.showLastPriceLabel,
+        lastValueVisible: false,
       });
 
       const updatedPriceFormat =
@@ -1292,34 +1292,34 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       if (!bidPriceLineRef.current) {
         bidPriceLineRef.current = mainSeriesRef.current.createPriceLine({
           price: bid,
-          color: chartSettings.bidLineColor || '#f23645',
+          color: chartSettings.bidLineColor || '#2962ff',
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
-          axisLabelVisible: showLabels,
+          axisLabelVisible: false,
           title: 'Bid',
         });
       } else {
         bidPriceLineRef.current.applyOptions({
           price: bid,
-          color: chartSettings.bidLineColor || '#f23645',
-          axisLabelVisible: showLabels,
+          color: chartSettings.bidLineColor || '#2962ff',
+          axisLabelVisible: false,
         });
       }
 
       if (!askPriceLineRef.current) {
         askPriceLineRef.current = mainSeriesRef.current.createPriceLine({
           price: ask,
-          color: chartSettings.askLineColor || '#089981',
+          color: chartSettings.askLineColor || '#f23645',
           lineWidth: 1,
           lineStyle: LineStyle.Dotted,
-          axisLabelVisible: showLabels,
+          axisLabelVisible: false,
           title: 'Ask',
         });
       } else {
         askPriceLineRef.current.applyOptions({
           price: ask,
-          color: chartSettings.askLineColor || '#089981',
-          axisLabelVisible: showLabels,
+          color: chartSettings.askLineColor || '#f23645',
+          axisLabelVisible: false,
         });
       }
     } else {
@@ -1410,7 +1410,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           wickDownColor: wickDown,
           priceLineVisible: chartSettings.showLastPriceLine,
           priceLineColor: initialPriceColor,
-          lastValueVisible: chartSettings.showLastPriceLabel,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else if (chartType === 'hollowCandles') {
@@ -1425,13 +1425,14 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           wickDownColor: wickDown,
           priceLineVisible: chartSettings.showLastPriceLine,
           priceLineColor: initialPriceColor,
-          lastValueVisible: chartSettings.showLastPriceLabel,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else if (chartType === 'line') {
         mainSeriesRef.current = chartRef.current.addSeries(LineSeries, {
           color: '#2962ff',
           lineWidth: 2,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else if (chartType === 'area') {
@@ -1440,17 +1441,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           bottomColor: 'rgba(41, 98, 255, 0.02)',
           lineColor: '#2962ff',
           lineWidth: 2,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else if (chartType === 'bar') {
         mainSeriesRef.current = chartRef.current.addSeries(BarSeries, {
           upColor: chartSettings.candleUpColor,
           downColor: chartSettings.candleDownColor,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else if (chartType === 'columns') {
         mainSeriesRef.current = chartRef.current.addSeries(HistogramSeries, {
           color: '#2962ff',
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       } else {
@@ -1458,6 +1462,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           baseValue: { type: 'price', price: candles[0].close },
           topLineColor: chartSettings.candleUpColor,
           bottomLineColor: chartSettings.candleDownColor,
+          lastValueVisible: false,
           priceFormat: commonPriceFormat,
         });
       }
@@ -3206,17 +3211,42 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           </div>
         )}
 
-        {/* Real-time countdown badge pinned directly inside the right price scale column */}
-        {chartSettings.showCountdownTimer && countdown && countdownY !== null && (() => {
+        {/* TradingView-style unified Last Price + Bar Close Timer & non-overlapping Ask/Bid scale labels */}
+        {countdownY !== null && (() => {
           const scaleWidth = chartRef.current ? chartRef.current.priceScale('right').width() : 70;
           const containerHeight = chartContainerRef.current?.clientHeight ?? 400;
-
+          const showLast = chartSettings.showLastPriceLabel !== false;
+          const showCd = Boolean(chartSettings.showCountdownTimer && countdown);
           const hasBidAskLabels = Boolean(
             !isNonTradableIndex && chartSettings.showBidAskLines && chartSettings.showBidAskPriceLabels !== false
           );
 
-          let actualBidY: number | null = null;
+          if (!showLast && !showCd && !hasBidAskLabels) return null;
+
+          const lastCandle = candles.length > 0 ? candles[candles.length - 1] : null;
+          const lastPriceVal = lastCandle ? lastCandle.close : currentSymbol.price;
+          const isLastUp = lastCandle ? lastCandle.close >= lastCandle.open : currentSymbol.change24h >= 0;
+          const lastBg = isLastUp
+            ? (chartSettings.candleUpColor || '#089981')
+            : (chartSettings.candleDownColor || '#f23645');
+
+          const formatScalePrice = (val: number) => {
+            if (currentSymbol.quoteAsset === '%') return `${val.toFixed(effectiveDigits)}%`;
+            if (currentSymbol.quoteAsset === 'B') return val >= 1000 ? `${(val / 1000).toFixed(2)}T` : `${val.toFixed(2)}B`;
+            return val.toLocaleString('en-US', {
+              minimumFractionDigits: effectiveDigits,
+              maximumFractionDigits: effectiveDigits,
+            });
+          };
+
+          const lastH = showLast && showCd ? 34 : (showLast || showCd ? 18 : 0);
+          const maxBottomY = containerHeight - 28;
+          const lastTop = lastH > 0
+            ? Math.max(4, Math.min(countdownY - lastH / 2, maxBottomY - lastH))
+            : countdownY;
+
           let actualAskY: number | null = null;
+          let actualBidY: number | null = null;
           if (hasBidAskLabels && currentSymbol.price && mainSeriesRef.current) {
             try {
               actualAskY = mainSeriesRef.current.priceToCoordinate(liveAsk);
@@ -3224,43 +3254,175 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
             } catch {}
           }
 
-          let targetY: number;
+          let askTop = 0;
+          let bidTop = 0;
           if (hasBidAskLabels) {
-            const lowestLabelCenter = Math.max(
-              countdownY + 19,
-              actualBidY !== null && !isNaN(actualBidY) ? actualBidY : countdownY + 19
-            );
-            targetY = lowestLabelCenter + 11;
+            const askCenter = actualAskY !== null && !isNaN(actualAskY) ? actualAskY : countdownY - 2;
+            const bidCenter = actualBidY !== null && !isNaN(actualBidY) ? actualBidY : countdownY + 2;
+            const preferAbove = (askCenter + bidCenter) / 2 < countdownY;
 
-            if (targetY + 20 > containerHeight - 30) {
-              const highestLabelCenter = Math.min(
-                countdownY - 19,
-                actualAskY !== null && !isNaN(actualAskY) ? actualAskY : countdownY - 19
-              );
-              targetY = highestLabelCenter - 11 - 18;
-            }
-          } else {
-            // Only Last price label is shown (height ~18px centered on countdownY)
-            targetY = countdownY + 11;
-            if (targetY + 20 > containerHeight - 30) {
-              targetY = countdownY - 29;
+            if (lastH === 0) {
+              askTop = Math.max(4, Math.min(askCenter - 9, maxBottomY - 36));
+              bidTop = Math.max(askTop + 18, Math.min(bidCenter - 9, maxBottomY - 18));
+            } else if (preferAbove && lastTop >= 40) {
+              bidTop = Math.min(bidCenter - 9, lastTop - 18);
+              askTop = Math.min(askCenter - 9, bidTop - 18);
+              if (askTop < 4) {
+                askTop = 4;
+                bidTop = 22;
+              }
+            } else {
+              askTop = Math.max(askCenter - 9, lastTop + lastH);
+              bidTop = Math.max(bidCenter - 9, askTop + 18);
+              if (bidTop + 18 > maxBottomY && lastTop >= 40) {
+                bidTop = lastTop - 18;
+                askTop = bidTop - 18;
+              }
             }
           }
 
-          const clampedY = Math.max(8, Math.min(targetY, containerHeight - 35));
+          const tagWidth = Math.max(54, scaleWidth - 2);
 
           return (
-            <div
-              className="tv-scale-countdown"
-              style={{
-                top: clampedY,
-                right: 2,
-                width: Math.max(50, scaleWidth - 4),
-              }}
-              title="Countdown to bar close"
-            >
-              <span>{countdown}</span>
-            </div>
+            <>
+              {(showLast || showCd) && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: lastTop,
+                    right: 1,
+                    width: tagWidth,
+                    height: lastH,
+                    backgroundColor: lastBg,
+                    color: '#ffffff',
+                    borderRadius: 2,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    alignItems: 'flex-start',
+                    padding: '0 6px',
+                    fontSize: 11,
+                    lineHeight: '14px',
+                    fontVariantNumeric: 'tabular-nums',
+                    pointerEvents: 'none',
+                    zIndex: 25,
+                    boxSizing: 'border-box',
+                  }}
+                  title="Last Price & Countdown to bar close"
+                >
+                  {showLast && (
+                    <span style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                      {formatScalePrice(lastPriceVal)}
+                    </span>
+                  )}
+                  {showCd && (
+                    <span style={{ fontWeight: 500, opacity: 0.94, whiteSpace: 'nowrap' }}>
+                      {countdown}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {hasBidAskLabels && (
+                <>
+                  {/* Ask Scale Label */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: askTop,
+                      right: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      height: 18,
+                      pointerEvents: 'none',
+                      zIndex: 24,
+                      fontSize: 11,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <span
+                      style={{
+                        backgroundColor: '#f23645',
+                        color: '#ffffff',
+                        fontWeight: 600,
+                        padding: '0 5px',
+                        height: 18,
+                        lineHeight: '18px',
+                        borderTopLeftRadius: 2,
+                        borderBottomLeftRadius: 2,
+                        borderRight: '1px solid rgba(0,0,0,0.22)',
+                      }}
+                    >
+                      Ask
+                    </span>
+                    <span
+                      style={{
+                        width: tagWidth,
+                        height: 18,
+                        lineHeight: '18px',
+                        backgroundColor: '#f23645',
+                        color: '#ffffff',
+                        fontWeight: 600,
+                        padding: '0 6px',
+                        borderTopRightRadius: 2,
+                        borderBottomRightRadius: 2,
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      {formatScalePrice(liveAsk)}
+                    </span>
+                  </div>
+
+                  {/* Bid Scale Label */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: bidTop,
+                      right: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      height: 18,
+                      pointerEvents: 'none',
+                      zIndex: 24,
+                      fontSize: 11,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    <span
+                      style={{
+                        backgroundColor: '#2962ff',
+                        color: '#ffffff',
+                        fontWeight: 600,
+                        padding: '0 5px',
+                        height: 18,
+                        lineHeight: '18px',
+                        borderTopLeftRadius: 2,
+                        borderBottomLeftRadius: 2,
+                        borderRight: '1px solid rgba(0,0,0,0.22)',
+                      }}
+                    >
+                      Bid
+                    </span>
+                    <span
+                      style={{
+                        width: tagWidth,
+                        height: 18,
+                        lineHeight: '18px',
+                        backgroundColor: '#2962ff',
+                        color: '#ffffff',
+                        fontWeight: 600,
+                        padding: '0 6px',
+                        borderTopRightRadius: 2,
+                        borderBottomRightRadius: 2,
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      {formatScalePrice(liveBid)}
+                    </span>
+                  </div>
+                </>
+              )}
+            </>
           );
         })()}
 
