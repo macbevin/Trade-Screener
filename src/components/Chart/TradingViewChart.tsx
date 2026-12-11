@@ -74,7 +74,7 @@ import {
   formatChartTickMark,
   formatChartCrosshairTime,
 } from '../../services/timezone';
-import { getMarketSessionStatus } from '../../services/marketHours';
+import { getMarketSessionStatus, getSessionDayKey } from '../../services/marketHours';
 
 interface TradingViewChartProps {
   currentSymbol: MarketSymbol;
@@ -3894,40 +3894,44 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
           </button>
         )}
 
-        {/* Session Breaks (Market Open/Close vertical dashed lines) */}
-        {chartSettings.showSessionBreaks && chartRef.current && candles.length > 1 && (
-          <svg
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-              zIndex: 1,
-            }}
-          >
-            {candles.map((c, idx) => {
-              if (idx === 0) return null;
-              const prevDay = Math.floor(candles[idx - 1].time / 86400);
-              const curDay = Math.floor(c.time / 86400);
-              if (curDay === prevDay) return null;
-              const x = chartRef.current?.timeScale().timeToCoordinate(c.time as any);
-              if (x === null || x === undefined || isNaN(x)) return null;
-              return (
-                <line
-                  key={`sb-${c.time}`}
-                  x1={x}
-                  y1={0}
-                  x2={x}
-                  y2="100%"
-                  stroke={isDarkMode ? 'rgba(41, 98, 255, 0.28)' : 'rgba(41, 98, 255, 0.35)'}
-                  strokeWidth={1}
-                  strokeDasharray="4 4"
-                />
-              );
-            })}
-          </svg>
-        )}
+        {/* Session Breaks (Market Open/Close vertical dashed lines on intraday timeframes, TradingView style) */}
+        {chartSettings.showSessionBreaks &&
+          chartRef.current &&
+          candles.length > 1 &&
+          !['1D', '1W', '1M'].includes(timeframe) && (
+            <svg
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 1,
+              }}
+            >
+              {candles.map((c, idx) => {
+                if (idx === 0) return null;
+                const tz = getCleanIanaTimezone(chartSettings.timezone);
+                const prevKey = getSessionDayKey(candles[idx - 1].time, currentSymbol, tz);
+                const curKey = getSessionDayKey(c.time, currentSymbol, tz);
+                if (curKey === prevKey) return null;
+                const x = chartRef.current?.timeScale().timeToCoordinate(c.time as any);
+                if (x === null || x === undefined || isNaN(x)) return null;
+                return (
+                  <line
+                    key={`sb-${c.time}`}
+                    x1={x}
+                    y1={0}
+                    x2={x}
+                    y2="100%"
+                    stroke={isDarkMode ? 'rgba(41, 98, 255, 0.28)' : 'rgba(41, 98, 255, 0.35)'}
+                    strokeWidth={1}
+                    strokeDasharray="4 4"
+                  />
+                );
+              })}
+            </svg>
+          )}
 
         {/* Chart Canvas */}
         <div ref={chartContainerRef} className="tv-chart-canvas-container" style={{ zIndex: 2 }} />
