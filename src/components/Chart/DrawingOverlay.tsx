@@ -1472,11 +1472,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       // 1. Lines
       case 'trendline':
       case 'info_line': {
-        const dx = p2.x - p1.x;
-        const dy = p2.y - p1.y;
-        const length = Math.round(Math.sqrt(dx * dx + dy * dy));
-        const angle = Math.round((Math.atan2(-dy, dx) * 180) / Math.PI);
-
         return (
           <g
             key={d.id}
@@ -1556,17 +1551,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 />
               </>
             )}
-            <text
-              x={(p1.x + p2.x) / 2}
-              y={(p1.y + p2.y) / 2 - 10}
-              fill="var(--tv-text-secondary)"
-              fontSize={10}
-              fontFamily="sans-serif"
-              textAnchor="middle"
-              pointerEvents="none"
-            >
-              {length}px • {angle}°
-            </text>
           </g>
         );
       }
