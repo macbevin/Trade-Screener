@@ -239,6 +239,7 @@ export interface DrawingElement {
   text?: string;
   extraData?: Record<string, any>;
   locked?: boolean;
+  paneId?: string;
 }
 
 export interface ToolPreferences {

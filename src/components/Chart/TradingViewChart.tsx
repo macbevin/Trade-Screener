@@ -3939,7 +3939,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         {/* Vector Drawing Overlay */}
         <DrawingOverlay
           activeTool={activeDrawingTool}
-          drawings={drawings}
+          drawings={drawings.filter((d) => !d.paneId || d.paneId === 'main')}
           onAddDrawing={onAddDrawing}
           onUpdateDrawing={onUpdateDrawing}
           onDeleteDrawing={onDeleteDrawing}
@@ -4231,6 +4231,20 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               onRemoveIndicator={onRemoveIndicator}
               timezone={chartSettings.timezone}
               timeframe={timeframe}
+              activeDrawingTool={activeDrawingTool}
+              drawings={drawings.filter((d) => d.paneId === ind.id)}
+              onAddDrawing={onAddDrawing}
+              onUpdateDrawing={onUpdateDrawing}
+              onDeleteDrawing={onDeleteDrawing}
+              onCloneDrawing={handleCloneDrawing}
+              drawingsHidden={drawingsHidden}
+              drawingsLocked={drawingsLocked}
+              onResetTool={onResetTool}
+              magnetMode={magnetMode}
+              onOpenDrawingSettings={onOpenDrawingSettings}
+              symbolName={currentSymbol.symbol}
+              selectedDrawingId={selectedDrawingId}
+              onSelectDrawingId={setSelectedDrawingId}
             />
           );
         })}

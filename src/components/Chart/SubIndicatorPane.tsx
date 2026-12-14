@@ -11,7 +11,8 @@ import {
   UTCTimestamp,
 } from 'lightweight-charts';
 import { Eye, EyeOff, Settings, X as LucideX, ChevronDown } from 'lucide-react';
-import { Candle, IndicatorConfig, Timeframe } from '../../types';
+import { Candle, DrawingElement, DrawingTool, IndicatorConfig, Timeframe } from '../../types';
+import { DrawingOverlay } from './DrawingOverlay';
 import {
   calculateRSI,
   calculateRsiMa,
@@ -54,6 +55,20 @@ interface SubIndicatorPaneProps {
   onRemoveIndicator?: (id: string) => void;
   timezone?: string;
   timeframe?: Timeframe;
+  activeDrawingTool?: DrawingTool;
+  drawings?: DrawingElement[];
+  onAddDrawing?: (drawing: DrawingElement) => void;
+  onUpdateDrawing?: (drawing: DrawingElement, options?: { skipHistory?: boolean; prevOverride?: DrawingElement }) => void;
+  onDeleteDrawing?: (id: string) => void;
+  onCloneDrawing?: (id: string) => void;
+  drawingsHidden?: boolean;
+  drawingsLocked?: boolean;
+  onResetTool?: () => void;
+  magnetMode?: boolean;
+  onOpenDrawingSettings?: (drawing: DrawingElement) => void;
+  symbolName?: string;
+  selectedDrawingId?: string | null;
+  onSelectDrawingId?: (id: string | null) => void;
 }
 
 const getLineStyle = (style?: 'solid' | 'dashed' | 'dotted') => {
@@ -104,12 +119,27 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
   onRemoveIndicator,
   timezone,
   timeframe,
+  activeDrawingTool = 'crosshair',
+  drawings = [],
+  onAddDrawing,
+  onUpdateDrawing,
+  onDeleteDrawing,
+  onCloneDrawing,
+  drawingsHidden = false,
+  drawingsLocked = false,
+  onResetTool,
+  magnetMode = false,
+  onOpenDrawingSettings,
+  symbolName,
+  selectedDrawingId,
+  onSelectDrawingId,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartWrapperRef = useRef<HTMLDivElement | null>(null);
   const subChartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<any>[]>([]);
   const isDraggingResizerRef = useRef(false);
+  const [rangeRevision, setRangeRevision] = useState(0);
 
   const [values, setValues] = useState<{
     rsi?: number;
@@ -479,6 +509,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
 
     let isSyncing = false;
     const onSubRangeChange = (range: any) => {
+      setRangeRevision((r) => (r + 1) % 1000000);
       if (range && mainChart && !isSyncing) {
         isSyncing = true;
         try {
@@ -498,6 +529,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
           const h = Math.floor(entry.contentRect.height);
           if (w > 20 && h > 20) {
             subChartRef.current.applyOptions({ width: w, height: h });
+            setRangeRevision((r) => (r + 1) % 1000000);
           }
         }
       }
@@ -770,6 +802,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
           }
         } catch {}
       }
+      setRangeRevision((r) => (r + 1) % 1000000);
     } catch (e) {
       console.error('Error updating sub-indicator series data:', e);
     }
@@ -1055,7 +1088,10 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         {/* Chart Canvas */}
         <div
           ref={containerRef}
-          onMouseDown={() => setIsPaneSelected(true)}
+          onMouseDown={() => {
+            setIsPaneSelected(true);
+            onSelectDrawingId?.(null);
+          }}
           onDoubleClick={(e) => {
             e.stopPropagation();
             onConfigureIndicator?.(indicator);
@@ -1068,6 +1104,32 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
             outline: isPaneSelected ? '1px solid var(--tv-accent)' : undefined,
           }}
         />
+
+        {/* Sub-pane Drawing Tools Overlay */}
+        {!isCollapsed && subChartRef.current && seriesRef.current[0] && (
+          <DrawingOverlay
+            activeTool={activeDrawingTool}
+            drawings={drawings}
+            onAddDrawing={(d) => onAddDrawing?.({ ...d, paneId: indicator.id })}
+            onUpdateDrawing={(d, opts) =>
+              onUpdateDrawing?.({ ...d, paneId: d.paneId || indicator.id }, opts)
+            }
+            onDeleteDrawing={onDeleteDrawing}
+            onCloneDrawing={onCloneDrawing}
+            drawingsHidden={drawingsHidden}
+            drawingsLocked={drawingsLocked}
+            onDrawingCompleted={onResetTool}
+            chart={subChartRef.current}
+            mainSeries={seriesRef.current[0]}
+            rangeRevision={rangeRevision}
+            selectedDrawingId={selectedDrawingId}
+            onSelectDrawingId={onSelectDrawingId}
+            magnetMode={magnetMode}
+            candles={candles}
+            onOpenDrawingSettings={onOpenDrawingSettings}
+            symbolName={symbolName}
+          />
+        )}
 
         {/* RSI Specific Overlays */}
         {!isCollapsed && indicator.type === 'RSI' && indicator.visible !== false && (
