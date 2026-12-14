@@ -263,6 +263,8 @@ export const FILL_OPACITY_DEFAULTS: Partial<Record<DrawingTool, number>> = {
   circle: 0.15,
   parallel_channel: 0.14,
   triangle: 0.16,
+  curve: 0.15,
+  path: 0,
   pitchfork: 0.08,
   fib_channel: 0.12,
   gann_box: 0.06,

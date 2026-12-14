@@ -89,8 +89,18 @@ const FIB_TOOLS: ToolGroupItem[] = [
   { id: 'gann_box', label: 'Gann Box', icon: <Square size={16} /> },
 ];
 
+const PathToolIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="4 17 9 8 15 14 20 6" />
+    <polyline points="16 6 20 6 20 10" />
+    <circle cx="4" cy="17" r="1.5" fill="currentColor" />
+    <circle cx="9" cy="8" r="1.5" fill="currentColor" />
+    <circle cx="15" cy="14" r="1.5" fill="currentColor" />
+  </svg>
+);
+
 const SHAPE_TOOLS: ToolGroupItem[] = [
-  { id: 'path', label: 'Path', icon: <Spline size={16} /> },
+  { id: 'path', label: 'Path', icon: <PathToolIcon size={16} /> },
   { id: 'curve', label: 'Curve', icon: <Spline size={16} /> },
   { id: 'brush', label: 'Brush (Freehand)', icon: <Paintbrush size={16} /> },
   { id: 'rectangle', label: 'Rectangle (Order Block)', icon: <Square size={16} /> },

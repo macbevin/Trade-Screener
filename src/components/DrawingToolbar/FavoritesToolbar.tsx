@@ -53,7 +53,18 @@ const TOOL_ICONS: Record<string, { label: string; icon: React.ReactNode }> = {
   brush: { label: 'Brush', icon: <Paintbrush size={15} /> },
   rectangle: { label: 'Rectangle', icon: <Square size={15} /> },
   circle: { label: 'Circle', icon: <Circle size={15} /> },
-  path: { label: 'Path', icon: <Spline size={15} /> },
+  path: {
+    label: 'Path',
+    icon: (
+      <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="4 17 9 8 15 14 20 6" />
+        <polyline points="16 6 20 6 20 10" />
+        <circle cx="4" cy="17" r="1.5" fill="currentColor" />
+        <circle cx="9" cy="8" r="1.5" fill="currentColor" />
+        <circle cx="15" cy="14" r="1.5" fill="currentColor" />
+      </svg>
+    ),
+  },
   curve: { label: 'Curve', icon: <Spline size={15} /> },
   text: { label: 'Text Note', icon: <Type size={15} /> },
   callout: { label: 'Callout', icon: <MessageSquare size={15} /> },

@@ -4267,6 +4267,28 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
         return <polygon key={`fill-${d.id}`} points={polyPoints} fill={d.color} fillOpacity={bgOpacity} />;
       }
+      case 'curve': {
+        if (bgOpacity <= 0) return null;
+        const midPt = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const p3 = sp[2] || midPt;
+        const ctrl = {
+          x: 2 * p3.x - 0.5 * (p1.x + p2.x),
+          y: 2 * p3.y - 0.5 * (p1.y + p2.y),
+        };
+        return (
+          <path
+            key={`fill-${d.id}`}
+            d={`M ${p1.x} ${p1.y} Q ${ctrl.x} ${ctrl.y} ${p2.x} ${p2.y} Z`}
+            fill={d.color}
+            fillOpacity={bgOpacity}
+          />
+        );
+      }
+      case 'path': {
+        if (bgOpacity <= 0 || sp.length < 3) return null;
+        const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
+        return <polygon key={`fill-${d.id}`} points={polyPoints} fill={d.color} fillOpacity={bgOpacity} />;
+      }
       default:
         return null;
     }
