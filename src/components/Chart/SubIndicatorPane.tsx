@@ -557,12 +557,17 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
       seriesRef.current = [obvSeries];
     }
 
-    // Bidirectional range sync
+    let isSyncing = false;
+    // Bidirectional range sync (guarded against echo loops)
     const onMainRangeChange = (range: any) => {
-      if (range && subChartRef.current) {
+      if (range && subChartRef.current && !isSyncing) {
+        isSyncing = true;
         try {
           subChartRef.current.timeScale().setVisibleLogicalRange(range);
         } catch {}
+        requestAnimationFrame(() => {
+          isSyncing = false;
+        });
       }
     };
 
@@ -572,13 +577,16 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         try {
           const currRange = mainChart.timeScale().getVisibleLogicalRange();
           if (currRange && subChartRef.current) {
+            isSyncing = true;
             subChartRef.current.timeScale().setVisibleLogicalRange(currRange);
+            requestAnimationFrame(() => {
+              isSyncing = false;
+            });
           }
         } catch {}
       });
     }
 
-    let isSyncing = false;
     const onSubRangeChange = (range: any) => {
       setRangeRevision((r) => (r + 1) % 1000000);
       if (range && mainChart && !isSyncing) {
@@ -860,20 +868,15 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         setValues({ generic: lastVal });
       }
 
-      // Lock rightPriceScale width & visible logical range to match mainChart pixel-for-pixel
+      // Lock rightPriceScale width to match mainChart pixel-for-pixel
       if (mainChart && subChartRef.current) {
         try {
           const mainScaleW = Math.ceil(mainChart.priceScale('right').width());
           if (mainScaleW > 30) {
             subChartRef.current.priceScale('right').applyOptions({ minimumWidth: mainScaleW });
           }
-          const currRange = mainChart.timeScale().getVisibleLogicalRange();
-          if (currRange) {
-            subChartRef.current.timeScale().setVisibleLogicalRange(currRange);
-          }
         } catch {}
       }
-      setRangeRevision((r) => (r + 1) % 1000000);
     } catch (e) {
       console.error('Error updating sub-indicator series data:', e);
     }

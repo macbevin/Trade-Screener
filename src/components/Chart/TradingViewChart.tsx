@@ -759,6 +759,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
   const [countdownY, setCountdownY] = useState<number | null>(null);
   const candlesRef = useRef<Candle[]>(candles);
   candlesRef.current = candles;
+  const lastPriceLineColorRef = useRef<string | null>(null);
 
   const updateCountdownY = useCallback(() => {
     if (mainSeriesRef.current && candlesRef.current.length > 0) {
@@ -766,7 +767,8 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
       try {
         const y = mainSeriesRef.current.priceToCoordinate(last.close);
         if (y !== null && !isNaN(y)) {
-          setCountdownY(y);
+          const rounded = Math.round(y);
+          setCountdownY((prev) => (prev === rounded ? prev : rounded));
         }
       } catch {}
     }
@@ -1568,7 +1570,10 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
 
       const isUpNow = lastC.close >= (lastC.open ?? lastC.close);
       const liveColor = isUpNow ? upColor : downColor;
-      mainSeriesRef.current.applyOptions({ priceLineColor: liveColor });
+      if (lastPriceLineColorRef.current !== liveColor) {
+        lastPriceLineColorRef.current = liveColor;
+        mainSeriesRef.current.applyOptions({ priceLineColor: liveColor });
+      }
 
       if (volumeSeriesRef.current && chartSettings.showVolume && lastVol) {
         volumeSeriesRef.current.update({
