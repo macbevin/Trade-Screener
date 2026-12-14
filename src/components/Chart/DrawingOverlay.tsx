@@ -638,6 +638,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
       case 'pitchfork':
       case 'parallel_channel':
       case 'triangle':
+      case 'curve':
       case 'fib_extension':
       case 'fib_channel':
         return 3;
@@ -1244,7 +1245,57 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             </>
           )}
 
-          {/* Path specific vertex editing controls */}
+          {/* Path & Curve specific controls */}
+          {(selectedDrawing.tool === 'path' || selectedDrawing.tool === 'curve') && (
+            <>
+              <div style={{ width: 1, height: 16, backgroundColor: 'var(--tv-border)', margin: '0 2px' }} />
+              <button
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 11,
+                  padding: '2px 6px',
+                  borderRadius: 3,
+                  backgroundColor: selectedDrawing.extraData?.leftEnd === 'arrow' ? 'rgba(41,98,255,0.2)' : 'transparent',
+                  border: selectedDrawing.extraData?.leftEnd === 'arrow' ? '1px solid var(--tv-accent)' : '1px solid var(--tv-border)',
+                  color: selectedDrawing.extraData?.leftEnd === 'arrow' ? 'var(--tv-accent)' : 'var(--tv-text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                }}
+                onClick={() => {
+                  const cur = selectedDrawing.extraData?.leftEnd === 'arrow' ? 'normal' : 'arrow';
+                  handleUpdateAndSave({ extraData: { ...(selectedDrawing.extraData || {}), leftEnd: cur } });
+                }}
+                title="Toggle Start Arrow"
+              >
+                ←
+              </button>
+              <button
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 11,
+                  padding: '2px 6px',
+                  borderRadius: 3,
+                  backgroundColor: (selectedDrawing.extraData?.rightEnd ?? (selectedDrawing.tool === 'path' ? 'arrow' : 'normal')) === 'arrow' ? 'rgba(41,98,255,0.2)' : 'transparent',
+                  border: (selectedDrawing.extraData?.rightEnd ?? (selectedDrawing.tool === 'path' ? 'arrow' : 'normal')) === 'arrow' ? '1px solid var(--tv-accent)' : '1px solid var(--tv-border)',
+                  color: (selectedDrawing.extraData?.rightEnd ?? (selectedDrawing.tool === 'path' ? 'arrow' : 'normal')) === 'arrow' ? 'var(--tv-accent)' : 'var(--tv-text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: 700,
+                }}
+                onClick={() => {
+                  const isArrow = (selectedDrawing.extraData?.rightEnd ?? (selectedDrawing.tool === 'path' ? 'arrow' : 'normal')) === 'arrow';
+                  handleUpdateAndSave({ extraData: { ...(selectedDrawing.extraData || {}), rightEnd: isArrow ? 'normal' : 'arrow' } });
+                }}
+                title="Toggle End Arrow"
+              >
+                →
+              </button>
+            </>
+          )}
+
           {selectedDrawing.tool === 'path' && (
             <>
               <div style={{ width: 1, height: 16, backgroundColor: 'var(--tv-border)', margin: '0 2px' }} />
@@ -1265,12 +1316,12 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                 onClick={() => {
                   const pts = selectedDrawing.points;
                   if (pts.length >= 2) {
-                    const last = pts[pts.length - 1];
-                    const prev = pts[pts.length - 2];
+                    const last = getScreenPoint(pts[pts.length - 1]);
+                    const prev = getScreenPoint(pts[pts.length - 2]);
                     const dx = last.x - prev.x;
                     const dy = last.y - prev.y;
-                    const newScreenX = last.x + (dx || 30);
-                    const newScreenY = last.y + (dy || 30);
+                    const newScreenX = last.x + (Math.abs(dx) > 5 ? dx : 35);
+                    const newScreenY = last.y + (Math.abs(dy) > 5 ? dy : -20);
                     const newPt = toChartPoint(newScreenX, newScreenY);
                     handleUpdateAndSave({ points: [...pts, newPt] });
                   }
@@ -2187,9 +2238,35 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 2. Multi-point Path (Polyline)
+      // 2. Multi-point Path (TradingView exact: polyline + end arrow + clean handles)
       case 'path': {
         const polyPoints = sp.map((p) => `${p.x},${p.y}`).join(' ');
+        const dashArr = isPreview
+          ? '4 4'
+          : d.lineStyle === 'dashed'
+          ? '6 4'
+          : d.lineStyle === 'dotted'
+          ? '2 3'
+          : undefined;
+        const hasRightArrow = (d.extraData?.rightEnd ?? 'arrow') === 'arrow';
+        const hasLeftArrow = d.extraData?.leftEnd === 'arrow';
+
+        const buildChevron = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          if (Math.hypot(dx, dy) < 6) return null;
+          const ang = Math.atan2(dy, dx);
+          const headLen = Math.max(9, (d.lineWidth || 2) * 3.8);
+          const spread = Math.PI / 6.5;
+          const ax1 = to.x - headLen * Math.cos(ang - spread);
+          const ay1 = to.y - headLen * Math.sin(ang - spread);
+          const ax2 = to.x - headLen * Math.cos(ang + spread);
+          const ay2 = to.y - headLen * Math.sin(ang + spread);
+          return `${ax1},${ay1} ${to.x},${to.y} ${ax2},${ay2}`;
+        };
+
+        const endArrowPts = hasRightArrow && sp.length >= 2 ? buildChevron(sp[sp.length - 2], sp[sp.length - 1]) : null;
+        const startArrowPts = hasLeftArrow && sp.length >= 2 ? buildChevron(sp[1], sp[0]) : null;
 
         return (
           <g
@@ -2212,48 +2289,164 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
               fill="none"
               stroke={d.color}
               strokeWidth={d.lineWidth}
-              strokeDasharray={isPreview ? '4 4' : undefined}
+              strokeDasharray={dashArr}
               strokeLinejoin="round"
               strokeLinecap="round"
               style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
               onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
             />
-            {/* Vertices handles */}
-            {sp.map((p, idx) => (
-              <g key={idx}>
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={16}
-                  fill="transparent"
-                  style={{ cursor: isSelected ? 'crosshair' : 'default', pointerEvents: isSelected ? 'all' : 'none' }}
-                  onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined}
+            {endArrowPts && (
+              <polyline
+                points={endArrowPts}
+                fill="none"
+                stroke={d.color}
+                strokeWidth={d.lineWidth}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
+            )}
+            {startArrowPts && (
+              <polyline
+                points={startArrowPts}
+                fill="none"
+                stroke={d.color}
+                strokeWidth={d.lineWidth}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                pointerEvents="none"
+              />
+            )}
+            {/* TradingView vertex anchor handles (shown only when selected) */}
+            {isSelected &&
+              sp.map((p, idx) => (
+                <g key={idx}>
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={14}
+                    fill="transparent"
+                    style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                    onPointerDown={(e) => startDrag(e, d, `handle_${idx}`)}
+                  />
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={5.5}
+                    fill="#131722"
+                    stroke="var(--tv-accent)"
+                    strokeWidth={2}
+                    style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                    onPointerDown={(e) => startDrag(e, d, `handle_${idx}`)}
+                  />
+                </g>
+              ))}
+          </g>
+        );
+      }
+
+      // 2b. Smooth 3-Point Quadratic Bezier Curve (TradingView Curve tool)
+      case 'curve': {
+        const ctrl = sp[2] || { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const curvePath = `M ${p1.x} ${p1.y} Q ${ctrl.x} ${ctrl.y} ${p2.x} ${p2.y}`;
+        const dashArr = isPreview
+          ? '4 4'
+          : d.lineStyle === 'dashed'
+          ? '6 4'
+          : d.lineStyle === 'dotted'
+          ? '2 3'
+          : undefined;
+        const hasRightArrow = d.extraData?.rightEnd === 'arrow';
+        const hasLeftArrow = d.extraData?.leftEnd === 'arrow';
+
+        const buildChevron = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          if (Math.hypot(dx, dy) < 6) return null;
+          const ang = Math.atan2(dy, dx);
+          const headLen = Math.max(9, (d.lineWidth || 2) * 3.8);
+          const spread = Math.PI / 6.5;
+          return `${to.x - headLen * Math.cos(ang - spread)},${to.y - headLen * Math.sin(ang - spread)} ${to.x},${to.y} ${to.x - headLen * Math.cos(ang + spread)},${to.y - headLen * Math.sin(ang + spread)}`;
+        };
+
+        const endArrowPts = hasRightArrow ? buildChevron(ctrl, p2) : null;
+        const startArrowPts = hasLeftArrow ? buildChevron(ctrl, p1) : null;
+
+        return (
+          <g
+            key={d.id}
+            style={{ pointerEvents: isLockedForPointer(d, isPreview) ? 'none' : 'all' }}
+            {...getDrawingHandlers(d, isPreview)}
+          >
+            {!isPreview && (
+              <path
+                d={curvePath}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={24}
+                style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                onPointerDown={(e) => startDrag(e, d, 'move_body')}
+              />
+            )}
+            <path
+              d={curvePath}
+              fill="none"
+              stroke={d.color}
+              strokeWidth={d.lineWidth}
+              strokeDasharray={dashArr}
+              strokeLinecap="round"
+              style={{ cursor: isPreview ? 'default' : isDragging ? 'grabbing' : 'grab' }}
+              onPointerDown={!isPreview ? (e) => startDrag(e, d, 'move_body') : undefined}
+            />
+            {endArrowPts && (
+              <polyline points={endArrowPts} fill="none" stroke={d.color} strokeWidth={d.lineWidth} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+            )}
+            {startArrowPts && (
+              <polyline points={startArrowPts} fill="none" stroke={d.color} strokeWidth={d.lineWidth} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+            )}
+            {isSelected && (
+              <>
+                <polyline
+                  points={`${p1.x},${p1.y} ${ctrl.x},${ctrl.y} ${p2.x},${p2.y}`}
+                  fill="none"
+                  stroke="var(--tv-accent)"
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                  opacity={0.5}
+                  pointerEvents="none"
                 />
                 <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={isSelected ? 7 : 4}
-                  fill={isSelected ? '#ffffff' : d.color}
-                  stroke={isSelected ? 'var(--tv-accent)' : d.color}
+                  cx={p1.x}
+                  cy={p1.y}
+                  r={5.5}
+                  fill="#131722"
+                  stroke="var(--tv-accent)"
                   strokeWidth={2}
-                  style={{ cursor: isSelected ? 'crosshair' : 'default', pointerEvents: isSelected ? 'all' : 'none' }}
-                  onMouseDown={isSelected ? (e) => startDrag(e, d, `handle_${idx}`) : undefined}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_0')}
                 />
-                {isSelected && (
-                  <text
-                    x={p.x}
-                    y={p.y - 10}
-                    fill="var(--tv-accent)"
-                    fontSize={10}
-                    fontWeight="700"
-                    textAnchor="middle"
-                    pointerEvents="none"
-                  >
-                    {idx + 1}
-                  </text>
-                )}
-              </g>
-            ))}
+                <circle
+                  cx={p2.x}
+                  cy={p2.y}
+                  r={5.5}
+                  fill="#131722"
+                  stroke="var(--tv-accent)"
+                  strokeWidth={2}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_1')}
+                />
+                <circle
+                  cx={ctrl.x}
+                  cy={ctrl.y}
+                  r={5.5}
+                  fill="#131722"
+                  stroke="var(--tv-accent)"
+                  strokeWidth={2}
+                  style={{ cursor: 'pointer', pointerEvents: 'all', touchAction: 'none' }}
+                  onPointerDown={(e) => startDrag(e, d, 'handle_2')}
+                />
+              </>
+            )}
           </g>
         );
       }
@@ -4171,6 +4364,44 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         {/* Live in-progress preview */}
         {previewDrawing && renderDrawing(previewDrawing, true)}
       </svg>
+
+      {/* Finish Path floating pill (for mobile/touch & desktop convenience) */}
+      {isDrawing && activeTool === 'path' && currentPoints.length >= 3 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 10,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 55,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '5px 10px',
+            borderRadius: 6,
+            backgroundColor: 'rgba(30, 34, 45, 0.94)',
+            border: '1px solid var(--tv-accent)',
+            boxShadow: '0 4px 14px rgba(0,0,0,0.45)',
+            color: '#d1d4dc',
+            fontSize: 11,
+            fontWeight: 600,
+            pointerEvents: 'all',
+          }}
+        >
+          <span>Double-click or press Enter to finish</span>
+          <button
+            type="button"
+            className="tv-btn tv-btn-primary"
+            style={{ height: 22, padding: '0 8px', fontSize: 11 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              commitMultiPointDrawing(currentPoints.slice(0, -1));
+            }}
+          >
+            Done
+          </button>
+        </div>
+      )}
 
       {/* Floating Draggable Toolbar for active selected drawing */}
       {!drawingsLocked && renderFloatingToolbar()}

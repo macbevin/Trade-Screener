@@ -2309,6 +2309,22 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
         }
         return minDist;
       }
+      case 'curve': {
+        const ctrl = sp[2] || { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        let minDist = 9999;
+        let prev = p1;
+        for (let i = 1; i <= 16; i++) {
+          const t = i / 16;
+          const u = 1 - t;
+          const pt = {
+            x: u * u * p1.x + 2 * u * t * ctrl.x + t * t * p2.x,
+            y: u * u * p1.y + 2 * u * t * ctrl.y + t * t * p2.y,
+          };
+          minDist = Math.min(minDist, distToSegment(cx, cy, prev.x, prev.y, pt.x, pt.y));
+          prev = pt;
+        }
+        return minDist;
+      }
       case 'circle': {
         const center = p1;
         const radius = Math.hypot(p2.x - p1.x, p2.y - p1.y);

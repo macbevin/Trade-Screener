@@ -98,6 +98,7 @@ export type DrawingTool =
   | 'circle'
   | 'triangle'
   | 'path'
+  | 'curve'
   // Text & Annotations
   | 'text'
   | 'callout'

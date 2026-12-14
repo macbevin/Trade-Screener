@@ -54,6 +54,7 @@ const TOOL_ICONS: Record<string, { label: string; icon: React.ReactNode }> = {
   rectangle: { label: 'Rectangle', icon: <Square size={15} /> },
   circle: { label: 'Circle', icon: <Circle size={15} /> },
   path: { label: 'Path', icon: <Spline size={15} /> },
+  curve: { label: 'Curve', icon: <Spline size={15} /> },
   text: { label: 'Text Note', icon: <Type size={15} /> },
   callout: { label: 'Callout', icon: <MessageSquare size={15} /> },
   sticky_note: { label: 'Sticky Note', icon: <Bookmark size={15} /> },

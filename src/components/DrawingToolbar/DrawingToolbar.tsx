@@ -90,7 +90,8 @@ const FIB_TOOLS: ToolGroupItem[] = [
 ];
 
 const SHAPE_TOOLS: ToolGroupItem[] = [
-  { id: 'path', label: 'Path (Polyline)', icon: <Spline size={16} /> },
+  { id: 'path', label: 'Path', icon: <Spline size={16} /> },
+  { id: 'curve', label: 'Curve', icon: <Spline size={16} /> },
   { id: 'brush', label: 'Brush (Freehand)', icon: <Paintbrush size={16} /> },
   { id: 'rectangle', label: 'Rectangle (Order Block)', icon: <Square size={16} /> },
   { id: 'circle', label: 'Circle / Ellipse', icon: <Circle size={16} /> },
