@@ -11,8 +11,8 @@ import {
   UTCTimestamp,
 } from 'lightweight-charts';
 import { Eye, EyeOff, Settings, X as LucideX, ChevronDown } from 'lucide-react';
-import { Candle, DrawingElement, DrawingTool, IndicatorConfig, Timeframe } from '../../types';
-import { DrawingOverlay } from './DrawingOverlay';
+import { Candle, DrawingElement, DrawingTool, IndicatorConfig, Point, Timeframe } from '../../types';
+import { DrawingOverlay, timeToScreenCoordinate, safeLogicalToCoordinate } from './DrawingOverlay';
 import {
   calculateRSI,
   calculateRsiMa,
@@ -69,6 +69,8 @@ interface SubIndicatorPaneProps {
   symbolName?: string;
   selectedDrawingId?: string | null;
   onSelectDrawingId?: (id: string | null) => void;
+  onDrawingContextMenu?: (e: React.MouseEvent, drawing: DrawingElement) => void;
+  onPaneContextMenu?: (e: React.MouseEvent, price: number) => void;
 }
 
 const getLineStyle = (style?: 'solid' | 'dashed' | 'dotted') => {
@@ -133,13 +135,82 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
   symbolName,
   selectedDrawingId,
   onSelectDrawingId,
+  onDrawingContextMenu,
+  onPaneContextMenu,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartWrapperRef = useRef<HTMLDivElement | null>(null);
   const subChartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<any>[]>([]);
   const isDraggingResizerRef = useRef(false);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const [rangeRevision, setRangeRevision] = useState(0);
+
+  const findLockedPaneDrawingNearClient = (clientX: number, clientY: number, maxDist = 18): DrawingElement | null => {
+    if (drawingsHidden || drawingsLocked || !containerRef.current || !subChartRef.current || !seriesRef.current[0]) {
+      return null;
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    const cx = clientX - rect.left;
+    const cy = clientY - rect.top;
+    const toPt = (p: Point) => {
+      let x = 0;
+      let y = 0;
+      try {
+        if (p.time !== undefined) {
+          const sx = timeToScreenCoordinate(p.time, subChartRef.current!, candles);
+          if (sx !== null && !isNaN(sx)) x = sx;
+        } else if (p.logical !== undefined) {
+          const sx = safeLogicalToCoordinate(p.logical, subChartRef.current!);
+          if (sx !== null && !isNaN(sx)) x = sx;
+        }
+        if (p.price !== undefined) {
+          const sy = seriesRef.current[0].priceToCoordinate(p.price);
+          if (sy !== null && !isNaN(sy)) y = sy;
+        }
+      } catch {}
+      return { x, y };
+    };
+    const distSeg = (px: number, py: number, x1: number, y1: number, x2: number, y2: number) => {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    };
+    for (let i = drawings.length - 1; i >= 0; i--) {
+      const d = drawings[i];
+      if (!d.locked || !d.points || d.points.length === 0) continue;
+      const sp = d.points.map(toPt);
+      const p1 = sp[0];
+      const p2 = sp[1] || sp[0];
+      let dist = 9999;
+      if (d.tool === 'horizontal') dist = Math.abs(cy - p1.y);
+      else if (d.tool === 'vertical') dist = Math.abs(cx - p1.x);
+      else if (d.tool === 'trendline' || d.tool === 'info_line' || d.tool === 'ray' || d.tool === 'extended_line') {
+        dist = distSeg(cx, cy, p1.x, p1.y, p2.x, p2.y);
+      } else if (
+        d.tool === 'rectangle' ||
+        d.tool === 'price_range' ||
+        d.tool === 'date_price_range' ||
+        d.tool === 'date_range' ||
+        d.tool === 'measure'
+      ) {
+        const l = Math.min(p1.x, p2.x) - 6;
+        const r = Math.max(p1.x, p2.x) + 6;
+        const t = Math.min(p1.y, p2.y) - 6;
+        const b = Math.max(p1.y, p2.y) + 6;
+        dist = cx >= l && cx <= r && cy >= t && cy <= b ? 0 : Math.hypot(cx - p1.x, cy - p1.y);
+      } else if (sp.length > 1) {
+        for (let j = 0; j < sp.length - 1; j++) {
+          dist = Math.min(dist, distSeg(cx, cy, sp[j].x, sp[j].y, sp[j + 1].x, sp[j + 1].y));
+        }
+      } else {
+        dist = Math.hypot(cx - p1.x, cy - p1.y);
+      }
+      if (dist <= maxDist) return d;
+    }
+    return null;
+  };
 
   const [values, setValues] = useState<{
     rsi?: number;
@@ -1088,9 +1159,39 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         {/* Chart Canvas */}
         <div
           ref={containerRef}
-          onMouseDown={() => {
+          onPointerDown={(e) => {
+            pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
             setIsPaneSelected(true);
             onSelectDrawingId?.(null);
+          }}
+          onPointerUp={(e) => {
+            if (pointerDownPosRef.current) {
+              const moved = Math.hypot(
+                e.clientX - pointerDownPosRef.current.x,
+                e.clientY - pointerDownPosRef.current.y
+              );
+              if (moved <= 6) {
+                const lockedHit = findLockedPaneDrawingNearClient(e.clientX, e.clientY, 16);
+                if (lockedHit) {
+                  onSelectDrawingId?.(lockedHit.id);
+                }
+              }
+            }
+            pointerDownPosRef.current = null;
+          }}
+          onContextMenu={(e) => {
+            const lockedHit = findLockedPaneDrawingNearClient(e.clientX, e.clientY, 18);
+            if (lockedHit) {
+              onDrawingContextMenu?.(e, lockedHit);
+              return;
+            }
+            if (onPaneContextMenu && containerRef.current && seriesRef.current[0]) {
+              e.preventDefault();
+              e.stopPropagation();
+              const rect = containerRef.current.getBoundingClientRect();
+              const val = seriesRef.current[0].coordinateToPrice(e.clientY - rect.top);
+              onPaneContextMenu(e, typeof val === 'number' && !isNaN(val) ? val : 0);
+            }
           }}
           onDoubleClick={(e) => {
             e.stopPropagation();
@@ -1122,6 +1223,7 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
             chart={subChartRef.current}
             mainSeries={seriesRef.current[0]}
             rangeRevision={rangeRevision}
+            onDrawingContextMenu={onDrawingContextMenu}
             selectedDrawingId={selectedDrawingId}
             onSelectDrawingId={onSelectDrawingId}
             magnetMode={magnetMode}

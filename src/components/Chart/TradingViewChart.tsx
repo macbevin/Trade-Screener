@@ -633,7 +633,7 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
     const localY = clientY - rect.top;
     for (let i = drawings.length - 1; i >= 0; i--) {
       const d = drawings[i];
-      if (!d.locked) continue;
+      if (!d.locked || (d.paneId && d.paneId !== 'main')) continue;
       if (getDrawingDistance(d, localX, localY) <= maxDist) return d;
     }
     return null;
@@ -4245,6 +4245,16 @@ export const TradingViewChart: React.FC<TradingViewChartProps> = ({
               symbolName={currentSymbol.symbol}
               selectedDrawingId={selectedDrawingId}
               onSelectDrawingId={setSelectedDrawingId}
+              onDrawingContextMenu={handleDrawingContextMenu}
+              onPaneContextMenu={(e, price) => {
+                setContextMenu({
+                  isOpen: true,
+                  x: e.clientX,
+                  y: e.clientY,
+                  price: price || currentSymbol.price,
+                  targetDrawing: null,
+                });
+              }}
             />
           );
         })}
