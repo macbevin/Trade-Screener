@@ -201,7 +201,11 @@ export const SubIndicatorPane: React.FC<SubIndicatorPaneProps> = ({
         const b = Math.max(p1.y, p2.y) + 6;
         dist = cx >= l && cx <= r && cy >= t && cy <= b ? 0 : Math.hypot(cx - p1.x, cy - p1.y);
       } else if (d.tool === 'curve') {
-        const ctrl = sp[2] || { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const p3 = sp[2] || { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const ctrl = {
+          x: 2 * p3.x - 0.5 * (p1.x + p2.x),
+          y: 2 * p3.y - 0.5 * (p1.y + p2.y),
+        };
         let prev = p1;
         for (let tStep = 1; tStep <= 16; tStep++) {
           const t = tStep / 16;

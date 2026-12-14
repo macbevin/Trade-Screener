@@ -2345,9 +2345,14 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
         );
       }
 
-      // 2b. Smooth 3-Point Quadratic Bezier Curve (TradingView Curve tool)
+      // 2b. Smooth 3-Point Curve (TradingView Curve tool: curve passes directly through p1, p3, p2)
       case 'curve': {
-        const ctrl = sp[2] || { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const midPt = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        const p3 = sp[2] || midPt;
+        const ctrl = {
+          x: 2 * p3.x - 0.5 * (p1.x + p2.x),
+          y: 2 * p3.y - 0.5 * (p1.y + p2.y),
+        };
         const curvePath = `M ${p1.x} ${p1.y} Q ${ctrl.x} ${ctrl.y} ${p2.x} ${p2.y}`;
         const dashArr = isPreview
           ? '4 4'
@@ -2406,15 +2411,6 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
             )}
             {isSelected && (
               <>
-                <polyline
-                  points={`${p1.x},${p1.y} ${ctrl.x},${ctrl.y} ${p2.x},${p2.y}`}
-                  fill="none"
-                  stroke="var(--tv-accent)"
-                  strokeWidth={1}
-                  strokeDasharray="3 3"
-                  opacity={0.5}
-                  pointerEvents="none"
-                />
                 <circle
                   cx={p1.x}
                   cy={p1.y}
@@ -2436,8 +2432,8 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
                   onPointerDown={(e) => startDrag(e, d, 'handle_1')}
                 />
                 <circle
-                  cx={ctrl.x}
-                  cy={ctrl.y}
+                  cx={p3.x}
+                  cy={p3.y}
                   r={5.5}
                   fill="#131722"
                   stroke="var(--tv-accent)"
