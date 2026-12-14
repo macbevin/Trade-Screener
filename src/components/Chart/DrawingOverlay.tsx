@@ -819,7 +819,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
     drawing: DrawingElement,
     mode: string
   ) => {
-    if (drawingsLocked || drawing.locked) return;
+    if (isCreationMode || drawingsLocked || drawing.locked) return;
     e.stopPropagation();
     if ('preventDefault' in e) e.preventDefault();
     setSelectedId(drawing.id);
@@ -1451,7 +1451,7 @@ export const DrawingOverlay: React.FC<DrawingOverlayProps> = ({
   const drawingTapRef = useRef<{ id: string; time: number; x: number; y: number } | null>(null);
 
   const isLockedForPointer = (d: DrawingElement, isPreview: boolean) =>
-    isPreview || ((drawingsLocked || Boolean(d.locked)) && activeTool !== 'eraser');
+    isPreview || isCreationMode || ((drawingsLocked || Boolean(d.locked)) && activeTool !== 'eraser');
 
   // Helper for drawing interaction handlers (right click context menu & double click settings)
   const getDrawingHandlers = (d: DrawingElement, isPreview: boolean) => ({
