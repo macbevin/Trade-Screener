@@ -19,6 +19,48 @@ export default {
     const url = new URL(request.url);
     const allowedOrigin = getAllowedOrigin(request);
 
+    if (url.pathname === '/api/calendar') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, {
+          headers: {
+            'Access-Control-Allow-Origin': allowedOrigin,
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': '*',
+          },
+        });
+      }
+
+      try {
+        const [thisRes, nextRes] = await Promise.all([
+          fetch('https://nfs.faireconomy.media/ff_calendar_thisweek.json', {
+            headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+          }),
+          fetch('https://nfs.faireconomy.media/ff_calendar_nextweek.json', {
+            headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+          }).catch(() => null),
+        ]);
+        const thisJson = thisRes.ok ? await thisRes.json() : [];
+        const nextJson = nextRes && nextRes.ok ? await nextRes.json() : [];
+        const events = [
+          ...(Array.isArray(thisJson) ? thisJson : []),
+          ...(Array.isArray(nextJson) ? nextJson : []),
+        ];
+        return new Response(JSON.stringify({ events }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': allowedOrigin,
+            'Cache-Control': 'public, max-age=120',
+          },
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ events: [], error: String(err) }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': allowedOrigin },
+        });
+      }
+    }
+
     if (url.pathname === '/api/news') {
       if (request.method === 'OPTIONS') {
         return new Response(null, {

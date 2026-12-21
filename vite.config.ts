@@ -10,6 +10,35 @@ function localPersistencePlugin(): Plugin {
   const handleMiddleware = (req: any, res: any, next: any) => {
     const url = req.url ? req.url.split('?')[0] : ''
 
+    if (url === '/api/calendar' && req.method === 'GET') {
+      Promise.all([
+        fetch('https://nfs.faireconomy.media/ff_calendar_thisweek.json', {
+          headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        }).then((r) => (r.ok ? r.json() : [])),
+        fetch('https://nfs.faireconomy.media/ff_calendar_nextweek.json', {
+          headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+        })
+          .then((r) => (r.ok ? r.json() : []))
+          .catch(() => []),
+      ])
+        .then(([thisJson, nextJson]) => {
+          const events = [
+            ...(Array.isArray(thisJson) ? thisJson : []),
+            ...(Array.isArray(nextJson) ? nextJson : []),
+          ]
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Access-Control-Allow-Origin', '*')
+          res.end(JSON.stringify({ events }))
+        })
+        .catch((err: any) => {
+          res.statusCode = 502
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ events: [], error: err?.message || 'Calendar proxy error' }))
+        })
+      return
+    }
+
     if (url === '/api/news' && req.method === 'GET') {
       const reqUrl = new URL(req.url || '', 'http://localhost')
       const q = (reqUrl.searchParams.get('q') || 'stock market crypto').trim()
