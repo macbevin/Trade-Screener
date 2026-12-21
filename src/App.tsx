@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { BirthdayTreatModal } from './components/Common/BirthdayTreatModal';
 import { IChartApi, UTCTimestamp } from 'lightweight-charts';
 import {
   BarReplayState,
@@ -4238,6 +4239,8 @@ export function App() {
           <span>Capturing chart screenshot...</span>
         </div>
       )}
+      {/* 1-Week Birthday Treat Celebration Popup */}
+      <BirthdayTreatModal isWidgetMode={isWidgetMode} />
     </div>
     </LanguageProvider>
   );
