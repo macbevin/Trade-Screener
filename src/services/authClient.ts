@@ -1,13 +1,119 @@
+export type SubscriptionPlan = 'free' | 'pro' | 'elite';
+
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
   avatarUrl: string;
   role: 'admin' | 'subscriber';
+  plan?: SubscriptionPlan;
+  planExpiresAt?: number;
   isActive: boolean;
   providers: string[];
   createdAt: number;
   lastLoginAt: number;
+}
+
+export const BIRTHDAY_TREAT_END_MS = new Date('2026-12-28T23:59:59+05:30').getTime();
+
+export interface UserEntitlements {
+  isAdmin: boolean;
+  isBirthdayTreatActive: boolean;
+  effectivePlan: 'admin' | SubscriptionPlan;
+  maxCharts: number;
+  maxIndicators: number;
+  maxAlerts: number;
+  allowReplay: boolean;
+  allowFrvp: boolean;
+  allowPineScript: boolean;
+  allowCloudSync: boolean;
+  allowCustomScreenshotName: boolean;
+}
+
+export function getUserEntitlements(user: AuthUser | null, nowMs: number = Date.now()): UserEntitlements {
+  const isBirthdayTreatActive = nowMs <= BIRTHDAY_TREAT_END_MS;
+
+  if (user?.role === 'admin') {
+    return {
+      isAdmin: true,
+      isBirthdayTreatActive,
+      effectivePlan: 'admin',
+      maxCharts: 4,
+      maxIndicators: Infinity,
+      maxAlerts: Infinity,
+      allowReplay: true,
+      allowFrvp: true,
+      allowPineScript: true,
+      allowCloudSync: true,
+      allowCustomScreenshotName: true,
+    };
+  }
+
+  if (isBirthdayTreatActive) {
+    return {
+      isAdmin: false,
+      isBirthdayTreatActive: true,
+      effectivePlan: 'elite',
+      maxCharts: 4,
+      maxIndicators: Infinity,
+      maxAlerts: Infinity,
+      allowReplay: true,
+      allowFrvp: true,
+      allowPineScript: true,
+      allowCloudSync: true,
+      allowCustomScreenshotName: true,
+    };
+  }
+
+  const rawPlan = user?.plan || 'free';
+  const isExpired = Boolean(user?.planExpiresAt && user.planExpiresAt < nowMs);
+  const plan: SubscriptionPlan = isExpired ? 'free' : rawPlan;
+
+  if (plan === 'elite') {
+    return {
+      isAdmin: false,
+      isBirthdayTreatActive: false,
+      effectivePlan: 'elite',
+      maxCharts: 4,
+      maxIndicators: Infinity,
+      maxAlerts: Infinity,
+      allowReplay: true,
+      allowFrvp: true,
+      allowPineScript: true,
+      allowCloudSync: true,
+      allowCustomScreenshotName: true,
+    };
+  }
+
+  if (plan === 'pro') {
+    return {
+      isAdmin: false,
+      isBirthdayTreatActive: false,
+      effectivePlan: 'pro',
+      maxCharts: 4,
+      maxIndicators: Infinity,
+      maxAlerts: 30,
+      allowReplay: true,
+      allowFrvp: true,
+      allowPineScript: false,
+      allowCloudSync: true,
+      allowCustomScreenshotName: true,
+    };
+  }
+
+  return {
+    isAdmin: false,
+    isBirthdayTreatActive: false,
+    effectivePlan: 'free',
+    maxCharts: 1,
+    maxIndicators: 4,
+    maxAlerts: 2,
+    allowReplay: false,
+    allowFrvp: false,
+    allowPineScript: false,
+    allowCloudSync: false,
+    allowCustomScreenshotName: false,
+  };
 }
 
 const AUTH_TOKEN_KEY = 'tv_auth_token_v1';
@@ -257,7 +363,10 @@ export async function fetchAdminUsers() {
   return apiFetch<{ users: AuthUser[] }>('/api/admin/users');
 }
 
-export async function updateAdminUser(userId: string, payload: { role?: 'admin' | 'subscriber'; isActive?: boolean }) {
+export async function updateAdminUser(
+  userId: string,
+  payload: { role?: 'admin' | 'subscriber'; isActive?: boolean; plan?: SubscriptionPlan }
+) {
   return apiFetch<{ user: AuthUser }>(`/api/admin/users/${encodeURIComponent(userId)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),

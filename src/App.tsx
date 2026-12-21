@@ -45,6 +45,7 @@ import { IndicatorSettingsModal } from './components/Header/IndicatorSettingsMod
 import { SymbolOverviewModal } from './components/Header/SymbolOverviewModal';
 import { WidgetEmbedModal } from './components/Header/WidgetEmbedModal';
 import { AuthModal } from './components/Header/AuthModal';
+import { SubscriptionModal } from './components/Header/SubscriptionModal';
 import { LanguageModal } from './components/Header/LanguageModal';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { SiteLanguageCode, getLanguageOption, t } from './i18n/translations';
@@ -52,6 +53,7 @@ import {
   AuthUser,
   fetchCurrentSession,
   fetchCloudUserSettings,
+  getUserEntitlements,
   saveCloudUserSettings,
   setStoredAuthToken,
 } from './services/authClient';
@@ -75,7 +77,7 @@ import {
   Search, ChevronDown, Check, X, Camera, List, CandlestickChart, Pencil, Activity, Settings,
   Undo2, Redo2, Bell, MoreHorizontal, Sun, Moon, GitCompare, SlidersHorizontal, ShoppingBag,
   Layers, ArrowDownUp, Gauge, Calendar, Newspaper, Info, Code2, TrendingUp, FastForward,
-  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid, User, Globe
+  Maximize2, Minimize2, Flame, MessageSquare, LayoutGrid, User, Globe, Sparkles
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import './styles/tradingview.css';
@@ -101,8 +103,29 @@ export function App() {
   const [isObjectTreeOpen, setIsObjectTreeOpen] = useState(false);
   const [isWidgetModalOpen, setIsWidgetModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
+  const [lockedFeatureReason, setLockedFeatureReason] = useState<string | null>(null);
   const [isLanguageModalOpen, setIsLanguageModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const entitlements = getUserEntitlements(authUser);
+  const openSubscriptionModal = (reason?: string) => {
+    setLockedFeatureReason(reason || null);
+    setIsSubscriptionModalOpen(true);
+  };
+  const handleSelectChartLayoutGuarded = (nextLayout: '1x1' | '2x1' | '1x2' | '2x2') => {
+    if (nextLayout !== '1x1' && entitlements.maxCharts < 2) {
+      openSubscriptionModal('Multi-Chart Layouts');
+      return;
+    }
+    setChartLayout(nextLayout);
+  };
+  const handleSelectDrawingToolGuarded = (tool: DrawingTool) => {
+    if (tool === 'fixed_range_volume_profile' && !entitlements.allowFrvp) {
+      openSubscriptionModal('Fixed Range Volume Profile (FRVP)');
+      return;
+    }
+    setActiveDrawingTool(tool);
+  };
   const [customAccountName, setCustomAccountName] = useState<string>(() => {
     try {
       return localStorage.getItem('tv_account_display_name_v1') || '';
@@ -1571,6 +1594,10 @@ export function App() {
   // Bar Replay Logic (TradingView-style cut-point selection + playback)
   const handleToggleReplay = () => {
     if (!replayState.isActive) {
+      if (!entitlements.allowReplay) {
+        openSubscriptionModal('Bar Replay Mode');
+        return;
+      }
       if (candles.length < 2) return;
       setReplayState({
         isActive: true,
@@ -2649,6 +2676,10 @@ export function App() {
 
   // Handler for Pine Script Strategy execution
   const handleRunStrategy = () => {
+    if (!entitlements.allowPineScript) {
+      openSubscriptionModal('Pine Script Strategy Backtester');
+      return;
+    }
     if (candles.length > 0) {
       const result = runPineStrategy(pineCode, candles);
       setStrategyPerformance(result);
@@ -3093,7 +3124,7 @@ export function App() {
         onCloseCompare={() => setIsCompareModalOpen(false)}
         alertPrefilledPrice={alertPrefilledPrice}
         chartLayout={chartLayout}
-        onSelectChartLayout={setChartLayout}
+        onSelectChartLayout={handleSelectChartLayoutGuarded}
         canUndo={undoStack.length > 0}
         canRedo={redoStack.length > 0}
         onUndo={handleUndo}
@@ -3105,6 +3136,9 @@ export function App() {
         authUser={authUser}
         accountName={customAccountName}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        onOpenSubscriptionModal={() => openSubscriptionModal()}
+        isBirthdayTreatActive={entitlements.isBirthdayTreatActive}
+        effectivePlan={entitlements.effectivePlan}
         siteLanguage={siteLanguage}
         onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
       />
@@ -3115,7 +3149,7 @@ export function App() {
         <DrawingToolbar
           activeTool={activeDrawingTool}
           onSelectTool={(tool) => {
-            setActiveDrawingTool(tool);
+            handleSelectDrawingToolGuarded(tool);
             if (typeof window !== 'undefined' && window.innerWidth <= 768) {
               setMobileTab('chart');
             }
@@ -3137,7 +3171,7 @@ export function App() {
         <FavoritesToolbar
           favoriteTools={favoriteTools}
           activeTool={activeDrawingTool}
-          onSelectTool={setActiveDrawingTool}
+          onSelectTool={handleSelectDrawingToolGuarded}
           onRemoveFavorite={handleToggleFavorite}
         />
 
@@ -3636,6 +3670,16 @@ export function App() {
                       className="tv-mobile-tf-btn"
                       onClick={() => {
                         setMobileSheet('none');
+                        openSubscriptionModal();
+                      }}
+                    >
+                      <Sparkles size={14} color="#ffb703" />
+                      <span>{entitlements.isAdmin ? 'Plans (Admin)' : entitlements.isBirthdayTreatActive ? 'Birthday Pass' : 'Plans & Upgrade'}</span>
+                    </button>
+                    <button
+                      className="tv-mobile-tf-btn"
+                      onClick={() => {
+                        setMobileSheet('none');
                         setIsLanguageModalOpen(true);
                       }}
                     >
@@ -4061,6 +4105,19 @@ export function App() {
         onOpenLanguageModal={() => setIsLanguageModalOpen(true)}
         accountName={customAccountName || authUser?.name || ''}
         onUpdateAccountName={handleUpdateAccountName}
+      />
+
+      {/* Subscription & Pricing Plans Modal */}
+      <SubscriptionModal
+        isOpen={isSubscriptionModalOpen}
+        onClose={() => {
+          setIsSubscriptionModalOpen(false);
+          setLockedFeatureReason(null);
+        }}
+        user={authUser}
+        entitlements={entitlements}
+        lockedFeatureReason={lockedFeatureReason}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       {/* World Languages Modal */}

@@ -30,6 +30,7 @@ import {
   MonitorDown,
   User,
   Globe,
+  Crown,
   Palette,
 } from 'lucide-react';
 import { ChartType, MarketSymbol, Timeframe, IndicatorConfig, ChartSettings, BarReplayState } from '../../types';
@@ -99,6 +100,9 @@ interface HeaderProps {
   authUser?: AuthUser | null;
   accountName?: string;
   onOpenAuthModal?: () => void;
+  onOpenSubscriptionModal?: () => void;
+  isBirthdayTreatActive?: boolean;
+  effectivePlan?: string;
   siteLanguage?: SiteLanguageCode;
   onOpenLanguageModal?: () => void;
 }
@@ -161,6 +165,9 @@ export const Header: React.FC<HeaderProps> = ({
   authUser = null,
   accountName = '',
   onOpenAuthModal,
+  onOpenSubscriptionModal,
+  isBirthdayTreatActive = false,
+  effectivePlan = 'free',
   siteLanguage = 'en',
   onOpenLanguageModal,
 }) => {
@@ -914,6 +921,45 @@ export const Header: React.FC<HeaderProps> = ({
                   Admin
                 </span>
               )}
+            </button>
+          )}
+
+          {/* Plans / Upgrade Button */}
+          {onOpenSubscriptionModal && (
+            <button
+              className="tv-btn"
+              onClick={onOpenSubscriptionModal}
+              title={
+                effectivePlan === 'admin'
+                  ? 'Admin Plan (Unlimited Access)'
+                  : isBirthdayTreatActive
+                  ? '1-Week Birthday Treat Active!'
+                  : 'View Subscription Plans'
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                padding: '0 9px',
+                height: 28,
+                borderRadius: 6,
+                border: '1px solid rgba(255, 183, 3, 0.45)',
+                background: 'rgba(255, 183, 3, 0.12)',
+                color: '#ffb703',
+                fontSize: 11.5,
+                fontWeight: 700,
+              }}
+            >
+              <Crown size={13} />
+              <span>
+                {effectivePlan === 'admin'
+                  ? 'Plans'
+                  : isBirthdayTreatActive
+                  ? 'Birthday Pass'
+                  : effectivePlan === 'free'
+                  ? 'Upgrade'
+                  : effectivePlan.toUpperCase()}
+              </span>
             </button>
           )}
 
