@@ -50,7 +50,21 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   };
 
   return (
-    <div className="tv-modal-overlay" onClick={onClose} style={{ zIndex: 9998 }}>
+    <div
+      className="tv-modal-backdrop"
+      onClick={onClose}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9998,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+        backgroundColor: 'rgba(8, 11, 18, 0.72)',
+        backdropFilter: 'blur(6px)',
+      }}
+    >
       <div
         className="tv-modal"
         onClick={(e) => e.stopPropagation()}
@@ -60,6 +74,10 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          borderRadius: 12,
+          backgroundColor: 'var(--tv-bg-secondary)',
+          border: '1px solid var(--tv-border)',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.65)',
         }}
       >
         {/* Header */}
