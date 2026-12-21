@@ -3997,7 +3997,7 @@ export function App() {
               {mobileFeatureModal === 'trades' && <RecentTrades currentSymbol={currentSymbol} trades={trades} />}
               {mobileFeatureModal === 'technicals' && <TechnicalGauge candles={candles} />}
               {mobileFeatureModal === 'calendar' && <EconomicCalendar />}
-              {mobileFeatureModal === 'news' && <MarketNews />}
+              {mobileFeatureModal === 'news' && <MarketNews symbol={currentSymbol} />}
               {mobileFeatureModal === 'details' && <SymbolDetails symbol={currentSymbol} />}
               {mobileFeatureModal === 'strategy' && (
                 <StrategyTester performance={strategyPerformance} />

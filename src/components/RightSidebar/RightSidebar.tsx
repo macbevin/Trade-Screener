@@ -370,7 +370,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         {activeTab === 'technicals' && <TechnicalGauge candles={candles} />}
         {activeTab === 'calendar' && <EconomicCalendar />}
         {activeTab === 'details' && <SymbolDetails symbol={currentSymbol} />}
-        {activeTab === 'news' && <MarketNews />}
+        {activeTab === 'news' && <MarketNews symbol={currentSymbol} />}
       </div>
     </aside>
   );

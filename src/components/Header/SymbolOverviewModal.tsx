@@ -356,7 +356,7 @@ export const SymbolOverviewModal: React.FC<SymbolOverviewModalProps> = ({
           )}
 
           {activeTab === 'technicals' && <TechnicalGauge candles={candles} />}
-          {activeTab === 'news' && <MarketNews />}
+          {activeTab === 'news' && <MarketNews symbol={symbol} />}
         </div>
       </div>
     </div>

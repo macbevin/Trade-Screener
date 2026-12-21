@@ -19,6 +19,72 @@ export default {
     const url = new URL(request.url);
     const allowedOrigin = getAllowedOrigin(request);
 
+    if (url.pathname === '/api/news') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, {
+          headers: {
+            'Access-Control-Allow-Origin': allowedOrigin,
+            'Access-Control-Allow-Methods': 'GET, OPTIONS',
+            'Access-Control-Allow-Headers': '*',
+          },
+        });
+      }
+
+      const q = (url.searchParams.get('q') || 'stock market crypto').trim();
+      const target = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+      try {
+        const res = await fetch(target, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            Accept: 'application/rss+xml, application/xml, text/xml',
+          },
+        });
+        const xml = await res.text();
+        const items = [];
+        const itemMatches = xml.matchAll(/<item>([\s\S]*?)<\/item>/g);
+        for (const m of itemMatches) {
+          const block = m[1];
+          const decode = (s) =>
+            (s || '')
+              .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+              .replace(/&amp;/g, '&')
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&quot;/g, '"')
+              .replace(/&#39;/g, "'")
+              .trim();
+          const titleRaw = decode((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
+          const link = decode((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
+          const pubDate = decode((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1]);
+          const source = decode((block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]) || 'Market News';
+          const cleanTitle = titleRaw.replace(/\s*-\s*[^-]+$/, '').trim() || titleRaw;
+          if (cleanTitle && link) {
+            items.push({
+              id: link,
+              title: cleanTitle,
+              source,
+              url: link,
+              publishedAt: pubDate ? new Date(pubDate).getTime() : Date.now(),
+            });
+          }
+          if (items.length >= 15) break;
+        }
+        return new Response(JSON.stringify({ items }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Access-Control-Allow-Origin': allowedOrigin,
+            'Cache-Control': 'public, max-age=60',
+          },
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ items: [], error: String(err) }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': allowedOrigin },
+        });
+      }
+    }
+
     if (url.pathname === '/api/yahoo') {
       if (request.method === 'OPTIONS') {
         return new Response(null, {

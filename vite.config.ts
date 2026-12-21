@@ -10,6 +10,59 @@ function localPersistencePlugin(): Plugin {
   const handleMiddleware = (req: any, res: any, next: any) => {
     const url = req.url ? req.url.split('?')[0] : ''
 
+    if (url === '/api/news' && req.method === 'GET') {
+      const reqUrl = new URL(req.url || '', 'http://localhost')
+      const q = (reqUrl.searchParams.get('q') || 'stock market crypto').trim()
+      const target = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`
+      fetch(target, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          Accept: 'application/rss+xml, application/xml, text/xml',
+        },
+      })
+        .then(async (rssRes) => {
+          const xml = await rssRes.text()
+          const items: any[] = []
+          const decode = (s?: string) =>
+            (s || '')
+              .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+              .replace(/&amp;/g, '&')
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&quot;/g, '"')
+              .replace(/&#39;/g, "'")
+              .trim()
+          for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+            const block = m[1]
+            const titleRaw = decode((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1])
+            const link = decode((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1])
+            const pubDate = decode((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1])
+            const source = decode((block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]) || 'Market News'
+            const cleanTitle = titleRaw.replace(/\s*-\s*[^-]+$/, '').trim() || titleRaw
+            if (cleanTitle && link) {
+              items.push({
+                id: link,
+                title: cleanTitle,
+                source,
+                url: link,
+                publishedAt: pubDate ? new Date(pubDate).getTime() : Date.now(),
+              })
+            }
+            if (items.length >= 15) break
+          }
+          res.statusCode = 200
+          res.setHeader('Content-Type', 'application/json')
+          res.setHeader('Access-Control-Allow-Origin', '*')
+          res.end(JSON.stringify({ items }))
+        })
+        .catch((err: any) => {
+          res.statusCode = 502
+          res.setHeader('Content-Type', 'application/json')
+          res.end(JSON.stringify({ items: [], error: err?.message || 'News proxy error' }))
+        })
+      return
+    }
+
     if (url === '/api/yahoo' && req.method === 'GET') {
       const reqUrl = new URL(req.url || '', 'http://localhost')
       const sym = reqUrl.searchParams.get('symbol') || ''
