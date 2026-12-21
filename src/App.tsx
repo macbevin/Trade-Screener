@@ -1933,16 +1933,44 @@ export function App() {
     setLastCloudSyncedAt(Date.now());
   };
 
+  const resetAccountScopedWorkspace = () => {
+    setSymbolDrawings({});
+    setUndoStack([]);
+    setRedoStack([]);
+    setCustomAccountName('');
+    setAlerts([]);
+    try {
+      localStorage.removeItem('tv_symbol_drawings_v1');
+      localStorage.removeItem('tv_account_display_name_v1');
+      localStorage.removeItem('tv_price_alerts_v1');
+    } catch {}
+  };
+
   const handleAuthSuccess = (user: AuthUser, cloudSettings: any) => {
     setAuthUser(user);
     setIsAuthModalOpen(false);
     setMobileTab('chart');
     if (cloudSettings && typeof cloudSettings === 'object' && Object.keys(cloudSettings).length > 0) {
+      if (!cloudSettings.symbolDrawings) {
+        setSymbolDrawings({});
+        try { localStorage.removeItem('tv_symbol_drawings_v1'); } catch {}
+      }
+      if (typeof cloudSettings.accountDisplayName !== 'string') {
+        setCustomAccountName('');
+        try { localStorage.removeItem('tv_account_display_name_v1'); } catch {}
+      }
       applyCloudSettings(cloudSettings);
       setLastCloudSyncedAt(Date.now());
     } else {
-      // First login on a fresh account: seed server with current workspace settings
-      saveCloudUserSettings(latestBuildPayloadRef.current())
+      // First login on a fresh account: start with clean empty drawings/profile (never inherit previous account's drawings)
+      resetAccountScopedWorkspace();
+      const freshPayload = {
+        ...latestBuildPayloadRef.current(),
+        symbolDrawings: {},
+        accountDisplayName: '',
+        alerts: [],
+      };
+      saveCloudUserSettings(freshPayload)
         .then(() => setLastCloudSyncedAt(Date.now()))
         .catch(() => {});
     }
@@ -1951,6 +1979,7 @@ export function App() {
   const handleAuthLogout = () => {
     setAuthUser(null);
     setLastCloudSyncedAt(null);
+    resetAccountScopedWorkspace();
   };
 
   // Restore cloud auth session (and capture #auth_token=... from Google OAuth callback / Android deep-link)
@@ -4297,7 +4326,7 @@ export function App() {
         </div>
       )}
       {/* 1-Week Birthday Treat Celebration Popup */}
-      <BirthdayTreatModal isWidgetMode={isWidgetMode} />
+      <BirthdayTreatModal isWidgetMode={isWidgetMode} userId={authUser?.id || 'guest'} />
     </div>
     </LanguageProvider>
   );

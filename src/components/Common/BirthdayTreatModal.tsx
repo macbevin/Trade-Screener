@@ -2,10 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X, CheckCircle2, PartyPopper } from 'lucide-react';
 
 const TREAT_END_MS = new Date('2026-12-28T23:59:59+05:30').getTime();
-const SEEN_KEY = 'tv_birthday_treat_2026_seen_v1';
 
 interface BirthdayTreatModalProps {
   isWidgetMode?: boolean;
+  userId?: string;
 }
 
 function formatRemaining(ms: number): string {
@@ -20,12 +20,17 @@ function formatRemaining(ms: number): string {
   return `${mins}m ${secs}s left`;
 }
 
-export const BirthdayTreatModal: React.FC<BirthdayTreatModalProps> = ({ isWidgetMode = false }) => {
+export const BirthdayTreatModal: React.FC<BirthdayTreatModalProps> = ({
+  isWidgetMode = false,
+  userId = 'guest',
+}) => {
+  const seenKey = `tv_birthday_treat_2026_seen_v2_${userId}`;
+
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     if (isWidgetMode) return false;
     if (Date.now() > TREAT_END_MS) return false;
     try {
-      return localStorage.getItem(SEEN_KEY) !== '1';
+      return localStorage.getItem(`tv_birthday_treat_2026_seen_v2_${userId}`) !== '1';
     } catch {
       return true;
     }
@@ -34,6 +39,24 @@ export const BirthdayTreatModal: React.FC<BirthdayTreatModalProps> = ({ isWidget
   const [remainingMs, setRemainingMs] = useState<number>(() => Math.max(0, TREAT_END_MS - Date.now()));
   const [burstSeed, setBurstSeed] = useState<number>(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (isWidgetMode || Date.now() > TREAT_END_MS) {
+      setIsOpen(false);
+      return;
+    }
+    try {
+      const seen = localStorage.getItem(seenKey) === '1';
+      if (!seen) {
+        setIsOpen(true);
+        setBurstSeed((s) => s + 1);
+      } else {
+        setIsOpen(false);
+      }
+    } catch {
+      setIsOpen(true);
+    }
+  }, [seenKey, isWidgetMode]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -147,7 +170,7 @@ export const BirthdayTreatModal: React.FC<BirthdayTreatModalProps> = ({ isWidget
 
   const handleClose = () => {
     try {
-      localStorage.setItem(SEEN_KEY, '1');
+      localStorage.setItem(seenKey, '1');
     } catch {}
     setIsOpen(false);
   };
