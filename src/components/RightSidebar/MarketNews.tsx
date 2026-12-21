@@ -64,7 +64,12 @@ export const MarketNews: React.FC<MarketNewsProps> = ({ symbol }) => {
     const q = buildNewsQuery(symbol);
 
     try {
-      const res = await fetch(`/api/news?q=${encodeURIComponent(q)}`);
+      const yahooSym = symbol
+        ? symbol.category === 'crypto' || symbol.category === 'perps'
+          ? `${symbol.symbol.replace(/\.P$/i, '').replace(/USDT$|USD$/i, '')}-USD`
+          : symbol.symbol
+        : '';
+      const res = await fetch(`/api/news?q=${encodeURIComponent(q)}&symbol=${encodeURIComponent(yahooSym)}`);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.items) && data.items.length > 0) {

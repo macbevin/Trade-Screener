@@ -73,35 +73,30 @@ export default {
       }
 
       const q = (url.searchParams.get('q') || 'stock market crypto').trim();
-      const target = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
-      try {
-        const res = await fetch(target, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            Accept: 'application/rss+xml, application/xml, text/xml',
-          },
-        });
-        const xml = await res.text();
-        const items = [];
-        const itemMatches = xml.matchAll(/<item>([\s\S]*?)<\/item>/g);
-        for (const m of itemMatches) {
+      const rawSym = (url.searchParams.get('symbol') || '').trim();
+      const parseRssItems = (xml, defaultSource) => {
+        const out = [];
+        const decode = (s) =>
+          (s || '')
+            .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+            .replace(/&amp;/g, '&')
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+            .trim();
+        for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
           const block = m[1];
-          const decode = (s) =>
-            (s || '')
-              .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-              .replace(/&amp;/g, '&')
-              .replace(/&lt;/g, '<')
-              .replace(/&gt;/g, '>')
-              .replace(/&quot;/g, '"')
-              .replace(/&#39;/g, "'")
-              .trim();
           const titleRaw = decode((block.match(/<title>([\s\S]*?)<\/title>/) || [])[1]);
           const link = decode((block.match(/<link>([\s\S]*?)<\/link>/) || [])[1]);
           const pubDate = decode((block.match(/<pubDate>([\s\S]*?)<\/pubDate>/) || [])[1]);
-          const source = decode((block.match(/<source[^>]*>([\s\S]*?)<\/source>/) || [])[1]) || 'Market News';
+          const source =
+            decode((block.match(/<News:Source[^>]*>([\s\S]*?)<\/News:Source>/i) || [])[1]) ||
+            decode((block.match(/<source[^>]*>([\s\S]*?)<\/source>/i) || [])[1]) ||
+            defaultSource;
           const cleanTitle = titleRaw.replace(/\s*-\s*[^-]+$/, '').trim() || titleRaw;
           if (cleanTitle && link) {
-            items.push({
+            out.push({
               id: link,
               title: cleanTitle,
               source,
@@ -109,7 +104,47 @@ export default {
               publishedAt: pubDate ? new Date(pubDate).getTime() : Date.now(),
             });
           }
-          if (items.length >= 15) break;
+          if (out.length >= 15) break;
+        }
+        return out;
+      };
+
+      try {
+        let items = [];
+        if (rawSym) {
+          const yfRes = await fetch(
+            `https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(rawSym)}&region=US&lang=en-US`,
+            { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/rss+xml, text/xml' } }
+          ).catch(() => null);
+          if (yfRes && yfRes.ok) {
+            items = parseRssItems(await yfRes.text(), 'Yahoo Finance');
+          }
+        }
+        if (items.length === 0) {
+          const bingRes = await fetch(
+            `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`,
+            { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/rss+xml, text/xml' } }
+          ).catch(() => null);
+          if (bingRes && bingRes.ok) {
+            items = parseRssItems(await bingRes.text(), 'Bing News');
+          }
+        }
+        if (items.length === 0) {
+          const ccRes = await fetch('https://min-api.cryptocompare.com/data/v2/news/?lang=EN', {
+            headers: { Accept: 'application/json' },
+          }).catch(() => null);
+          if (ccRes && ccRes.ok) {
+            const ccData = await ccRes.json();
+            if (Array.isArray(ccData?.Data)) {
+              items = ccData.Data.slice(0, 15).map((it) => ({
+                id: String(it.id || it.url),
+                title: String(it.title || ''),
+                source: String(it.source_info?.name || it.source || 'Crypto News'),
+                url: String(it.url || ''),
+                publishedAt: (Number(it.published_on) || Math.floor(Date.now() / 1000)) * 1000,
+              }));
+            }
+          }
         }
         return new Response(JSON.stringify({ items }), {
           status: 200,
